@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Taal Lipi">
+  <defs>
+    <radialGradient id="bgGrad" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#C94A39" />
+      <stop offset="100%" stop-color="#8B251A" />
+    </radialGradient>
+    <radialGradient id="skinGrad" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF8" />
+      <stop offset="72%" stop-color="#F3E5CE" />
+      <stop offset="100%" stop-color="#DFC7A2" />
+    </radialGradient>
+    <radialGradient id="syahiGrad" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#352E2B" />
+      <stop offset="100%" stop-color="#171311" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded Terracotta Tile -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGrad)" />
+
+  <!-- Subtle Outer Taal Chakra Ring -->
+  <circle cx="256" cy="256" r="208" fill="none" stroke="#F8E7CD" stroke-opacity="0.32" stroke-width="4" stroke-dasharray="6 14" />
+
+  <!-- Sam Marker (12 o'clock Gold/Cream Jewel) -->
+  <circle cx="256" cy="48" r="14" fill="#FBF7F0" />
+  <path d="M250 42 L262 54 M262 42 L250 54" stroke="#B53D2F" stroke-width="3.6" stroke-linecap="round" />
+
+  <!-- Dayan Drum Outer Gajra (Braided Rim) -->
+  <circle cx="256" cy="256" r="172" fill="#E8D2B0" stroke="#FBF7F0" stroke-width="10" />
+
+  <!-- Dayan Maidan (Parchment Skin) -->
+  <circle cx="256" cy="256" r="146" fill="url(#skinGrad)" stroke="#C69D6B" stroke-width="4" />
+
+  <!-- Inner Kinar Ring -->
+  <circle cx="256" cy="256" r="120" fill="none" stroke="#B88E5B" stroke-opacity="0.45" stroke-width="2.5" />
+
+  <!-- Center Obsidian Syahi -->
+  <circle cx="256" cy="256" r="72" fill="url(#syahiGrad)" />
+  <circle cx="256" cy="256" r="72" fill="none" stroke="#4D423C" stroke-width="2" />
+
+  <!-- Subtle Specular Highlight on Syahi -->
+  <ellipse cx="234" cy="232" rx="22" ry="13" transform="rotate(-32 234 232)" fill="#FFFFFF" fill-opacity="0.12" />
+</svg>

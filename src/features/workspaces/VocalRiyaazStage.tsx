@@ -1,0 +1,798 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  Bell,
+  Mic,
+  MicOff,
+  Music2,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  Volume2,
+} from 'lucide-react';
+import { PlaybackState } from '../../audio/riyaazEngine';
+import { SwarmandalMode } from '../../audio/swarmandalSynth';
+import {
+  PITCH_FREQUENCIES,
+  PitchName,
+  TanpuraSpeed,
+  TanpuraTuning,
+} from '../../audio/tanpuraDrone';
+import {
+  getSwaraLabel,
+  HINDUSTANI_SWARAS,
+  vocalPitchMonitor,
+  VocalPitchReading,
+} from '../../audio/vocalPitchMonitor';
+import { UI_STRINGS } from '../../core/i18n/i18n';
+import {
+  LEHRA_RAGA_LIST,
+  LehraRagaId,
+} from '../../core/lehras/lehraCompositions';
+import { ScriptCode } from '../../core/scripts/bolDictionary';
+import {
+  THEKA_PRAKARS,
+  ThekaPrakar,
+} from '../../core/taals/prakarsAndRepertoire';
+import { getTaalNameInScript, TaalDefinition } from '../../core/taals/taals';
+import { CircularTaalChakra } from '../chakra/CircularTaalChakra';
+
+interface VocalRiyaazStageProps {
+  allTaals: TaalDefinition[];
+  selectedTaal: TaalDefinition;
+  script: ScriptCode;
+  playbackState: PlaybackState;
+  onSelectTaal: (taal: TaalDefinition) => void;
+  onPlayTaalCells: (taal: TaalDefinition, cells: string[][], label: string) => void;
+  onUpdateTaalCellsLive: (cells: string[][], label: string) => void;
+  onSetAutoPrakarCycleEvery: (cycles: 0 | 4 | 8) => void;
+  onStopPlayback: () => void;
+  onSetPitch: (pitch: PitchName, fineCents?: number) => void;
+  onSetFineTuneCents: (cents: number) => void;
+  onToggleTanpura: () => void;
+  onSetTanpuraTuning: (tuning: TanpuraTuning) => void;
+  onSetTanpuraSpeed: (speed: TanpuraSpeed) => void;
+  onSetDualTanpura: (dual: boolean) => void;
+  onSetLehraRaga: (ragaId: LehraRagaId) => void;
+  onSetSwarmandalMode: (mode: SwarmandalMode) => void;
+  onStrumSwarmandal: () => void;
+  onSetManjeera: (enabled: boolean) => void;
+}
+
+const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
+
+const TANPURA_TUNINGS: { id: TanpuraTuning; label: string }[] = [
+  { id: 'PA', label: 'Pa – Sa' },
+  { id: 'MA', label: 'Ma – Sa' },
+  { id: 'NI', label: 'Ni – Sa' },
+  { id: 'SA', label: 'Sa – Sa' },
+];
+
+const TANPURA_SPEEDS: { id: TanpuraSpeed; label: string }[] = [
+  { id: 'slow', label: 'Slow' },
+  { id: 'medium', label: 'Med' },
+  { id: 'fast', label: 'Fast' },
+];
+
+export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
+  allTaals,
+  selectedTaal,
+  script,
+  playbackState,
+  onSelectTaal,
+  onPlayTaalCells,
+  onUpdateTaalCellsLive,
+  onSetAutoPrakarCycleEvery,
+  onStopPlayback,
+  onSetPitch,
+  onSetFineTuneCents,
+  onToggleTanpura,
+  onSetTanpuraTuning,
+  onSetTanpuraSpeed,
+  onSetDualTanpura,
+  onSetLehraRaga,
+  onSetSwarmandalMode,
+  onStrumSwarmandal,
+  onSetManjeera,
+}) => {
+  const t = UI_STRINGS[script];
+  const scriptClass =
+    script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
+
+  const prakars = useMemo(
+    () => THEKA_PRAKARS.filter((p) => p.taalId === selectedTaal.id),
+    [selectedTaal.id]
+  );
+  const [selectedPrakarId, setSelectedPrakarId] = useState<string>(
+    prakars[0]?.id ?? 'default'
+  );
+
+  useEffect(() => {
+    setSelectedPrakarId(prakars[0]?.id ?? 'default');
+  }, [selectedTaal.id, prakars]);
+
+  const activePrakar: ThekaPrakar | null =
+    prakars.find((p) => p.id === selectedPrakarId) ?? prakars[0] ?? null;
+
+  const activeCells: string[][] = activePrakar
+    ? activePrakar.cells
+    : selectedTaal.theka;
+
+  // Live Vocal Swara Pitch Monitor state
+  const [vocalReading, setVocalReading] = useState<VocalPitchReading>(() => ({
+    isListening: false,
+    match: null,
+    clarity: 0,
+    inputLevel: 0,
+    error: null,
+  }));
+
+  useEffect(() => {
+    return vocalPitchMonitor.subscribe(setVocalReading);
+  }, []);
+
+  useEffect(() => {
+    vocalPitchMonitor.setTargetPitch(
+      playbackState.pitch,
+      playbackState.fineTuneCents
+    );
+  }, [playbackState.pitch, playbackState.fineTuneCents]);
+
+  useEffect(() => {
+    return () => {
+      vocalPitchMonitor.stop();
+    };
+  }, []);
+
+  const handleSelectPrakar = (prakar: ThekaPrakar) => {
+    setSelectedPrakarId(prakar.id);
+    const label = `${getTaalNameInScript(selectedTaal, script)} · ${prakar.names[script]}`;
+    if (playbackState.isPlaying) {
+      onUpdateTaalCellsLive(prakar.cells, label);
+    }
+  };
+
+  const handlePlayToggle = () => {
+    if (playbackState.isPlaying) {
+      onStopPlayback();
+      return;
+    }
+    const label = activePrakar
+      ? `${getTaalNameInScript(selectedTaal, script)} · ${activePrakar.names[script]}`
+      : getTaalNameInScript(selectedTaal, script);
+    onPlayTaalCells(selectedTaal, activeCells, label);
+  };
+
+  const toggleVocalMic = () => {
+    if (vocalReading.isListening) {
+      vocalPitchMonitor.stop();
+    } else {
+      void vocalPitchMonitor.start(
+        playbackState.pitch,
+        playbackState.fineTuneCents
+      );
+    }
+  };
+
+  const needlePct = vocalReading.match
+    ? Math.max(2, Math.min(98, 50 + (vocalReading.match.centsOffset / 50) * 46))
+    : 50;
+
+  const matchStatusColor = !vocalReading.match
+    ? 'var(--text-muted)'
+    : vocalReading.match.inTune
+      ? '#15803d'
+      : Math.abs(vocalReading.match.centsOffset) <= 25
+        ? '#b45309'
+        : '#b91c1c';
+
+  return (
+    <div className="space-y-4 pb-24">
+      {/* Compact Vocalist Welcome & Taal Selector Strip */}
+      <section
+        className="rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        style={{
+          backgroundColor: 'var(--bg-elevated)',
+          border: '1px solid var(--border-subtle)',
+        }}
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span
+              className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider"
+              style={{
+                backgroundColor: 'rgba(181, 61, 47, 0.12)',
+                color: 'var(--accent-sam)',
+              }}
+            >
+              Vocalist &amp; Singer Mode
+            </span>
+            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+              {selectedTaal.matras} {t.matras} · {playbackState.pitch}
+              {playbackState.fineTuneCents !== 0
+                ? ` (${playbackState.fineTuneCents > 0 ? '+' : ''}${playbackState.fineTuneCents}c)`
+                : ''}
+            </span>
+          </div>
+          <h2 className={`text-lg sm:text-xl font-bold ${scriptClass}`}>
+            {getTaalNameInScript(selectedTaal, script)} — Vocal Riyaaz Stage
+          </h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Distraction-free Tabla Theka, Dual Acoustic Tanpura, Swarmandal &amp; Live Swara Pitch Monitor.
+          </p>
+        </div>
+
+        {/* Taal Quick Picker + Main Play Accompaniment CTA */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Select Taal for Vocal Riyaaz"
+            value={selectedTaal.id}
+            onChange={(e) => {
+              const found = allTaals.find((tl) => tl.id === e.target.value);
+              if (found) onSelectTaal(found);
+            }}
+            className={`px-3 py-2 rounded-xl text-xs font-bold ${scriptClass}`}
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            {allTaals.map((tl) => (
+              <option key={tl.id} value={tl.id}>
+                {getTaalNameInScript(tl, script)} ({tl.matras}m)
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={handlePlayToggle}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold shadow-sm transition-transform active:scale-95"
+            style={{
+              backgroundColor: playbackState.isPlaying
+                ? '#b91c1c'
+                : 'var(--accent-sam)',
+              color: '#fff',
+            }}
+          >
+            {playbackState.isPlaying ? (
+              <>
+                <Square className="w-3.5 h-3.5 fill-current" />
+                Stop Accompaniment
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-current" />
+                Play Tabla &amp; Tanpura
+              </>
+            )}
+          </button>
+        </div>
+      </section>
+
+      {/* Main 2-Column Vocal Stage: Left = Circular Taal Chakra + Prakar, Right = Live Swara Pitch Monitor */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Left: Centered Circular Taal Chakra + Theka/Prakar Controls */}
+        <section
+          className="lg:col-span-5 rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-between gap-4"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="w-full flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Live Taal Chakra
+            </span>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                Auto-Fill:
+              </span>
+              {([0, 4, 8] as const).map((cy) => {
+                const active = playbackState.autoPrakarCycleEvery === cy;
+                return (
+                  <button
+                    key={cy}
+                    type="button"
+                    onClick={() => onSetAutoPrakarCycleEvery(cy)}
+                    className="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--accent-sam)'
+                        : 'var(--bg-surface)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {cy === 0 ? 'Off' : `${cy}×`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="w-full flex justify-center py-1">
+            <CircularTaalChakra
+              taal={selectedTaal}
+              cells={activeCells}
+              script={script}
+              activeMatra={playbackState.currentMatra}
+              avartanCount={playbackState.avartanCount}
+              isPlaying={playbackState.isPlaying}
+            />
+          </div>
+
+          {/* Prakar (Accompaniment Variation) Pills */}
+          {prakars.length > 0 && (
+            <div className="w-full space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                Theka / Prakar Style
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {prakars.map((pr) => {
+                  const active = pr.id === activePrakar?.id;
+                  return (
+                    <button
+                      key={pr.id}
+                      type="button"
+                      onClick={() => handleSelectPrakar(pr)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${scriptClass}`}
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--accent-sam)'
+                          : 'var(--bg-surface)',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {pr.names[script]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Right: Live Vocal Swara Pitch Monitor */}
+        <section
+          className="lg:col-span-7 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Activity className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
+                <h3 className="text-sm font-bold">Live Vocal Swara Pitch Monitor</h3>
+              </div>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Sing any Swara against Tonic Sa ({playbackState.pitch}) to check exact intonation &amp; stability.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleVocalMic}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all"
+              style={{
+                backgroundColor: vocalReading.isListening
+                  ? '#b91c1c'
+                  : 'var(--accent-sam)',
+                color: '#fff',
+              }}
+            >
+              {vocalReading.isListening ? (
+                <>
+                  <MicOff className="w-3.5 h-3.5" />
+                  Stop Pitch Mic
+                </>
+              ) : (
+                <>
+                  <Mic className="w-3.5 h-3.5" />
+                  Start Pitch Mic
+                </>
+              )}
+            </button>
+          </div>
+
+          {vocalReading.error && (
+            <div
+              className="px-3 py-2 rounded-xl text-xs font-medium"
+              style={{
+                backgroundColor: 'rgba(185, 28, 28, 0.1)',
+                color: '#b91c1c',
+              }}
+            >
+              {vocalReading.error}
+            </div>
+          )}
+
+          {/* 12-Swara Horizontal Ribbon */}
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+            {HINDUSTANI_SWARAS.map((sw) => {
+              const isDetected = vocalReading.match?.swaraIndex === sw.index;
+              return (
+                <div
+                  key={sw.index}
+                  className={`rounded-xl py-2.5 px-1 text-center transition-all ${scriptClass}`}
+                  style={{
+                    backgroundColor: isDetected
+                      ? vocalReading.match?.inTune
+                        ? '#15803d'
+                        : 'var(--accent-sam)'
+                      : sw.isAchal
+                        ? 'rgba(181, 61, 47, 0.08)'
+                        : 'var(--bg-surface)',
+                    color: isDetected
+                      ? '#fff'
+                      : sw.isAchal
+                        ? 'var(--accent-sam)'
+                        : 'var(--text-secondary)',
+                    border: isDetected
+                      ? '1.5px solid transparent'
+                      : '1px solid var(--border-subtle)',
+                    transform: isDetected ? 'scale(1.06)' : 'scale(1)',
+                  }}
+                >
+                  <div className="text-xs sm:text-sm font-extrabold leading-tight">
+                    {getSwaraLabel(sw, script)}
+                  </div>
+                  <div className="text-[9px] opacity-75 mt-0.5">
+                    {sw.isAchal ? 'Achal' : sw.isKomalOrTivra ? (sw.index === 6 ? 'Tivra' : 'Komal') : 'Shuddha'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Large Swara Readout + ±50c Precision Intonation Needle */}
+          <div
+            className="rounded-2xl p-4 space-y-3"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  Detected Swara
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <span
+                    className={`text-3xl sm:text-4xl font-black tracking-tight ${scriptClass}`}
+                    style={{ color: matchStatusColor }}
+                  >
+                    {vocalReading.match
+                      ? getSwaraLabel(vocalReading.match.swara, script)
+                      : '—'}
+                  </span>
+                  {vocalReading.match && (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {vocalReading.match.saptak} Saptak
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-right">
+                <div
+                  className="text-lg font-extrabold tabular-nums"
+                  style={{ color: matchStatusColor }}
+                >
+                  {vocalReading.match
+                    ? `${vocalReading.match.centsOffset > 0 ? '+' : ''}${vocalReading.match.centsOffset}¢`
+                    : '0¢'}
+                </div>
+                <div className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                  {vocalReading.match
+                    ? `${vocalReading.match.detectedHz.toFixed(1)} Hz`
+                    : vocalReading.isListening
+                      ? 'Listening for voice…'
+                      : 'Mic idle'}
+                </div>
+              </div>
+            </div>
+
+            {/* ±50c Needle Track */}
+            <div className="space-y-1">
+              <div className="relative h-3 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+                {/* Center ±12c In-Tune Sweet Spot */}
+                <div
+                  className="absolute top-0 bottom-0 left-[38%] right-[38%]"
+                  style={{ backgroundColor: 'rgba(21, 128, 61, 0.22)' }}
+                />
+                {/* Center Zero Tick */}
+                <div
+                  className="absolute top-0 bottom-0 left-1/2 w-0.5 -translate-x-1/2"
+                  style={{ backgroundColor: 'var(--border-strong)' }}
+                />
+                {/* Live Needle */}
+                <div
+                  className="absolute top-0 bottom-0 w-2.5 -translate-x-1/2 rounded-full transition-all duration-75"
+                  style={{
+                    left: `${needlePct}%`,
+                    backgroundColor: matchStatusColor,
+                    opacity: vocalReading.match ? 1 : 0.3,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                <span>-50¢ Flat (Komaltar)</span>
+                <span>0¢ Pure Swara</span>
+                <span>+50¢ Sharp (Tivratar)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom 2-Card Accompaniment Strip: Dual Acoustic Tanpura + Raga Swarmandal & Manjeera */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Card 1: Dual Acoustic Tanpura & Fine Pitch */}
+        <section
+          className="rounded-2xl p-4 sm:p-5 space-y-3"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Volume2 className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
+              <h3 className="text-sm font-bold">Acoustic Tanpura &amp; Shruti</h3>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleTanpura}
+              className="px-3 py-1 rounded-xl text-xs font-bold transition-all"
+              style={{
+                backgroundColor: playbackState.tanpuraOn
+                  ? 'var(--accent-sam)'
+                  : 'var(--bg-surface)',
+                color: playbackState.tanpuraOn ? '#fff' : 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {playbackState.tanpuraOn ? 'Tanpura ON' : 'Tanpura OFF'}
+            </button>
+          </div>
+
+          {/* Tonic Sa Grid */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                Tonic Sa (Shruti)
+              </span>
+              <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                Fine: {playbackState.fineTuneCents > 0 ? '+' : ''}
+                {playbackState.fineTuneCents}¢
+              </span>
+            </div>
+            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
+              {PITCH_LIST.map((p) => {
+                const active = playbackState.pitch === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => onSetPitch(p)}
+                    className="py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--accent-sam)'
+                        : 'var(--bg-surface)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="range"
+              aria-label="Global Fine Pitch Cents"
+              min={-50}
+              max={50}
+              step={1}
+              value={playbackState.fineTuneCents}
+              onChange={(e) => onSetFineTuneCents(Number(e.target.value))}
+              className="w-full accent-[var(--accent-sam)] mt-1"
+            />
+          </div>
+
+          {/* Tuning + Speed + Dual Tanpura Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-1">
+              {TANPURA_TUNINGS.map((tn) => {
+                const active = playbackState.tanpuraTuning === tn.id;
+                return (
+                  <button
+                    key={tn.id}
+                    type="button"
+                    onClick={() => onSetTanpuraTuning(tn.id)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--accent-sam)'
+                        : 'var(--bg-surface)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {tn.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {TANPURA_SPEEDS.map((sp) => {
+                const active = playbackState.tanpuraSpeed === sp.id;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => onSetTanpuraSpeed(sp.id)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--accent-sam)'
+                        : 'var(--bg-surface)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {sp.label}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => onSetDualTanpura(!playbackState.dualTanpuraEnabled)}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold ml-1"
+                style={{
+                  backgroundColor: playbackState.dualTanpuraEnabled
+                    ? 'var(--accent-bayan)'
+                    : 'var(--bg-surface)',
+                  color: playbackState.dualTanpuraEnabled ? '#fff' : 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                Dual {playbackState.dualTanpuraEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Card 2: Raga Atmosphere (Swarmandal & Manjeera) */}
+        <section
+          className="rounded-2xl p-4 sm:p-5 space-y-3"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
+              <h3 className="text-sm font-bold">Raga Swarmandal &amp; Manjeera</h3>
+            </div>
+            <button
+              type="button"
+              onClick={onStrumSwarmandal}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--accent-sam)',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <Music2 className="w-3.5 h-3.5" />
+              Strum Now
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
+                Raga Scale (20 Ragas)
+              </label>
+              <select
+                aria-label="Select Raga for Swarmandal"
+                value={playbackState.lehraRaga}
+                onChange={(e) => onSetLehraRaga(e.target.value as LehraRagaId)}
+                className="w-full px-3 py-2 rounded-xl text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {LEHRA_RAGA_LIST.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.names[script]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
+                Swarmandal Mode
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {(['off', 'sam', 'auto', 'manual'] as SwarmandalMode[]).map((m) => {
+                  const active = playbackState.swarmandalMode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => onSetSwarmandalMode(m)}
+                      className="py-1.5 rounded-lg text-[11px] font-bold capitalize"
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--accent-sam)'
+                          : 'var(--bg-surface)',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {m}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="flex items-center justify-between pt-2 border-t"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <Bell className="w-3.5 h-3.5" style={{ color: 'var(--accent-sam)' }} />
+              <span>Bronze Manjeera (Bhajan / Dadra / Keherwa)</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSetManjeera(!playbackState.manjeeraEnabled)}
+              className="px-3 py-1 rounded-xl text-xs font-bold"
+              style={{
+                backgroundColor: playbackState.manjeeraEnabled
+                  ? 'var(--accent-sam)'
+                  : 'var(--bg-surface)',
+                color: playbackState.manjeeraEnabled ? '#fff' : 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {playbackState.manjeeraEnabled ? 'Manjeera ON' : 'Manjeera OFF'}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Tip: Use the bottom bar anytime to adjust BPM, Volume Mixer, or switch back to Tabla mode.
+            </span>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

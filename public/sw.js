@@ -1,0 +1,194 @@
+const CACHE_VERSION = 'taal-lipi-v6-offline';
+const SHELL_CACHE = `${CACHE_VERSION}-shell`;
+const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
+
+const APP_SHELL_URLS = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
+];
+
+const CORE_AUDIO_URLS = [
+  // Tabla & Acoustic Tanpura
+  '/samples/tabla/ga_1.wav',
+  '/samples/tabla/ga_2.wav',
+  '/samples/tabla/ge_1.wav',
+  '/samples/tabla/ge_2.wav',
+  '/samples/tabla/ge_3.wav',
+  '/samples/tabla/ge_4.wav',
+  '/samples/tabla/ghungroo.wav',
+  '/samples/tabla/kat_1.wav',
+  '/samples/tabla/kat_2.wav',
+  '/samples/tabla/ke_1.wav',
+  '/samples/tabla/ke_2.wav',
+  '/samples/tabla/ke_3.wav',
+  '/samples/tabla/na_c_1.wav',
+  '/samples/tabla/na_cs_1.wav',
+  '/samples/tabla/na_d_1.wav',
+  '/samples/tabla/na_ds_1.wav',
+  '/samples/tabla/na_ds_2.wav',
+  '/samples/tabla/na_ds_3.wav',
+  '/samples/tabla/ra_1.wav',
+  '/samples/tabla/ra_2.wav',
+  '/samples/tabla/ta_c_1.wav',
+  '/samples/tabla/tanpura_g.wav',
+  '/samples/tabla/tanpura_ma.wav',
+  '/samples/tabla/tanpura_ni.wav',
+  '/samples/tabla/tanpura_sa.wav',
+  '/samples/tabla/ti_1.wav',
+  '/samples/tabla/ti_2.wav',
+  '/samples/tabla/ti_3.wav',
+  '/samples/tabla/tin_c_1.wav',
+  '/samples/tabla/tin_cs_1.wav',
+  '/samples/tabla/tin_d_1.wav',
+  '/samples/tabla/tin_ds_1.wav',
+  '/samples/tabla/tin_ds_2.wav',
+  '/samples/tabla/tta_1.wav',
+  '/samples/tabla/tta_2.wav',
+  '/samples/tabla/tta_3.wav',
+  '/samples/tabla/tun_cs_1.wav',
+  '/samples/tabla/tun_ds_1.wav',
+  '/samples/tabla/tun_ds_2.wav',
+  // Claps
+  '/samples/claps/khali_wave.wav',
+  '/samples/claps/sam_clap_1.wav',
+  '/samples/claps/sam_clap_2.wav',
+  '/samples/claps/tali_clap_1.wav',
+  '/samples/claps/tali_clap_2.wav',
+  // Lehra (Harmonium, Flute, Violin)
+  '/samples/lehra/harmonium/C3.mp3',
+  '/samples/lehra/harmonium/E3.mp3',
+  '/samples/lehra/harmonium/G3.mp3',
+  '/samples/lehra/harmonium/A3.mp3',
+  '/samples/lehra/harmonium/C4.mp3',
+  '/samples/lehra/harmonium/E4.mp3',
+  '/samples/lehra/harmonium/G4.mp3',
+  '/samples/lehra/harmonium/A4.mp3',
+  '/samples/lehra/harmonium/C5.mp3',
+  '/samples/lehra/flute/C4.mp3',
+  '/samples/lehra/flute/E4.mp3',
+  '/samples/lehra/flute/A4.mp3',
+  '/samples/lehra/flute/C5.mp3',
+  '/samples/lehra/flute/E5.mp3',
+  '/samples/lehra/violin/A3.mp3',
+  '/samples/lehra/violin/C4.mp3',
+  '/samples/lehra/violin/E4.mp3',
+  '/samples/lehra/violin/G4.mp3',
+  '/samples/lehra/violin/A4.mp3',
+  '/samples/lehra/violin/C5.mp3',
+  '/samples/lehra/violin/E5.mp3',
+];
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    (async () => {
+      const shellCache = await caches.open(SHELL_CACHE);
+      await shellCache.addAll(APP_SHELL_URLS).catch(() => {});
+
+      // Pre-cache all Tabla, Tanpura, Claps & Lehra samples for 100% offline playback!
+      const audioCache = await caches.open(AUDIO_CACHE);
+      await Promise.allSettled(
+        CORE_AUDIO_URLS.map(async (url) => {
+          const existing = await audioCache.match(url);
+          if (!existing) {
+            const res = await fetch(url);
+            if (res && res.ok) {
+              await audioCache.put(url, res);
+            }
+          }
+        })
+      );
+    })()
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k !== SHELL_CACHE && k !== AUDIO_CACHE)
+          .map((k) => caches.delete(k))
+      );
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // 1. Audio samples & icons: Cache-First (instant 0ms offline audio on Android & iOS!)
+  if (
+    url.pathname.startsWith('/samples/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/favicon.svg' ||
+    url.pathname === '/manifest.webmanifest'
+  ) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const targetCache = url.pathname.startsWith('/samples/')
+              ? AUDIO_CACHE
+              : SHELL_CACHE;
+            const copy = networkRes.clone();
+            void caches.open(targetCache).then((c) => c.put(req, copy));
+          }
+          return networkRes;
+        });
+      })
+    );
+    return;
+  }
+
+  // 2. Navigation requests: Network-First with Offline App-Shell Fallback
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const copy = networkRes.clone();
+            void caches.open(SHELL_CACHE).then((c) => c.put('/index.html', copy));
+          }
+          return networkRes;
+        })
+        .catch(async () => {
+          return (
+            (await caches.match('/index.html')) ||
+            (await caches.match('/')) ||
+            Response.error()
+          );
+        })
+    );
+    return;
+  }
+
+  // 3. Built JS/CSS bundles: Stale-While-Revalidate
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const networkPromise = fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const copy = networkRes.clone();
+            void caches.open(SHELL_CACHE).then((c) => c.put(req, copy));
+          }
+          return networkRes;
+        })
+        .catch(() => cached);
+      return cached || networkPromise;
+    })
+  );
+});

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F4EFE6;
+  --bg-subtle: #EFE9DD;
+  --border-subtle: #E5DEC9;
+  --border-strong: #D1C6B0;
+
+  --text-primary: #1C1815;
+  --text-secondary: #574E46;
+  --text-muted: #8A7E72;
+
+  --accent-sam: #B83B2A;
+  --accent-sam-soft: rgba(184, 59, 42, 0.11);
+  --accent-tali: #B46212;
+  --accent-tali-soft: rgba(180, 98, 18, 0.11);
+  --accent-khali: #52667A;
+  --accent-khali-soft: rgba(82, 102, 122, 0.10);
+  --accent-bayan: #235B7E;
+  --accent-bayan-soft: rgba(35, 91, 126, 0.11);
+  --accent-active-glow: rgba(184, 59, 42, 0.22);
+}
+
+.dark {
+  --bg-canvas: #141210;
+  --bg-surface: #1D1A17;
+  --bg-elevated: #26221E;
+  --bg-subtle: #2E2924;
+  --border-subtle: #352F29;
+  --border-strong: #4A423A;
+
+  --text-primary: #F5EFE6;
+  --text-secondary: #C2B7A8;
+  --text-muted: #877C6F;
+
+  --accent-sam: #E55A44;
+  --accent-sam-soft: rgba(229, 90, 68, 0.16);
+  --accent-tali: #E89B3C;
+  --accent-tali-soft: rgba(232, 155, 60, 0.15);
+  --accent-khali: #94A8BC;
+  --accent-khali-soft: rgba(148, 168, 188, 0.14);
+  --accent-bayan: #6BA6CC;
+  --accent-bayan-soft: rgba(107, 166, 204, 0.16);
+  --accent-active-glow: rgba(229, 90, 68, 0.30);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-classic {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-mono-beat {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.script-en {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.script-kn {
+  font-family: 'Noto Sans Kannada', 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.55;
+}
+
+.script-hi {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.5;
+}
+
+/* Authentic Bhatkhande Chand (sub-beat grouping arc) */
+.bhatkhande-chand {
+  border-bottom: 1.75px solid var(--border-strong);
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
+  padding-bottom: 2px;
+}
+
+@keyframes samPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px var(--accent-sam), 0 4px 14px var(--accent-active-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--accent-sam), 0 6px 20px var(--accent-active-glow);
+  }
+}
+
+.matra-playing {
+  animation: samPulse 0.6s ease-in-out infinite;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

@@ -1,0 +1,168 @@
+import Dexie, { Table } from 'dexie';
+import { TaalDefinition } from '../core/taals/taals';
+import { SEED_COMPOSITIONS } from './seedCompositions';
+import {
+  CustomStrokeRecord,
+  PracticeAudioTake,
+  RiyaazSessionLog,
+  TablaComposition,
+} from './schema';
+
+class RiyaazStudioDB extends Dexie {
+  compositions!: Table<TablaComposition, string>;
+  riyaazLogs!: Table<RiyaazSessionLog, string>;
+  customTaals!: Table<TaalDefinition, string>;
+  customStrokes!: Table<CustomStrokeRecord, string>;
+  practiceTakes!: Table<PracticeAudioTake, string>;
+
+  constructor() {
+    super('RiyaazStudioDB');
+    this.version(1).stores({
+      compositions: 'id, instrument, type, taalId, gharana, isFavorite, updatedAt',
+    });
+    this.version(2).stores({
+      compositions: 'id, instrument, type, taalId, gharana, isFavorite, updatedAt',
+      riyaazLogs: 'id, dateKey, taalId, compositionId, maxBpm, createdAt',
+      customTaals: 'id, matras',
+      customStrokes: 'category, updatedAt',
+      practiceTakes: 'id, taalId, createdAt',
+    });
+  }
+}
+
+export const db = new RiyaazStudioDB();
+
+let seededPromise: Promise<void> | null = null;
+
+export function ensureSeeded(): Promise<void> {
+  if (!seededPromise) {
+    seededPromise = (async () => {
+      const existing = await db.compositions.toArray();
+      const existingMap = new Map(existing.map((c) => [c.id, c]));
+      const missingSeeds = SEED_COMPOSITIONS.filter((s) => !existingMap.has(s.id));
+      if (missingSeeds.length > 0) {
+        await db.compositions.bulkPut(missingSeeds);
+      }
+      // Non-destructively backfill syllabusLevel on older seeded records
+      const levelUpdates: TablaComposition[] = [];
+      for (const seed of SEED_COMPOSITIONS) {
+        const cur = existingMap.get(seed.id);
+        if (cur && !cur.syllabusLevel && seed.syllabusLevel) {
+          levelUpdates.push({ ...cur, syllabusLevel: seed.syllabusLevel });
+        }
+      }
+      if (levelUpdates.length > 0) {
+        await db.compositions.bulkPut(levelUpdates);
+      }
+    })();
+  }
+  return seededPromise;
+}
+
+export const compositionRepo = {
+  async save(comp: TablaComposition): Promise<void> {
+    await db.compositions.put({
+      ...comp,
+      updatedAt: Date.now(),
+    });
+  },
+
+  async remove(id: string): Promise<void> {
+    await db.compositions.delete(id);
+  },
+
+  async saveCustomTaal(taal: TaalDefinition): Promise<void> {
+    await db.customTaals.put({ ...taal, isCustom: true });
+  },
+
+  async deleteCustomTaal(id: string): Promise<void> {
+    await db.customTaals.delete(id);
+  },
+
+  async logRiyaazSession(entry: Omit<RiyaazSessionLog, 'id' | 'dateKey' | 'createdAt'>): Promise<void> {
+    if (entry.durationSec < 5 && entry.avartansPlayed < 1) return;
+    const now = Date.now();
+    const d = new Date(now);
+    const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    await db.riyaazLogs.put({
+      ...entry,
+      id: `log-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      dateKey,
+      createdAt: now,
+    });
+  },
+
+  async saveCustomStroke(record: CustomStrokeRecord): Promise<void> {
+    await db.customStrokes.put(record);
+  },
+
+  async removeCustomStroke(category: string): Promise<void> {
+    await db.customStrokes.delete(category);
+  },
+
+  async savePracticeTake(take: PracticeAudioTake): Promise<void> {
+    await db.practiceTakes.put(take);
+  },
+
+  async deletePracticeTake(id: string): Promise<void> {
+    await db.practiceTakes.delete(id);
+  },
+
+  async exportLibraryJson(): Promise<string> {
+    const all = await db.compositions.orderBy('updatedAt').reverse().toArray();
+    const customTaals = await db.customTaals.toArray();
+    const logs = await db.riyaazLogs.orderBy('createdAt').reverse().limit(200).toArray();
+    return JSON.stringify(
+      {
+        studio: 'Taal Lipi — Hindustani Composition Studio',
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        compositions: all,
+        customTaals,
+        riyaazLogs: logs,
+      },
+      null,
+      2
+    );
+  },
+
+  async importLibraryJson(rawJson: string): Promise<number> {
+    const parsed = JSON.parse(rawJson);
+    const list: TablaComposition[] = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.compositions)
+        ? parsed.compositions
+        : [];
+    if (Array.isArray(parsed?.customTaals) && parsed.customTaals.length > 0) {
+      await db.customTaals.bulkPut(parsed.customTaals);
+    }
+    if (list.length === 0) {
+      throw new Error('No valid compositions found in backup file.');
+    }
+    await db.compositions.bulkPut(list);
+    return list.length;
+  },
+};
+
+export function computeStreakDays(logs: RiyaazSessionLog[]): number {
+  if (logs.length === 0) return 0;
+  const uniqueDays = Array.from(new Set(logs.map((l) => l.dateKey))).sort().reverse();
+  let streak = 0;
+  const cursor = new Date();
+
+  for (let i = 0; i < 365; i++) {
+    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(cursor.getDate()).padStart(2, '0')}`;
+    if (uniqueDays.includes(key)) {
+      streak += 1;
+    } else if (i > 0) {
+      break;
+    }
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}

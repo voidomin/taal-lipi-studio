@@ -1,0 +1,1033 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  BookOpen,
+  Compass,
+  Disc3,
+  Download,
+  Languages,
+  Mic,
+  Moon,
+  RotateCcw,
+  RotateCw,
+  Sun,
+  Wrench,
+} from 'lucide-react';
+import { PlaybackState, riyaazEngine } from './audio/riyaazEngine';
+import { renderStudioAudioToWav } from './audio/wavExporter';
+import { useCompositionHistory } from './core/history/useUndoRedo';
+import { FORM_TYPE_LABELS, UI_STRINGS } from './core/i18n/i18n';
+import { ScriptCode } from './core/scripts/bolDictionary';
+import { SCRIPT_LABELS } from './core/scripts/transliterate';
+import {
+  decodeCompositionFromShareParam,
+  encodeCompositionToShareUrl,
+} from './core/share/bandishShareUrl';
+import { ComposedKaydaPreset } from './core/taals/prakarsAndRepertoire';
+import {
+  getAllTaals,
+  getTaalNameInScript,
+  TAAL_BY_ID,
+  TAALS,
+  TaalDefinition,
+} from './core/taals/taals';
+import { compositionRepo, db, ensureSeeded } from './db/repository';
+import {
+  CompositionSection,
+  TablaComposition,
+  TablaCompositionType,
+} from './db/schema';
+import { RiyaazBottomBar } from './features/riyaaz-bar/RiyaazBottomBar';
+import { BaithakStageOverlay } from './features/stage/BaithakStageOverlay';
+import { StudioToolsHub, ToolsHubTab } from './features/workspaces/StudioToolsHub';
+import { TaalRiyaazRoom } from './features/workspaces/TaalRiyaazRoom';
+import { UnifiedBandishStudio } from './features/workspaces/UnifiedBandishStudio';
+import { VocalRiyaazStage } from './features/workspaces/VocalRiyaazStage';
+
+type StudioWorkspace = 'taal_room' | 'bandish_studio' | 'tools_hub';
+type StudioRole = 'tabla' | 'vocal';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export const App: React.FC = () => {
+  const [script, setScript] = useState<ScriptCode>(() => {
+    const saved = localStorage.getItem('taal_lipi_script');
+    return saved === 'kn' || saved === 'hi' || saved === 'en' ? saved : 'en';
+  });
+
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    return localStorage.getItem('taal_lipi_theme') === 'dark';
+  });
+
+  const [role, setRole] = useState<StudioRole>(() => {
+    const saved = localStorage.getItem('taal_lipi_role');
+    return saved === 'vocal' ? 'vocal' : 'tabla';
+  });
+
+  const [workspace, setWorkspace] = useState<StudioWorkspace>('taal_room');
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
+    null
+  );
+  const [toolsTab, setToolsTab] = useState<ToolsHubTab>('tihai');
+  const [coachSubTab, setCoachSubTab] = useState<'mic' | 'diary' | 'strokes'>('mic');
+  const [stageModeOpen, setStageModeOpen] = useState<boolean>(false);
+
+  const [selectedTaalId, setSelectedTaalId] = useState<string>('teentaal');
+  const [activeCompId, setActiveCompId] = useState<string | null>(null);
+  const [playingSectionId, setPlayingSectionId] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+
+  const [playbackState, setPlaybackState] = useState<PlaybackState>(() =>
+    riyaazEngine.getPlaybackStateSnapshot()
+  );
+
+  const t = UI_STRINGS[script];
+  const scriptClass =
+    script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
+
+  const showToast = useCallback((msg: string) => {
+    setStatusToast(msg);
+    window.setTimeout(() => setStatusToast(null), 3200);
+  }, []);
+
+  const persistComp = useCallback((comp: TablaComposition) => {
+    void compositionRepo.save(comp);
+  }, []);
+
+  const history = useCompositionHistory(persistComp);
+
+  // Seed default library & import any ?bandish=... share link on startup
+  useEffect(() => {
+    void (async () => {
+      await ensureSeeded();
+      const params = new URLSearchParams(window.location.search);
+      const sharedParam = params.get('bandish');
+      if (sharedParam) {
+        const decoded = decodeCompositionFromShareParam(sharedParam);
+        if (decoded) {
+          await compositionRepo.save(decoded);
+          setSelectedTaalId(decoded.taalId);
+          setActiveCompId(decoded.id);
+          setWorkspace('bandish_studio');
+          showToast(`✓ Imported: ${decoded.title}`);
+        }
+        params.delete('bandish');
+        const nextSearch = params.toString();
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`
+        );
+      }
+    })();
+  }, [showToast]);
+
+  useEffect(() => {
+    return riyaazEngine.subscribe(setPlaybackState);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('taal_lipi_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  useEffect(() => {
+    localStorage.setItem('taal_lipi_script', script);
+  }, [script]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setInstallPrompt(null);
+      showToast('✓ Taal Lipi installed for offline Android / Desktop use');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, [showToast]);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
+
+  const handleSelectRole = useCallback(
+    (nextRole: StudioRole) => {
+      setRole(nextRole);
+      localStorage.setItem('taal_lipi_role', nextRole);
+      if (nextRole === 'vocal') {
+        riyaazEngine.setLehraTimbre('off');
+        riyaazEngine.setTablaEnabled(true);
+        if (workspace === 'bandish_studio') {
+          setWorkspace('taal_room');
+        }
+        showToast('Vocalist Mode — Lehra muted, Swara Pitch Monitor ready');
+      } else {
+        showToast('Tabla Player Mode — Full Bandish & Gharana Studio');
+      }
+    },
+    [workspace, showToast]
+  );
+
+  const customTaals = useLiveQuery(() => db.customTaals.toArray(), []);
+  const allTaals = useMemo(() => getAllTaals(customTaals ?? []), [customTaals]);
+
+  const selectedTaal: TaalDefinition =
+    TAAL_BY_ID[selectedTaalId] ??
+    allTaals.find((x) => x.id === selectedTaalId) ??
+    TAALS[0];
+
+  useEffect(() => {
+    riyaazEngine.configureTaal(selectedTaal, null);
+  }, [selectedTaal]);
+
+  const allCompositions = useLiveQuery(
+    () => db.compositions.orderBy('updatedAt').reverse().toArray(),
+    []
+  );
+
+  const compositionsInTaal = useMemo(() => {
+    if (!allCompositions) return [];
+    return allCompositions.filter((c) => c.taalId === selectedTaal.id);
+  }, [allCompositions, selectedTaal.id]);
+
+  const activeComposition: TablaComposition | null = useMemo(() => {
+    if (!allCompositions || allCompositions.length === 0) return null;
+    if (activeCompId) {
+      const match = allCompositions.find((c) => c.id === activeCompId);
+      if (match) return match;
+    }
+    return compositionsInTaal[0] ?? allCompositions[0];
+  }, [allCompositions, compositionsInTaal, activeCompId]);
+
+  const activeCompTaal: TaalDefinition = useMemo(() => {
+    if (activeComposition) {
+      return (
+        TAAL_BY_ID[activeComposition.taalId] ??
+        allTaals.find((x) => x.id === activeComposition.taalId) ??
+        selectedTaal
+      );
+    }
+    return selectedTaal;
+  }, [activeComposition, allTaals, selectedTaal]);
+
+  const handleUpdateCompositionWithHistory = useCallback(
+    (updated: TablaComposition) => {
+      if (activeComposition) {
+        history.recordAndSave(activeComposition, updated);
+      } else {
+        void compositionRepo.save(updated);
+      }
+    },
+    [activeComposition, history]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isTyping) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          history.redo(activeComposition);
+        } else {
+          history.undo(activeComposition);
+        }
+        return;
+      }
+
+      if (e.altKey && e.key === '1') {
+        e.preventDefault();
+        setScript('en');
+      } else if (e.altKey && e.key === '2') {
+        e.preventDefault();
+        setScript('kn');
+      } else if (e.altKey && e.key === '3') {
+        e.preventDefault();
+        setScript('hi');
+      } else if (
+        e.key.toLowerCase() === 'f' &&
+        !isTyping &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
+        e.preventDefault();
+        setStageModeOpen((v) => !v);
+      } else if (e.code === 'Space' && !isTyping) {
+        e.preventDefault();
+        riyaazEngine.togglePlay();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeComposition, history]);
+
+  const ensureCompositionForSelectedTaal = async (): Promise<TablaComposition> => {
+    const inSelected = allCompositions?.find((c) => c.taalId === selectedTaal.id);
+    if (inSelected) {
+      setActiveCompId(inSelected.id);
+      return inSelected;
+    }
+    return handleCreateNewComposition('kayda');
+  };
+
+  const handleOpenBandishStudio = async () => {
+    await ensureCompositionForSelectedTaal();
+    setWorkspace('bandish_studio');
+  };
+
+  const handleCreateNewComposition = async (
+    formType: TablaCompositionType = 'kayda'
+  ): Promise<TablaComposition> => {
+    const now = Date.now();
+    const formName = FORM_TYPE_LABELS[formType]?.[script] ?? formType;
+    const title = `${getTaalNameInScript(selectedTaal, script)} ${formName}`;
+    const isBodyOnly =
+      formType === 'tukda' ||
+      formType === 'chakradar' ||
+      formType === 'paran' ||
+      formType === 'uthan' ||
+      formType === 'gat';
+
+    const fresh: TablaComposition = {
+      id: `comp-${now}`,
+      instrument: 'tabla',
+      title,
+      type: formType,
+      taalId: selectedTaal.id,
+      gharana: 'Delhi',
+      defaultBpm: 92,
+      tags: [formType],
+      notes: '',
+      isFavorite: false,
+      createdAt: now,
+      updatedAt: now,
+      sections: [
+        {
+          id: `sec-${now}-main`,
+          role: isBodyOnly ? 'body' : 'kayda',
+          title: isBodyOnly ? formName : t.kaydaThemeTitle,
+          layaMultiplier: 2,
+          cells: selectedTaal.theka.map((c) => [...c]),
+        },
+      ],
+    };
+    await compositionRepo.save(fresh);
+    setActiveCompId(fresh.id);
+    return fresh;
+  };
+
+  const handleLoadPresetKayda = async (preset: ComposedKaydaPreset) => {
+    const now = Date.now();
+    const loaded: TablaComposition = {
+      id: `comp-preset-${now}`,
+      instrument: 'tabla',
+      title: preset.titles[script],
+      type: preset.type,
+      taalId: preset.taalId,
+      gharana: preset.gharana,
+      defaultBpm: preset.defaultBpm,
+      tags: ['preset', preset.type],
+      notes: preset.descriptions[script],
+      isFavorite: true,
+      createdAt: now,
+      updatedAt: now,
+      sections: [
+        { ...preset.kaydaSection, id: `sec-${now}-k` },
+        ...preset.paltas.map((p, i) => ({ ...p, id: `sec-${now}-p${i}` })),
+        { ...preset.tihaiSection, id: `sec-${now}-t` },
+      ],
+    };
+    await compositionRepo.save(loaded);
+    setSelectedTaalId(preset.taalId);
+    setActiveCompId(loaded.id);
+    riyaazEngine.setBpm(preset.defaultBpm);
+    showToast(`✓ ${preset.titles[script]}`);
+  };
+
+  const handleDownloadWav = async (kind: 'lehra_backing' | 'bandish_solo') => {
+    const targetTaal =
+      kind === 'bandish_solo' ? activeCompTaal : selectedTaal;
+    showToast('Rendering studio .WAV...');
+    try {
+      const { blob, filename } = await renderStudioAudioToWav({
+        kind,
+        taal: targetTaal,
+        state: playbackState,
+        avartans: 4,
+        composition: activeComposition,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`✓ ${filename}`);
+    } catch {
+      showToast('Could not render .WAV');
+    }
+  };
+
+  const handleShareActiveBandish = async () => {
+    if (!activeComposition) return;
+    const url = encodeCompositionToShareUrl(activeComposition);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(t.shareLinkCopiedToast);
+    } catch {
+      window.prompt('Copy shareable Bandish link:', url);
+    }
+  };
+
+  const stageCells: string[][] = useMemo(() => {
+    if (playbackState.activeSectionId && activeComposition) {
+      const sec = activeComposition.sections.find(
+        (s) => s.id === playbackState.activeSectionId
+      );
+      if (sec) return sec.cells;
+    }
+    return selectedTaal.theka;
+  }, [playbackState.activeSectionId, activeComposition, selectedTaal.theka]);
+
+  const workspaceNavItems: Array<{
+    id: StudioWorkspace;
+    label: string;
+    icon: React.ReactNode;
+  }> =
+    role === 'vocal'
+      ? [
+          {
+            id: 'taal_room',
+            label: '1. Vocal Riyaaz Stage',
+            icon: <Mic className="w-3.5 h-3.5 shrink-0" />,
+          },
+          {
+            id: 'tools_hub',
+            label: '2. Recorder & Diary',
+            icon: <Disc3 className="w-3.5 h-3.5 shrink-0" />,
+          },
+        ]
+      : [
+          {
+            id: 'taal_room',
+            label: t.ws1Nav,
+            icon: <Compass className="w-3.5 h-3.5 shrink-0" />,
+          },
+          {
+            id: 'bandish_studio',
+            label: t.ws2Nav,
+            icon: <BookOpen className="w-3.5 h-3.5 shrink-0" />,
+          },
+          {
+            id: 'tools_hub',
+            label: t.ws3Nav,
+            icon: <Wrench className="w-3.5 h-3.5 shrink-0" />,
+          },
+        ];
+
+  const activeBarTaal =
+    workspace === 'bandish_studio' ? activeCompTaal : selectedTaal;
+
+  return (
+    <div
+      className="min-h-screen flex flex-col"
+      onPointerDown={() => riyaazEngine.warmupSamples()}
+    >
+      {/* Full-Screen Baithak Stage Overlay (4–6 Feet Distance View) */}
+      {stageModeOpen && (
+        <BaithakStageOverlay
+          taal={activeBarTaal}
+          activeCells={stageCells}
+          script={script}
+          state={playbackState}
+          onTogglePlay={() => riyaazEngine.togglePlay()}
+          onSetBpm={(b) => riyaazEngine.setBpm(b)}
+          onClose={() => setStageModeOpen(false)}
+        />
+      )}
+
+      {/* Deterministic Responsive Top Studio Header (1 row on lg+, clean 2-tier on mobile/tablet) */}
+      <header
+        className="sticky top-0 z-30 backdrop-blur-md px-3 sm:px-6 py-2 no-print"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 95%, transparent)',
+          borderBottom: '1px solid var(--border-subtle)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-4">
+          {/* Row 1 (Mobile/Tablet) / Left+Right (Desktop Wrapper) */}
+          <div className="flex items-center justify-between gap-2">
+            {/* Brand Identity + Symbol + Role Switcher (Tabla | Vocal) */}
+            <div className="flex items-center gap-2 shrink-0">
+              <img
+                src="/favicon.svg"
+                alt="Taal Lipi"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shadow-xs shrink-0"
+              />
+              <h1
+                className={`font-classic text-xl sm:text-2xl font-bold leading-none ${scriptClass}`}
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {t.appTitle}
+              </h1>
+              <div
+                className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-strong)',
+                }}
+                role="group"
+                aria-label="Practice Role Mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectRole('tabla')}
+                  className="px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  style={{
+                    backgroundColor:
+                      role === 'tabla' ? 'var(--accent-sam)' : 'transparent',
+                    color: role === 'tabla' ? '#fff' : 'var(--text-secondary)',
+                  }}
+                >
+                  Tabla
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectRole('vocal')}
+                  className="px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  style={{
+                    backgroundColor:
+                      role === 'vocal' ? 'var(--accent-sam)' : 'transparent',
+                    color: role === 'vocal' ? '#fff' : 'var(--text-secondary)',
+                  }}
+                >
+                  Vocal
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile/Tablet Right Controls (Hidden on lg+ because rendered at far right on lg+) */}
+            <div className="flex lg:hidden items-center gap-1">
+              {workspace === 'bandish_studio' && activeComposition && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!history.canUndo(activeComposition.id)}
+                    onClick={() => history.undo(activeComposition)}
+                    className="p-1.5 rounded-lg disabled:opacity-35"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!history.canRedo(activeComposition.id)}
+                    onClick={() => history.redo(activeComposition)}
+                    className="p-1.5 rounded-lg disabled:opacity-35"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
+
+              <div
+                className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
+                {(['en', 'kn', 'hi'] as ScriptCode[]).map((code) => {
+                  const active = script === code;
+                  const fCls =
+                    code === 'kn'
+                      ? 'script-kn'
+                      : code === 'hi'
+                        ? 'script-hi'
+                        : 'script-en';
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setScript(code)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${fCls}`}
+                      style={{
+                        backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {SCRIPT_LABELS[code].native}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                className="p-1.5 rounded-xl"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Center: 3 Unified Workspaces Switcher (Full-width 3-col grid on mobile/tablet, pill bar on lg+) */}
+          <nav
+            className={`${
+              role === 'vocal' ? 'grid grid-cols-2' : 'grid grid-cols-3'
+            } lg:inline-flex items-center rounded-xl p-1 gap-1`}
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            {workspaceNavItems.map((item) => {
+              const active = workspace === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'bandish_studio') {
+                      void handleOpenBandishStudio();
+                    } else if (role === 'vocal' && item.id === 'tools_hub') {
+                      setToolsTab('coach');
+                      setCoachSubTab('diary');
+                      setWorkspace('tools_hub');
+                    } else {
+                      setWorkspace(item.id);
+                    }
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all truncate ${scriptClass}`}
+                  style={{
+                    backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
+                    color: active ? '#fff' : 'var(--text-secondary)',
+                  }}
+                >
+                  {item.icon}
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Desktop Right Controls (lg+) */}
+          <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+            {workspace === 'bandish_studio' && activeComposition && (
+              <>
+                <button
+                  type="button"
+                  disabled={!history.canUndo(activeComposition.id)}
+                  onClick={() => history.undo(activeComposition)}
+                  className="p-1.5 rounded-lg disabled:opacity-35"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                  title={`${t.undoBtn} (Cmd+Z)`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!history.canRedo(activeComposition.id)}
+                  onClick={() => history.redo(activeComposition)}
+                  className="p-1.5 rounded-lg disabled:opacity-35"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                  title={`${t.redoBtn} (Cmd+Shift+Z)`}
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
+
+            <div
+              className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                border: '1.5px solid var(--border-strong)',
+              }}
+            >
+              <Languages
+                className="w-3.5 h-3.5 mx-1.5"
+                style={{ color: 'var(--accent-sam)' }}
+              />
+              {(['en', 'kn', 'hi'] as ScriptCode[]).map((code) => {
+                const active = script === code;
+                const fCls =
+                  code === 'kn'
+                    ? 'script-kn'
+                    : code === 'hi'
+                      ? 'script-hi'
+                      : 'script-en';
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setScript(code)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${fCls}`}
+                    style={{
+                      backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {SCRIPT_LABELS[code].native}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              className="p-1.5 rounded-xl"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+              title="Toggle Light / Dark Theme"
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={() => void handleInstallApp()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs"
+                style={{ backgroundColor: 'var(--accent-sam)' }}
+                title="Install Taal Lipi for Offline Practice"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Install</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {statusToast && (
+        <div
+          className={`fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-bold shadow-lg pointer-events-none ${scriptClass}`}
+          style={{
+            backgroundColor: 'var(--text-primary)',
+            color: 'var(--bg-canvas)',
+          }}
+        >
+          {statusToast}
+        </div>
+      )}
+
+      {/* Main Studio Content */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
+        {workspace === 'taal_room' && role === 'vocal' && (
+          <VocalRiyaazStage
+            allTaals={allTaals}
+            selectedTaal={selectedTaal}
+            script={script}
+            playbackState={playbackState}
+            onSelectTaal={(newTaal) => {
+              riyaazEngine.stop();
+              riyaazEngine.setLoopRange(null);
+              setSelectedTaalId(newTaal.id);
+              const firstInTaal = allCompositions?.find((c) => c.taalId === newTaal.id);
+              if (firstInTaal) setActiveCompId(firstInTaal.id);
+            }}
+            onPlayTaalCells={(taalObj, cells, label) => {
+              riyaazEngine.playTaalNow(taalObj, cells, label);
+            }}
+            onUpdateTaalCellsLive={(cells, label) => {
+              riyaazEngine.updateThekaCellsLive(cells, label);
+            }}
+            onSetAutoPrakarCycleEvery={(cycles) => {
+              riyaazEngine.setAutoPrakarCycleEvery(cycles);
+            }}
+            onStopPlayback={() => riyaazEngine.stop()}
+            onSetPitch={(p, cents) => riyaazEngine.setPitch(p, cents)}
+            onSetFineTuneCents={(c) => riyaazEngine.setFineTuneCents(c)}
+            onToggleTanpura={() => riyaazEngine.toggleTanpura()}
+            onSetTanpuraTuning={(tn) => riyaazEngine.setTanpuraTuning(tn)}
+            onSetTanpuraSpeed={(sp) => riyaazEngine.setTanpuraSpeed(sp)}
+            onSetDualTanpura={(d) => riyaazEngine.setDualTanpuraEnabled(d)}
+            onSetLehraRaga={(r) => riyaazEngine.setLehraRaga(r)}
+            onSetSwarmandalMode={(m) => riyaazEngine.setSwarmandalMode(m)}
+            onStrumSwarmandal={() => riyaazEngine.strumSwarmandalNow()}
+            onSetManjeera={(en) => riyaazEngine.setManjeeraEnabled(en)}
+          />
+        )}
+
+        {workspace === 'taal_room' && role === 'tabla' && (
+          <TaalRiyaazRoom
+            allTaals={allTaals}
+            selectedTaal={selectedTaal}
+            script={script}
+            playbackState={playbackState}
+            onSelectTaal={(newTaal) => {
+              riyaazEngine.stop();
+              riyaazEngine.setLoopRange(null);
+              setSelectedTaalId(newTaal.id);
+              const firstInTaal = allCompositions?.find((c) => c.taalId === newTaal.id);
+              if (firstInTaal) setActiveCompId(firstInTaal.id);
+            }}
+            onSaveCustomTaal={(ct) => void compositionRepo.saveCustomTaal(ct)}
+            onDeleteCustomTaal={(id) => {
+              void compositionRepo.deleteCustomTaal(id);
+              if (selectedTaalId === id) setSelectedTaalId('teentaal');
+            }}
+            onPlayTaalCells={(taalObj, cells, label) => {
+              riyaazEngine.playTaalNow(taalObj, cells, label);
+            }}
+            onUpdateTaalCellsLive={(cells, label) => {
+              riyaazEngine.updateThekaCellsLive(cells, label);
+            }}
+            onSetAutoPrakarCycleEvery={(cycles) => {
+              riyaazEngine.setAutoPrakarCycleEvery(cycles);
+            }}
+            onStrumSwarmandal={() => riyaazEngine.strumSwarmandalNow()}
+            onPlayLehraOnly={(taalObj) => {
+              riyaazEngine.playLehraOnlyNow(
+                taalObj,
+                `${getTaalNameInScript(taalObj, script)} · ${t.layerLehra}`
+              );
+            }}
+            onToggleTabla={() => riyaazEngine.toggleTablaEnabled()}
+            onToggleLehra={() => riyaazEngine.toggleLehraEnabled()}
+            onToggleTanpura={() => riyaazEngine.toggleTanpura()}
+            onToggleClaps={() => riyaazEngine.toggleClapsEnabled()}
+            onTogglePadhant={() => riyaazEngine.togglePadhantEnabled()}
+            onApplyPreset={(pr) => riyaazEngine.applyRiyaazPreset(pr, selectedTaal)}
+            onExportLehraWav={() => void handleDownloadWav('lehra_backing')}
+            onStopPlayback={() => riyaazEngine.stop()}
+            onSetLoopRange={(r) => riyaazEngine.setLoopRange(r)}
+            onSetLehraTimbre={(timbre) => riyaazEngine.setLehraTimbre(timbre)}
+            onSetLehraRaga={(raga) => riyaazEngine.setLehraRaga(raga)}
+            onOpenBandishStudio={() => void handleOpenBandishStudio()}
+          />
+        )}
+
+        {workspace === 'bandish_studio' && activeComposition && (
+          <UnifiedBandishStudio
+            taal={activeCompTaal}
+            script={script}
+            allCompositions={allCompositions ?? [activeComposition]}
+            activeComposition={activeComposition}
+            playbackState={playbackState}
+            playingSectionId={playingSectionId}
+            onSelectComposition={(comp) => {
+              riyaazEngine.stop();
+              setSelectedTaalId(comp.taalId);
+              setActiveCompId(comp.id);
+            }}
+            onCreateNewComposition={(formType) =>
+              void handleCreateNewComposition(formType)
+            }
+            onLoadPresetKayda={(preset) => void handleLoadPresetKayda(preset)}
+            onDeleteComposition={(id) => void compositionRepo.remove(id)}
+            onUpdateComposition={handleUpdateCompositionWithHistory}
+            onPlaySection={(sec: CompositionSection) => {
+              setPlayingSectionId(sec.id);
+              riyaazEngine.playSectionNow(
+                activeCompTaal,
+                sec.cells,
+                sec.id,
+                sec.title,
+                activeComposition.id
+              );
+            }}
+            onAuditionCells={(cells, label) => {
+              riyaazEngine.playSectionNow(
+                activeCompTaal,
+                cells,
+                null,
+                label,
+                activeComposition.id
+              );
+            }}
+            onPlayFullSolo={() =>
+              riyaazEngine.playFullSoloSequence(activeCompTaal, activeComposition)
+            }
+            onPlayBaseTaal={() => {
+              if (!playbackState.tablaEnabled && !playbackState.padhantEnabled) {
+                riyaazEngine.setTablaEnabled(true);
+              }
+              riyaazEngine.playTaalNow(
+                activeCompTaal,
+                null,
+                getTaalNameInScript(activeCompTaal, script)
+              );
+            }}
+            onPlayLehraOnly={() =>
+              riyaazEngine.playLehraOnlyNow(
+                activeCompTaal,
+                `${getTaalNameInScript(activeCompTaal, script)} · ${t.layerLehra}`
+              )
+            }
+            onExportSoloWav={() => void handleDownloadWav('bandish_solo')}
+            onShareBandish={() => void handleShareActiveBandish()}
+            onStopPlayback={() => riyaazEngine.stop()}
+            onSetLoopRange={(r) => riyaazEngine.setLoopRange(r)}
+            onSetSectionSpeedScale={(scale) =>
+              riyaazEngine.setSectionSpeedScale(scale)
+            }
+          />
+        )}
+
+        {workspace === 'tools_hub' && (
+          <StudioToolsHub
+            key={`${toolsTab}-${coachSubTab}`}
+            script={script}
+            selectedTaal={selectedTaal}
+            activeComposition={activeComposition}
+            allCompositions={allCompositions ?? []}
+            bpm={playbackState.bpm}
+            pitch={playbackState.pitch}
+            fineTuneCents={playbackState.fineTuneCents}
+            tanpuraOn={playbackState.tanpuraOn}
+            onSetPitch={(p, cents) => riyaazEngine.setPitch(p, cents)}
+            onSetFineTuneCents={(c) => riyaazEngine.setFineTuneCents(c)}
+            onToggleTanpura={() => riyaazEngine.toggleTanpura()}
+            initialTab={toolsTab}
+            initialCoachSubTab={coachSubTab}
+            canUndo={activeComposition ? history.canUndo(activeComposition.id) : false}
+            canRedo={activeComposition ? history.canRedo(activeComposition.id) : false}
+            onUndo={() => history.undo(activeComposition)}
+            onRedo={() => history.redo(activeComposition)}
+            onUpdateComposition={handleUpdateCompositionWithHistory}
+            onAuditionCells={(cells, taalObj, label) => {
+              riyaazEngine.playSectionNow(
+                taalObj,
+                cells,
+                null,
+                label,
+                activeComposition?.id
+              );
+            }}
+            onSaveImportedComposition={async (comp) => {
+              await compositionRepo.save(comp);
+              setSelectedTaalId(comp.taalId);
+              setActiveCompId(comp.id);
+              setWorkspace('bandish_studio');
+              showToast(`✓ ${comp.title}`);
+            }}
+            onInsertTihaiIntoActive={(sec) => {
+              if (!activeComposition) return;
+              const withoutOld = activeComposition.sections.filter(
+                (s) => s.role !== 'tihai'
+              );
+              handleUpdateCompositionWithHistory({
+                ...activeComposition,
+                sections: [...withoutOld, sec],
+              });
+              setWorkspace('bandish_studio');
+              showToast(`✓ ${sec.title}`);
+            }}
+            onNotify={showToast}
+          />
+        )}
+      </main>
+
+      {/* Adaptive Responsive Transport & 5-Layer Isolation Console */}
+      <RiyaazBottomBar
+        taal={activeBarTaal}
+        script={script}
+        state={playbackState}
+        onPlayBaseTaal={() => {
+          riyaazEngine.playTaalNow(
+            activeBarTaal,
+            null,
+            getTaalNameInScript(activeBarTaal, script)
+          );
+        }}
+        onPlayLehraOnly={() => {
+          riyaazEngine.playLehraOnlyNow(
+            activeBarTaal,
+            `${getTaalNameInScript(activeBarTaal, script)} · ${t.layerLehra}`
+          );
+        }}
+        onStopPlayback={() => riyaazEngine.stop()}
+        onSetBpm={(bpm) => riyaazEngine.setBpm(bpm)}
+        onSetCountIn={(en) => riyaazEngine.setCountInEnabled(en)}
+        onToggleTabla={() => riyaazEngine.toggleTablaEnabled()}
+        onToggleLehra={() => riyaazEngine.toggleLehraEnabled()}
+        onToggleTanpura={() => riyaazEngine.toggleTanpura()}
+        onToggleClaps={() => riyaazEngine.toggleClapsEnabled()}
+        onTogglePadhant={() => riyaazEngine.togglePadhantEnabled()}
+        onApplyPreset={(pr) => riyaazEngine.applyRiyaazPreset(pr, activeBarTaal)}
+        onSetPadhantVoice={(v) => riyaazEngine.setPadhantVoice(v)}
+        onSetLehra={(timbre) => riyaazEngine.setLehraTimbre(timbre)}
+        onSetLehraRaga={(raga) => riyaazEngine.setLehraRaga(raga)}
+        onSetPitch={(pitch, cents) => riyaazEngine.setPitch(pitch, cents)}
+        onSetFineTuneCents={(cents) => riyaazEngine.setFineTuneCents(cents)}
+        onSetTanpuraTuning={(tuning) => riyaazEngine.setTanpuraTuning(tuning)}
+        onSetTanpuraSpeed={(speed) => riyaazEngine.setTanpuraSpeed(speed)}
+        onSetDualTanpura={(dual) => riyaazEngine.setDualTanpuraEnabled(dual)}
+        onSetSwarmandalMode={(mode) => riyaazEngine.setSwarmandalMode(mode)}
+        onSetSwarmandalVolume={(vol) => riyaazEngine.setSwarmandalVolume(vol)}
+        onStrumSwarmandal={() => riyaazEngine.strumSwarmandalNow()}
+        onSetManjeera={(en) => riyaazEngine.setManjeeraEnabled(en)}
+        onNotify={showToast}
+        onSetDayanVolume={(v) => riyaazEngine.setDayanVolume(v)}
+        onSetBayanVolume={(v) => riyaazEngine.setBayanVolume(v)}
+        onSetLehraVolume={(v) => riyaazEngine.setLehraVolume(v)}
+        onSetTanpuraVolume={(vol) => riyaazEngine.setTanpuraVolume(vol)}
+        onSetClapsVolume={(vol) => riyaazEngine.setClapsVolume(vol)}
+        onSetPadhantVolume={(vol) => riyaazEngine.setPadhantVolume(vol)}
+        onSetRoomReverb={(on) => riyaazEngine.setRoomReverb(on)}
+        onUpdateSpeedTrainer={(patch) => riyaazEngine.updateSpeedTrainer(patch)}
+        onUpdateGapTrainer={(patch) => riyaazEngine.updateGapTrainer(patch)}
+        onToggleBell={() =>
+          riyaazEngine.setMetronomeBell(!playbackState.metronomeBell)
+        }
+        onOpenStageMode={() => setStageModeOpen(true)}
+        onOpenMicCoach={() => {
+          setToolsTab('coach');
+          setCoachSubTab('mic');
+          setWorkspace('tools_hub');
+        }}
+        onOpenCustomStrokes={() => {
+          setToolsTab('coach');
+          setCoachSubTab('strokes');
+          setWorkspace('tools_hub');
+        }}
+      />
+    </div>
+  );
+};
+
+export default App;

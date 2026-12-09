@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getFineTunedPitchHz,
+  matchFrequencyToNearestSa,
+} from '../../audio/tanpuraDrone';
+import { mapFrequencyToHindustaniSwara } from '../../audio/vocalPitchMonitor';
+import { computeStreakDays } from '../../db/repository';
+import { livePhoneticTransformOnSpace } from '../../features/composition/TaalMatraGrid';
+import { formatNumberInScript, UI_STRINGS } from '../i18n/i18n';
+import {
+  adaptNagmaCellsForTempo,
+  LEHRA_RAGA_LIST,
+  renderSwaraInScript,
+  resolveLehraForTaal,
+} from '../lehras/lehraCompositions';
+import { generateSmartPaltasFromKayda } from '../palta/paltaGenerator';
+import { getBolMeta } from '../scripts/bolDictionary';
+import {
+  normalizeBolToken,
+  parseBulkBolLine,
+  renderBol,
+  toKhaliBol,
+} from '../scripts/transliterate';
+import {
+  decodeCompositionFromShareParam,
+  encodeCompositionToShareUrl,
+} from '../share/bandishShareUrl';
+import { buildLayakariDemoCells, LAYAKARI_SPECS } from '../taals/layakari';
+import {
+  COMPOSED_KAYDA_PRESETS,
+  COMPOSED_TIHAIS,
+  THEKA_PRAKARS,
+} from '../taals/prakarsAndRepertoire';
+import { getAllTaals, getTaalMatraMap, TAAL_BY_ID, TAALS } from '../taals/taals';
+import {
+  buildChakradarGridCells,
+  buildTihaiGridCells,
+  calculateChakradarSolutions,
+  calculateKamaaliChakradarSolutions,
+  calculateTihaiSolutions,
+  findStartMatraForPhrase,
+} from '../tihai/tihaiCalculator';
+
+describe('3-Script Bol Engine, Hand Colors & Nikas Metadata', () => {
+  it('renders canonical and Pakhawaj/Paran bols across English, Kannada, and Devanagari', () => {
+    expect(renderBol('dha', 'kn')).toBe('ಧಾ');
+    expect(renderBol('ta', 'kn')).toBe('ತಾ');
+    expect(renderBol('ta', 'hi')).toBe('ता');
+    expect(renderBol('tta', 'kn')).toBe('ಟ');
+    expect(renderBol('tirakita', 'hi')).toBe('तिरकिट');
+    expect(renderBol('dhumkita', 'kn')).toBe('ಧುಮ್‌ಕಿಟ');
+
+    const tirakitaMeta = getBolMeta('tirakita');
+    expect(tirakitaMeta.nikas).toBe('2-1-K-1');
+    expect(getBolMeta('dha').handRole).toBe('both');
+    expect(getBolMeta('ge').handRole).toBe('bayan');
+  });
+
+  it('converts English phonetic typing on space directly into Kannada and Devanagari', () => {
+    expect(livePhoneticTransformOnSpace('dha ', 'kn')).toBe('ಧಾ ');
+    expect(livePhoneticTransformOnSpace('ಧಾ tirakita ', 'kn')).toBe('ಧಾ ತಿರಕಿಟ ');
+    expect(formatNumberInScript(14, 'kn')).toBe('೧೪');
+    expect(UI_STRINGS.kn.baithakStageBtn).toBe('ಬೈಠಕ್ ಪರದೆ');
+  });
+
+  it('normalizes and decomposes compound bols cleanly across all 3 scripts', () => {
+    expect(normalizeBolToken('ಧಾ')).toBe('dha');
+    expect(renderBol('dhatirakita', 'kn')).toBe('ಧಾತಿರಕಿಟ');
+    expect(toKhaliBol('dhin')).toBe('tin');
+    expect(parseBulkBolLine('[Dha Ti] TiRaKiTa')[0]).toEqual(['dha', 'ti']);
+  });
+});
+
+describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
+  it('verifies all 14 built-in Taals and custom runtime Taal registration', () => {
+    expect(TAALS).toHaveLength(14);
+    for (const taal of TAALS) {
+      const vibhagSum = taal.vibhags.reduce((acc, v) => acc + v.beats, 0);
+      expect(vibhagSum).toBe(taal.matras);
+      expect(taal.theka).toHaveLength(taal.matras);
+      expect(getTaalMatraMap(taal)).toHaveLength(taal.matras);
+    }
+
+    const customAdded = getAllTaals([
+      {
+        ...TAALS[0],
+        id: 'custom-pancham-sawari-15',
+        name: 'Pancham Sawari',
+        matras: 15,
+        isCustom: true,
+      },
+    ]);
+    expect(customAdded).toHaveLength(15);
+  });
+
+  it('verifies 45 Prakars across all 14 Taals, canonical Kayda syllabus & Sustained Lehra Nagmas', () => {
+    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(45);
+    for (const taal of TAALS) {
+      const prakars = THEKA_PRAKARS.filter((p) => p.taalId === taal.id);
+      expect(prakars.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const requiredPresetIds = [
+      'preset-delhi-dhatete-teentaal',
+      'preset-delhi-dhatidha-teentaal',
+      'preset-delhi-dhadhatete-teentaal',
+      'preset-delhi-dhagetete-teentaal',
+      'preset-beginner-tirakita-teentaal',
+      'preset-farrukhabad-tirakitataka-teentaal',
+      'preset-lucknow-dhagetete-teentaal',
+      'preset-punjab-dhagena-teentaal',
+      'preset-delhi-jhaptaal-foundation',
+      'preset-delhi-rupak-foundation',
+      'preset-dadra-laggi-suite',
+      'preset-farrukhabad-dhatidhagena-teentaal',
+      'preset-ajrada-gheghetete-teentaal',
+      'preset-tisra-kayda-teentaal',
+      'preset-benares-baant-teentaal',
+      'preset-ektaal-kayda',
+      'preset-concert-chakradar-teentaal',
+    ];
+    for (const id of requiredPresetIds) {
+      expect(COMPOSED_KAYDA_PRESETS.some((p) => p.id === id)).toBe(true);
+    }
+    expect(COMPOSED_KAYDA_PRESETS.length).toBeGreaterThanOrEqual(26);
+    expect(COMPOSED_KAYDA_PRESETS.some((p) => p.gharana === 'Punjab')).toBe(true);
+    expect(
+      COMPOSED_KAYDA_PRESETS.filter(
+        (p) => p.taalId === 'teentaal' && p.syllabusLevel === 'foundation'
+      ).length
+    ).toBeGreaterThanOrEqual(8);
+
+    // Verify Vocal Swara Pitch Monitor mapping (pure Sa, Pa, Komal Ga, Mandra/Taar Saptak)
+    const madhyaSa = 277.18; // C#4
+    const saMatch = mapFrequencyToHindustaniSwara(madhyaSa, madhyaSa);
+    expect(saMatch.swara.en).toBe('Sa');
+    expect(saMatch.saptak).toBe('Madhya');
+    expect(saMatch.inTune).toBe(true);
+
+    const paMatch = mapFrequencyToHindustaniSwara(madhyaSa * Math.pow(2, 7 / 12), madhyaSa);
+    expect(paMatch.swara.en).toBe('Pa');
+    expect(paMatch.saptak).toBe('Madhya');
+    expect(paMatch.inTune).toBe(true);
+
+    const mandraPa = mapFrequencyToHindustaniSwara(madhyaSa * Math.pow(2, -5 / 12), madhyaSa);
+    expect(mandraPa.swara.en).toBe('Pa');
+    expect(mandraPa.saptak).toBe('Mandra');
+
+    const taarSa = mapFrequencyToHindustaniSwara(madhyaSa * 2, madhyaSa);
+    expect(taarSa.swara.en).toBe('Sa');
+    expect(taarSa.saptak).toBe('Taar');
+
+    for (const preset of COMPOSED_KAYDA_PRESETS) {
+      const matras = TAAL_BY_ID[preset.taalId].matras;
+      if (preset.type === 'kayda') {
+        expect(preset.kaydaSection.cells).toHaveLength(matras);
+        expect(preset.paltas.length).toBeGreaterThanOrEqual(6);
+        for (const palta of preset.paltas) {
+          expect(palta.cells).toHaveLength(matras);
+        }
+      }
+      const lastTihaiCell =
+        preset.tihaiSection.cells[preset.tihaiSection.cells.length - 1];
+      expect(lastTihaiCell[lastTihaiCell.length - 1]).toBe('dha');
+    }
+
+    expect(LEHRA_RAGA_LIST).toHaveLength(20);
+    expect(renderSwaraInScript("S'", 'kn')).toBe("ಸ'");
+    expect(renderSwaraInScript("S'", 'hi')).toBe('सां');
+    expect(renderSwaraInScript("S'", 'en')).toBe("Sa'");
+
+    for (const raga of LEHRA_RAGA_LIST) {
+      expect(raga.swarmandalScale.length).toBeGreaterThanOrEqual(6);
+      for (const taal of TAALS) {
+        const nagma = resolveLehraForTaal(raga.id, taal.matras);
+        expect(nagma.matraSwaras).toHaveLength(taal.matras);
+      }
+    }
+
+    // Verify Drut tempo-adaptive phrasing streamlines inner ornaments while preserving Sam Mukhra
+    const yaman16 = resolveLehraForTaal('yaman', 16);
+    const drutAdapted = adaptNagmaCellsForTempo(yaman16.matraSwaras, 210, false);
+    expect(drutAdapted[6]).toHaveLength(1);
+    expect(drutAdapted[12]).toHaveLength(2);
+
+    // Verify micro-pitch (±50c) & Match-My-Tabla pitch resolver
+    expect(getFineTunedPitchHz('A', 0)).toBeCloseTo(220.0, 2);
+    expect(getFineTunedPitchHz('A', 50)).toBeGreaterThan(226.0);
+    const matched = matchFrequencyToNearestSa(280.0); // ~+17c above C#4 (277.18 Hz)
+    expect(matched.pitch).toBe('C#');
+    expect(matched.fineTuneCents).toBeGreaterThanOrEqual(16);
+    expect(matched.fineTuneCents).toBeLessThanOrEqual(19);
+
+    for (const prakar of THEKA_PRAKARS) {
+      expect(prakar.cells).toHaveLength(TAAL_BY_ID[prakar.taalId].matras);
+    }
+    for (const spec of LAYAKARI_SPECS) {
+      expect(buildLayakariDemoCells(TAAL_BY_ID.teentaal.theka, spec)).toHaveLength(16);
+    }
+    expect(COMPOSED_TIHAIS.some((t) => t.kind === 'chakradar')).toBe(true);
+  });
+
+  it('generates 6 grammatical Bhari/Khali Paltas via Smart Prastar Engine', () => {
+    const smart = generateSmartPaltasFromKayda(
+      COMPOSED_KAYDA_PRESETS[0].kaydaSection,
+      'kn',
+      9
+    );
+    expect(smart).toHaveLength(6);
+    expect(smart[0].cells).toHaveLength(16);
+  });
+});
+
+describe('Tihai, 3×3 Chakradar, Kamaali Chakradar, Share URLs & Riyaaz Streak', () => {
+  it('computes Damdar, Bedam, 3×3 Chakradar, and Kamaali Chakradar solutions', () => {
+    const damdar = calculateTihaiSolutions({
+      matrasInTaal: 16,
+      startMatra: 1,
+      targetMatra: 1,
+      avartans: 1,
+      subdivision: 1,
+    }).find((s) => s.pallaUnits === 5 && s.damUnits === 1);
+    expect(buildTihaiGridCells(TAAL_BY_ID.teentaal, damdar!).cells).toHaveLength(17);
+    expect(findStartMatraForPhrase(16, 3, 1, 1, 1).exactMatra).toBe(7);
+
+    const chakras = calculateChakradarSolutions({
+      matrasInTaal: 16,
+      startMatra: 1,
+      targetMatra: 1,
+      avartans: 2,
+      subdivision: 1,
+    });
+    expect(chakras.length).toBeGreaterThan(0);
+
+    const kamaali = calculateKamaaliChakradarSolutions({
+      matrasInTaal: 16,
+      startMatra: 1,
+      targetMatra: 1,
+      avartans: 3,
+      subdivision: 1,
+    });
+    expect(kamaali.length).toBeGreaterThan(0);
+    const kamaaliCells = buildChakradarGridCells(kamaali[0]);
+    const totalDhas = kamaaliCells.flat().filter((tok) => tok === 'dha').length;
+    expect(totalDhas).toBeGreaterThanOrEqual(9);
+  });
+
+  it('round-trips compositions cleanly via zero-server shareable Bandish URLs', () => {
+    const sampleComp = {
+      id: 'test-comp-1',
+      instrument: 'tabla' as const,
+      title: 'Kayda No. 1 — Dha TeTe',
+      type: 'kayda' as const,
+      taalId: 'teentaal',
+      gharana: 'Delhi' as const,
+      defaultBpm: 92,
+      tags: ['kayda'],
+      notes: 'Test note',
+      isFavorite: true,
+      createdAt: 1000,
+      updatedAt: 1000,
+      sections: [
+        COMPOSED_KAYDA_PRESETS[0].kaydaSection,
+        COMPOSED_KAYDA_PRESETS[0].tihaiSection,
+      ],
+    };
+    const url = encodeCompositionToShareUrl(sampleComp, 'http://localhost:5173/');
+    const param = new URL(url).searchParams.get('bandish')!;
+    const decoded = decodeCompositionFromShareParam(param);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.title).toBe(sampleComp.title);
+    expect(decoded!.sections).toHaveLength(2);
+    expect(decoded!.sections[0].cells).toHaveLength(16);
+  });
+
+  it('computes daily practice streak accurately', () => {
+    const today = new Date();
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(today.getDate()).padStart(2, '0')}`;
+    expect(
+      computeStreakDays([
+        {
+          id: '1',
+          dateKey: key,
+          taalId: 'teentaal',
+          compositionTitle: 'Test',
+          durationSec: 60,
+          avartansPlayed: 10,
+          maxBpm: 110,
+          createdAt: Date.now(),
+        },
+      ])
+    ).toBe(1);
+  });
+});

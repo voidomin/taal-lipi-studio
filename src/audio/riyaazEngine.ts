@@ -1,0 +1,1690 @@
+import { ALIAS_TO_BOL_ID } from '../core/scripts/bolDictionary';
+import { THEKA_PRAKARS } from '../core/taals/prakarsAndRepertoire';
+import { AngMarker, getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
+import { compositionRepo, db } from '../db/repository';
+import { CompositionSection, TablaComposition } from '../db/schema';
+import { AcousticStrokeId, AcousticTablaBank } from './acousticTablaSynth';
+import { LehraRagaId, LehraSynth, LehraTimbre } from './lehraEngine';
+import { PadhantAndClapEngine, PadhantVoice } from './padhantSynth';
+import { RealTablaSampleBank, SampleStrokeCategory } from './realSampleBank';
+import { SwarmandalAndManjeeraEngine, SwarmandalMode } from './swarmandalSynth';
+import { PitchName, TanpuraDrone, TanpuraSpeed, TanpuraTuning } from './tanpuraDrone';
+
+const STUDIO_PREFS_STORAGE_KEY = 'taal_lipi_studio_prefs_v1';
+
+export type PlaybackMode = 'theka' | 'section' | 'solo_sequence';
+
+export type RiyaazLayerPreset =
+  | 'lehra_only'
+  | 'full_ensemble'
+  | 'tabla_solo'
+  | 'padhant_claps';
+
+export interface SpeedTrainerConfig {
+  enabled: boolean;
+  stepBpm: number;
+  everyAvartans: number;
+  targetBpm: number;
+}
+
+export interface GapTrainerConfig {
+  enabled: boolean;
+  playAvartans: number;
+  muteAvartans: number;
+}
+
+export interface LoopRange {
+  start: number; // 1-based matra inclusive
+  end: number;   // 1-based matra inclusive
+}
+
+export interface SoloQueueItem {
+  id: string;
+  sectionId: string | null;
+  label: string;
+  cells: string[][];
+}
+
+export interface PlaybackState {
+  isPlaying: boolean;
+  isCountingIn: boolean;
+  countInBeat: number;       // 4, 3, 2, 1 during count-in (0 otherwise)
+  countInEnabled: boolean;
+  samplesReady: boolean;
+  bpm: number;
+  currentMatra: number;      // 1-based (0 when stopped)
+  currentSubBeat: number;    // 0-based active sub-bol index inside currentMatra!
+  avartanCount: number;
+  mode: PlaybackMode;
+  tablaEnabled: boolean;
+  clapsEnabled: boolean;
+  padhantEnabled: boolean;
+  padhantVoice: PadhantVoice;
+  loopRange: LoopRange | null;
+  activeLabel: string;
+  activeSectionId: string | null;
+  pitch: PitchName;
+  fineTuneCents: number; // -50c .. +50c global micro-pitch shruti adjustment!
+  tanpuraOn: boolean;
+  tanpuraTuning: TanpuraTuning;
+  tanpuraSpeed: TanpuraSpeed;
+  dualTanpuraEnabled: boolean;
+  swarmandalMode: SwarmandalMode;
+  swarmandalVolume: number;
+  manjeeraEnabled: boolean;
+  autoPrakarCycleEvery: 0 | 4 | 8;
+  sectionSpeedScale: 0.5 | 1 | 2;
+  dayanVolume: number;
+  bayanVolume: number;
+  lehraVolume: number;
+  tanpuraVolume: number;
+  clapsVolume: number;
+  padhantVolume: number;
+  roomReverbOn: boolean;
+  lehraTimbre: LehraTimbre;
+  lehraRaga: LehraRagaId;
+  metronomeBell: boolean;
+  speedTrainer: SpeedTrainerConfig;
+  gapTrainer: GapTrainerConfig;
+  inGapCycle: boolean;
+}
+
+type StateListener = (state: PlaybackState) => void;
+
+export class RiyaazAudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterCompressor: DynamicsCompressorNode | null = null;
+  private convolver: ConvolverNode | null = null;
+  private dryBus: GainNode | null = null;
+  private wetBus: GainNode | null = null;
+  private dayanPanner: StereoPannerNode | null = null;
+  private bayanPanner: StereoPannerNode | null = null;
+  private dayanOpenReverbSend: GainNode | null = null;
+  private dayanClosedBus: GainNode | null = null;
+  private bayanOpenReverbSend: GainNode | null = null;
+  private bayanClosedBus: GainNode | null = null;
+  private lehraBus: GainNode | null = null;
+  private tanpuraPanner: StereoPannerNode | null = null;
+
+  private realBank = new RealTablaSampleBank();
+  private fallbackBank = new AcousticTablaBank();
+  private lehra = new LehraSynth();
+  private padhant = new PadhantAndClapEngine();
+  private tanpura = new TanpuraDrone();
+  private swarmandal = new SwarmandalAndManjeeraEngine();
+
+  private activeOpenDayanGain: GainNode | null = null;
+  private activeOpenBayanGain: GainNode | null = null;
+  private lastBayanOpenTime = -10; // For phrase-aware Bayan meend inflection!
+  private lastActiveLehraTimbre: Exclude<LehraTimbre, 'off'> = 'harmonium';
+
+  private schedulerTimer: number | null = null;
+  private uiTimers: number[] = [];
+  private listeners = new Set<StateListener>();
+
+  // Scheduled beat timestamps (in AudioContext seconds) for Real-Time Mic Laya Meter!
+  private recentGridTimestamps: number[] = [];
+
+  private taal: TaalDefinition | null = null;
+  private activeCompIdForLog: string | undefined = undefined;
+  private thekaOverrideCells: string[][] | null = null;
+  private sectionCells: string[][] | null = null;
+
+  private soloQueue: SoloQueueItem[] = [];
+  private soloQueueIdx = 0;
+  private soloCellCursor = 0;
+
+  private nextMatraTime = 0;
+  private scheduledMatraIdx = 0;
+  private remainingCountInBeats = 0;
+  private completedAvartansInRun = 0;
+  private runStartedAtMs = 0;
+  private runMaxBpm = 0;
+
+  private state: PlaybackState = {
+    isPlaying: false,
+    isCountingIn: false,
+    countInBeat: 0,
+    countInEnabled: false,
+    samplesReady: false,
+    bpm: 92,
+    currentMatra: 0,
+    currentSubBeat: 0,
+    avartanCount: 1,
+    mode: 'theka',
+    tablaEnabled: true,
+    clapsEnabled: false,
+    padhantEnabled: false,
+    padhantVoice: 'female',
+    loopRange: null,
+    activeLabel: '',
+    activeSectionId: null,
+    pitch: 'C#',
+    fineTuneCents: 0,
+    tanpuraOn: false,
+    tanpuraTuning: 'PA',
+    tanpuraSpeed: 'medium',
+    dualTanpuraEnabled: false,
+    swarmandalMode: 'off',
+    swarmandalVolume: 0.45,
+    manjeeraEnabled: false,
+    autoPrakarCycleEvery: 0,
+    sectionSpeedScale: 1,
+    dayanVolume: 0.92,
+    bayanVolume: 0.95,
+    lehraVolume: 0.52,
+    tanpuraVolume: 0.36,
+    clapsVolume: 0.78,
+    padhantVolume: 0.88,
+    roomReverbOn: true,
+    lehraTimbre: 'off',
+    lehraRaga: 'chandrakauns',
+    metronomeBell: true,
+    speedTrainer: {
+      enabled: false,
+      stepBpm: 5,
+      everyAvartans: 4,
+      targetBpm: 150,
+    },
+    gapTrainer: {
+      enabled: false,
+      playAvartans: 2,
+      muteAvartans: 2,
+    },
+    inGapCycle: false,
+  };
+
+  constructor() {
+    this.restoreSavedPrefs();
+  }
+
+  private restoreSavedPrefs() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem(STUDIO_PREFS_STORAGE_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw) as Partial<PlaybackState>;
+      if (typeof p.bpm === 'number') this.state.bpm = Math.max(20, Math.min(360, Math.round(p.bpm)));
+      if (typeof p.pitch === 'string') this.state.pitch = p.pitch;
+      if (typeof p.fineTuneCents === 'number') {
+        this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(p.fineTuneCents)));
+      }
+      if (p.tanpuraTuning) this.state.tanpuraTuning = p.tanpuraTuning;
+      if (p.tanpuraSpeed) this.state.tanpuraSpeed = p.tanpuraSpeed;
+      if (typeof p.dualTanpuraEnabled === 'boolean') {
+        this.state.dualTanpuraEnabled = p.dualTanpuraEnabled;
+      }
+      if (p.swarmandalMode) this.state.swarmandalMode = p.swarmandalMode;
+      if (typeof p.swarmandalVolume === 'number') {
+        this.state.swarmandalVolume = Math.max(0, Math.min(1, p.swarmandalVolume));
+      }
+      if (typeof p.manjeeraEnabled === 'boolean') this.state.manjeeraEnabled = p.manjeeraEnabled;
+      if (p.autoPrakarCycleEvery === 0 || p.autoPrakarCycleEvery === 4 || p.autoPrakarCycleEvery === 8) {
+        this.state.autoPrakarCycleEvery = p.autoPrakarCycleEvery;
+      }
+      if (p.lehraRaga) this.state.lehraRaga = p.lehraRaga;
+      if (p.lehraTimbre) {
+        this.state.lehraTimbre = p.lehraTimbre;
+        if (p.lehraTimbre !== 'off') this.lastActiveLehraTimbre = p.lehraTimbre;
+      }
+      if (p.padhantVoice) this.state.padhantVoice = p.padhantVoice;
+      if (typeof p.dayanVolume === 'number') this.state.dayanVolume = p.dayanVolume;
+      if (typeof p.bayanVolume === 'number') this.state.bayanVolume = p.bayanVolume;
+      if (typeof p.lehraVolume === 'number') this.state.lehraVolume = p.lehraVolume;
+      if (typeof p.tanpuraVolume === 'number') this.state.tanpuraVolume = p.tanpuraVolume;
+      if (typeof p.clapsVolume === 'number') this.state.clapsVolume = p.clapsVolume;
+      if (typeof p.padhantVolume === 'number') this.state.padhantVolume = p.padhantVolume;
+      if (typeof p.roomReverbOn === 'boolean') this.state.roomReverbOn = p.roomReverbOn;
+      if (typeof p.metronomeBell === 'boolean') this.state.metronomeBell = p.metronomeBell;
+      if (typeof p.countInEnabled === 'boolean') this.state.countInEnabled = p.countInEnabled;
+    } catch {
+      // Ignore corrupt localStorage JSON
+    }
+  }
+
+  private persistSavedPrefs() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const s = this.state;
+      const toSave: Partial<PlaybackState> = {
+        bpm: s.bpm,
+        pitch: s.pitch,
+        fineTuneCents: s.fineTuneCents,
+        tanpuraTuning: s.tanpuraTuning,
+        tanpuraSpeed: s.tanpuraSpeed,
+        dualTanpuraEnabled: s.dualTanpuraEnabled,
+        swarmandalMode: s.swarmandalMode,
+        swarmandalVolume: s.swarmandalVolume,
+        manjeeraEnabled: s.manjeeraEnabled,
+        autoPrakarCycleEvery: s.autoPrakarCycleEvery,
+        lehraRaga: s.lehraRaga,
+        lehraTimbre: s.lehraTimbre,
+        padhantVoice: s.padhantVoice,
+        dayanVolume: s.dayanVolume,
+        bayanVolume: s.bayanVolume,
+        lehraVolume: s.lehraVolume,
+        tanpuraVolume: s.tanpuraVolume,
+        clapsVolume: s.clapsVolume,
+        padhantVolume: s.padhantVolume,
+        roomReverbOn: s.roomReverbOn,
+        metronomeBell: s.metronomeBell,
+        countInEnabled: s.countInEnabled,
+      };
+      localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, JSON.stringify(toSave));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  public getAudioContext(): AudioContext {
+    return this.ensureContext();
+  }
+
+  /**
+   * Returns the master accompaniment output node so the Session Recorder can mix
+   * live physical Tabla microphone audio TOGETHER with Lehra, Tanpura & Swarmandal!
+   */
+  public getMasterAudioOutputNode(): AudioNode {
+    this.ensureContext();
+    return this.masterCompressor!;
+  }
+
+  public getPlaybackStateSnapshot(): PlaybackState {
+    return { ...this.state };
+  }
+
+  /**
+   * Used by the Real-Time Microphone Laya Meter to measure exact millisecond offset
+   * of physical Tabla hits relative to the scheduled rhythmic grid!
+   */
+  public getNearestBeatDeltaMs(hitAudioTimeSec: number): number | null {
+    if (this.recentGridTimestamps.length === 0) return null;
+    let bestDeltaSec = Infinity;
+    for (const gridTime of this.recentGridTimestamps) {
+      const diff = hitAudioTimeSec - gridTime; // negative = early/rushing, positive = late/dragging
+      if (Math.abs(diff) < Math.abs(bestDeltaSec)) {
+        bestDeltaSec = diff;
+      }
+    }
+    if (Math.abs(bestDeltaSec) > 0.45) return null;
+    return Math.round(bestDeltaSec * 1000);
+  }
+
+  private ensureContext(): AudioContext {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+
+      // Master stage glue compressor/limiter so Tabla + Lehra + Tanpura never clip or mask
+      this.masterCompressor = this.ctx.createDynamicsCompressor();
+      this.masterCompressor.threshold.value = -6;
+      this.masterCompressor.knee.value = 12;
+      this.masterCompressor.ratio.value = 3;
+      this.masterCompressor.attack.value = 0.004;
+      this.masterCompressor.release.value = 0.18;
+      this.masterCompressor.connect(this.ctx.destination);
+
+      this.dryBus = this.ctx.createGain();
+      this.wetBus = this.ctx.createGain();
+      this.convolver = this.ctx.createConvolver();
+
+      this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
+      this.dryBus.gain.value = 0.96;
+      this.wetBus.gain.value = this.state.roomReverbOn ? 0.15 : 0.0;
+
+      // High-pass the room reverb return at 260 Hz so Bayan bass & closed strokes never turn muddy!
+      const reverbHp = this.ctx.createBiquadFilter();
+      reverbHp.type = 'highpass';
+      reverbHp.frequency.value = 260;
+
+      this.dryBus.connect(this.masterCompressor);
+      this.convolver.connect(reverbHp);
+      reverbHp.connect(this.wetBus);
+      this.wetBus.connect(this.masterCompressor);
+
+      // Concert-stage stereo positioning + skin presence EQ:
+      // - Dayan (+0.08 right) with +2.2 dB Chanti/Syahi clarity shelf at 2.7 kHz
+      // - Bayan (-0.08 left) with +2.0 dB leather-articulation lift at 1.9 kHz for crisp Ke/Kat
+      // - Closed strokes send minimal room reverb (0.22x) so Ke & TiRaKiTa stay razor-sharp!
+      const dayanEq = this.ctx.createBiquadFilter();
+      dayanEq.type = 'peaking';
+      dayanEq.frequency.value = 2700;
+      dayanEq.Q.value = 1.0;
+      dayanEq.gain.value = 2.2;
+
+      this.dayanPanner = this.ctx.createStereoPanner();
+      this.dayanPanner.pan.value = 0.08;
+      this.dayanOpenReverbSend = this.ctx.createGain();
+      this.dayanOpenReverbSend.gain.value = 0.95;
+
+      dayanEq.connect(this.dayanPanner);
+      this.dayanPanner.connect(this.dryBus);
+      this.dayanPanner.connect(this.dayanOpenReverbSend);
+      this.dayanOpenReverbSend.connect(this.convolver);
+
+      // Separate dry-focused bus for closed Dayan syahi strokes (Ti, Ra, Tta) — crisp, natural acoustic tone!
+      this.dayanClosedBus = this.ctx.createGain();
+      const dayanClosedPanner = this.ctx.createStereoPanner();
+      dayanClosedPanner.pan.value = 0.08;
+      const dayanClosedRev = this.ctx.createGain();
+      dayanClosedRev.gain.value = 0.10;
+      const dayanClosedWarmLp = this.ctx.createBiquadFilter();
+      dayanClosedWarmLp.type = 'lowpass';
+      dayanClosedWarmLp.frequency.value = 6500;
+      dayanClosedWarmLp.Q.value = 0.55;
+      this.dayanClosedBus.connect(dayanClosedWarmLp);
+      dayanClosedWarmLp.connect(dayanClosedPanner);
+      dayanClosedPanner.connect(this.dryBus);
+      dayanClosedPanner.connect(dayanClosedRev);
+      dayanClosedRev.connect(this.convolver);
+      // Reuse dayanPanner input via dayanEq:
+      const dayanOpenInput = dayanEq;
+      this.dayanPanner = dayanOpenInput as unknown as StereoPannerNode;
+
+      const bayanOpenEq = this.ctx.createBiquadFilter();
+      bayanOpenEq.type = 'peaking';
+      bayanOpenEq.frequency.value = 880;
+      bayanOpenEq.Q.value = 1.2;
+      bayanOpenEq.gain.value = 1.4;
+
+      const bayanPanNode = this.ctx.createStereoPanner();
+      bayanPanNode.pan.value = -0.08;
+      this.bayanOpenReverbSend = this.ctx.createGain();
+      this.bayanOpenReverbSend.gain.value = 0.65;
+
+      bayanOpenEq.connect(bayanPanNode);
+      bayanPanNode.connect(this.dryBus);
+      bayanPanNode.connect(this.bayanOpenReverbSend);
+      this.bayanOpenReverbSend.connect(this.convolver);
+      this.bayanPanner = bayanOpenEq as unknown as StereoPannerNode;
+
+      // Dedicated dry flat-palm bus for Bayan closed strokes (Ke, Ka, Ki, Kat)
+      this.bayanClosedBus = this.ctx.createGain();
+      const bayanClosedWarmLp = this.ctx.createBiquadFilter();
+      bayanClosedWarmLp.type = 'lowpass';
+      bayanClosedWarmLp.frequency.value = 5500;
+      bayanClosedWarmLp.Q.value = 0.55;
+      const bayanClosedPan = this.ctx.createStereoPanner();
+      bayanClosedPan.pan.value = -0.08;
+      const bayanClosedRev = this.ctx.createGain();
+      bayanClosedRev.gain.value = 0.09;
+      this.bayanClosedBus.connect(bayanClosedWarmLp);
+      bayanClosedWarmLp.connect(bayanClosedPan);
+      bayanClosedPan.connect(this.dryBus);
+      bayanClosedPan.connect(bayanClosedRev);
+      bayanClosedRev.connect(this.convolver);
+
+      // Open, natural concert Lehra bus (high-pass 110Hz, gentle -1.4dB pocket at 285Hz, open reed air up to 7.2kHz!)
+      this.lehraBus = this.ctx.createGain();
+      const lehraHp = this.ctx.createBiquadFilter();
+      lehraHp.type = 'highpass';
+      lehraHp.frequency.value = 110;
+
+      const lehraMidDip = this.ctx.createBiquadFilter();
+      lehraMidDip.type = 'peaking';
+      lehraMidDip.frequency.value = 285;
+      lehraMidDip.Q.value = 1.6;
+      lehraMidDip.gain.value = -1.4;
+
+      const lehraPresence = this.ctx.createBiquadFilter();
+      lehraPresence.type = 'peaking';
+      lehraPresence.frequency.value = 1850;
+      lehraPresence.Q.value = 0.9;
+      lehraPresence.gain.value = 1.6;
+
+      const lehraWarmLp = this.ctx.createBiquadFilter();
+      lehraWarmLp.type = 'lowpass';
+      lehraWarmLp.frequency.value = 7200;
+      lehraWarmLp.Q.value = 0.55;
+
+      const lehraPanner = this.ctx.createStereoPanner();
+      lehraPanner.pan.value = -0.26;
+      const lehraReverbSend = this.ctx.createGain();
+      lehraReverbSend.gain.value = 0.28;
+
+      this.lehraBus.connect(lehraHp);
+      lehraHp.connect(lehraMidDip);
+      lehraMidDip.connect(lehraPresence);
+      lehraPresence.connect(lehraWarmLp);
+      lehraWarmLp.connect(lehraPanner);
+      lehraPanner.connect(this.dryBus);
+      lehraPanner.connect(lehraReverbSend);
+      lehraReverbSend.connect(this.convolver);
+
+      this.tanpuraPanner = this.ctx.createStereoPanner();
+      this.tanpuraPanner.pan.value = 0.34;
+      this.tanpuraPanner.connect(this.masterCompressor);
+
+      void Promise.all([
+        this.realBank.preloadAll(this.ctx),
+        this.lehra.preloadAll(this.ctx),
+        this.padhant.preloadAll(this.ctx),
+      ]).then(async () => {
+        this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+        await this.loadSavedCustomStrokes();
+        this.state.samplesReady = true;
+        this.emit();
+      });
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public async loadSavedCustomStrokes(): Promise<void> {
+    if (!this.ctx) return;
+    try {
+      const records = await db.customStrokes.toArray();
+      for (const rec of records) {
+        const arr = await rec.audioBlob.arrayBuffer();
+        const decoded = await this.ctx.decodeAudioData(arr);
+        this.realBank.setCustomStrokeBuffer(rec.category, decoded);
+      }
+    } catch {
+      // Ignore in test env
+    }
+  }
+
+  public async applyCustomStrokeBlob(category: string, fileName: string, blob: Blob): Promise<void> {
+    const ctx = this.ensureContext();
+    const arr = await blob.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arr);
+    this.realBank.setCustomStrokeBuffer(category, decoded);
+    await compositionRepo.saveCustomStroke({
+      category,
+      fileName,
+      audioBlob: blob,
+      updatedAt: Date.now(),
+    });
+  }
+
+  public async resetCustomStroke(category: string): Promise<void> {
+    this.realBank.clearCustomStrokeBuffer(category);
+    await compositionRepo.removeCustomStroke(category);
+  }
+
+  public warmupSamples() {
+    this.ensureContext();
+  }
+
+  public subscribe(listener: StateListener): () => void {
+    this.listeners.add(listener);
+    listener({ ...this.state });
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit() {
+    this.persistSavedPrefs();
+    const snapshot: PlaybackState = {
+      ...this.state,
+      speedTrainer: { ...this.state.speedTrainer },
+      gapTrainer: { ...this.state.gapTrainer },
+      loopRange: this.state.loopRange ? { ...this.state.loopRange } : null,
+    };
+    this.listeners.forEach((fn) => fn(snapshot));
+  }
+
+  public getEngineModules() {
+    return {
+      realBank: this.realBank,
+      fallbackBank: this.fallbackBank,
+      lehra: this.lehra,
+      padhant: this.padhant,
+    };
+  }
+
+  public configureTaal(taal: TaalDefinition, thekaPrakarCells?: string[][] | null) {
+    this.taal = taal;
+    this.thekaOverrideCells = thekaPrakarCells ?? null;
+  }
+
+  /**
+   * Updates active Theka / Prakar / Layakari cells seamlessly in real time without stopping!
+   */
+  public updateThekaCellsLive(cells: string[][] | null, label?: string) {
+    this.thekaOverrideCells = cells;
+    if (label && this.state.isPlaying && this.state.mode === 'theka') {
+      this.state.activeLabel = label;
+      this.emit();
+    }
+  }
+
+  public setLoopRange(range: LoopRange | null) {
+    this.state.loopRange = range;
+    this.emit();
+  }
+
+  public setCountInEnabled(enabled: boolean) {
+    this.state.countInEnabled = enabled;
+    this.emit();
+  }
+
+  public setTablaEnabled(enabled: boolean) {
+    this.state.tablaEnabled = enabled;
+    this.emit();
+  }
+
+  public toggleTablaEnabled() {
+    this.setTablaEnabled(!this.state.tablaEnabled);
+  }
+
+  public setClapsEnabled(enabled: boolean) {
+    const ctx = this.ensureContext();
+    void this.padhant.preloadAll(ctx);
+    this.state.clapsEnabled = enabled;
+    this.emit();
+  }
+
+  public toggleClapsEnabled() {
+    this.setClapsEnabled(!this.state.clapsEnabled);
+  }
+
+  public setPadhantEnabled(enabled: boolean) {
+    const ctx = this.ensureContext();
+    void this.padhant.preloadAll(ctx);
+    this.state.padhantEnabled = enabled;
+    this.emit();
+  }
+
+  public togglePadhantEnabled() {
+    this.setPadhantEnabled(!this.state.padhantEnabled);
+  }
+
+  public setPadhantVoice(voice: PadhantVoice) {
+    this.state.padhantVoice = voice;
+    this.emit();
+  }
+
+  public setClapsVolume(vol: number) {
+    this.state.clapsVolume = Math.max(0, Math.min(1.25, vol));
+    this.emit();
+  }
+
+  public setPadhantVolume(vol: number) {
+    this.state.padhantVolume = Math.max(0, Math.min(1.25, vol));
+    this.emit();
+  }
+
+  public toggleLehraEnabled() {
+    if (this.state.lehraTimbre === 'off') {
+      this.setLehraTimbre(this.lastActiveLehraTimbre);
+    } else {
+      this.setLehraTimbre('off');
+    }
+  }
+
+  public applyRiyaazPreset(preset: RiyaazLayerPreset, taalOverride?: TaalDefinition) {
+    const ctx = this.ensureContext();
+    void Promise.all([
+      this.realBank.preloadAll(ctx),
+      this.lehra.preloadAll(ctx),
+      this.padhant.preloadAll(ctx),
+    ]);
+
+    if (preset === 'lehra_only') {
+      this.state.tablaEnabled = false;
+      this.state.padhantEnabled = false;
+      this.state.clapsEnabled = false;
+      if (this.state.lehraTimbre === 'off') {
+        this.state.lehraTimbre = this.lastActiveLehraTimbre;
+      }
+      if (!this.state.tanpuraOn) {
+        this.toggleTanpura();
+      }
+      const target = taalOverride ?? this.taal;
+      if (target && !this.state.isPlaying) {
+        this.playTaalNow(target, null, `${target.name} · Lehra Only`);
+      }
+    } else if (preset === 'full_ensemble') {
+      this.state.tablaEnabled = true;
+      this.state.padhantEnabled = false;
+      if (this.state.lehraTimbre === 'off') {
+        this.state.lehraTimbre = this.lastActiveLehraTimbre;
+      }
+      if (!this.state.tanpuraOn) {
+        this.toggleTanpura();
+      }
+    } else if (preset === 'tabla_solo') {
+      this.state.tablaEnabled = true;
+      this.state.lehraTimbre = 'off';
+      this.lehra.stopAllActive(ctx);
+      this.state.padhantEnabled = false;
+      this.state.clapsEnabled = false;
+    } else if (preset === 'padhant_claps') {
+      this.state.padhantEnabled = true;
+      this.state.clapsEnabled = true;
+      this.state.tablaEnabled = false;
+    }
+
+    this.emit();
+  }
+
+  public playLehraOnlyNow(taal: TaalDefinition, label = '') {
+    this.state.tablaEnabled = false;
+    this.state.padhantEnabled = false;
+    if (this.state.lehraTimbre === 'off') {
+      this.state.lehraTimbre = this.lastActiveLehraTimbre;
+    }
+    this.playTaalNow(taal, null, label || `${taal.name} — Lehra`);
+  }
+
+  public setLehraRaga(raga: LehraRagaId) {
+    this.state.lehraRaga = raga;
+    this.emit();
+  }
+
+  public playTaalNow(
+    taal: TaalDefinition,
+    prakarCells?: string[][] | null,
+    label = ''
+  ) {
+    this.stop();
+    const ctx = this.ensureContext();
+    void Promise.all([
+      this.realBank.preloadAll(ctx),
+      this.lehra.preloadAll(ctx),
+      this.padhant.preloadAll(ctx),
+    ]).then(() => {
+      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.state.samplesReady = true;
+      this.taal = taal;
+      this.activeCompIdForLog = undefined;
+      this.thekaOverrideCells = prakarCells ?? null;
+      this.state.mode = 'theka';
+      this.state.activeSectionId = null;
+      this.state.activeLabel = label || taal.name;
+      this.startInternal();
+    });
+  }
+
+  public setSectionSpeedScale(scale: 0.5 | 1 | 2) {
+    this.state.sectionSpeedScale = scale;
+    this.emit();
+  }
+
+  public playSectionNow(
+    taal: TaalDefinition,
+    cells: string[][],
+    sectionId: string | null = null,
+    label = '',
+    compId?: string
+  ) {
+    this.stop();
+    const ctx = this.ensureContext();
+    void Promise.all([
+      this.realBank.preloadAll(ctx),
+      this.lehra.preloadAll(ctx),
+      this.padhant.preloadAll(ctx),
+    ]).then(() => {
+      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.state.samplesReady = true;
+      this.taal = taal;
+      this.activeCompIdForLog = compId;
+      // If playing a Tihai/Chakradar that ends on Beat 1 (Sam) of the next cycle,
+      // pad beats 2..M with the Taal's Theka so Sam doesn't double-fire!
+      const normalizedCells = cells.map((c) => [...c]);
+      if (
+        normalizedCells.length > taal.matras &&
+        normalizedCells.length % taal.matras === 1
+      ) {
+        for (let m = 1; m < taal.matras; m++) {
+          normalizedCells.push(taal.theka[m] ?? ['avagraha']);
+        }
+      }
+      this.sectionCells = normalizedCells;
+      this.state.mode = 'section';
+      this.state.activeSectionId = sectionId;
+      this.state.activeLabel = label;
+      this.startInternal();
+    });
+  }
+
+  public playFullSoloSequence(taal: TaalDefinition, comp: TablaComposition) {
+    this.stop();
+    const ctx = this.ensureContext();
+    void Promise.all([
+      this.realBank.preloadAll(ctx),
+      this.lehra.preloadAll(ctx),
+      this.padhant.preloadAll(ctx),
+    ]).then(() => {
+      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.state.samplesReady = true;
+      this.taal = taal;
+      this.activeCompIdForLog = comp.id;
+
+      const queue: SoloQueueItem[] = [];
+      queue.push({
+        id: 'solo-intro-theka',
+        sectionId: null,
+        label: `${taal.name} — Opening Theka`,
+        cells: taal.theka.map((c) => [...c]),
+      });
+
+      const kaydaSec = comp.sections.find((s) => s.role === 'kayda') ?? comp.sections[0];
+      if (kaydaSec) {
+        const allPairs = kaydaSec.cells.every((c) => c.length === 2);
+        if (allPairs) {
+          const thahCells: string[][] = [];
+          kaydaSec.cells.forEach((pair) => {
+            thahCells.push([pair[0]]);
+            thahCells.push([pair[1]]);
+          });
+          queue.push({
+            id: `${kaydaSec.id}-thah`,
+            sectionId: kaydaSec.id,
+            label: `${kaydaSec.title} (Barabar / Thah)`,
+            cells: thahCells,
+          });
+        }
+
+        queue.push({
+          id: `${kaydaSec.id}-main`,
+          sectionId: kaydaSec.id,
+          label: kaydaSec.title,
+          cells: kaydaSec.cells.map((c) => [...c]),
+        });
+      }
+
+      comp.sections
+        .filter((s) => s.id !== kaydaSec?.id && s.role !== 'tihai')
+        .forEach((palta: CompositionSection) => {
+          queue.push({
+            id: palta.id,
+            sectionId: palta.id,
+            label: palta.title,
+            cells: palta.cells.map((c) => [...c]),
+          });
+        });
+
+      const tihaiSec = comp.sections.find((s) => s.role === 'tihai');
+      if (tihaiSec) {
+        const tCells = tihaiSec.cells.map((c) => [...c]);
+        const remainder = tCells.length % taal.matras;
+        if (remainder === 1) {
+          for (let m = 1; m < taal.matras; m++) {
+            tCells.push(taal.theka[m] ?? ['avagraha']);
+          }
+        }
+        queue.push({
+          id: tihaiSec.id,
+          sectionId: tihaiSec.id,
+          label: tihaiSec.title,
+          cells: tCells,
+        });
+      }
+
+      this.soloQueue = queue;
+      this.soloQueueIdx = 0;
+      this.soloCellCursor = 0;
+      this.state.mode = 'solo_sequence';
+      this.state.activeSectionId = queue[0]?.sectionId ?? null;
+      this.state.activeLabel = queue[0]?.label ?? comp.title;
+      this.startInternal();
+    });
+  }
+
+  public setBpm(bpm: number) {
+    this.state.bpm = Math.max(20, Math.min(360, Math.round(bpm)));
+    if (this.state.isPlaying) {
+      this.runMaxBpm = Math.max(this.runMaxBpm, this.state.bpm);
+    }
+    this.emit();
+  }
+
+  public setDayanVolume(vol: number) {
+    this.state.dayanVolume = Math.max(0, Math.min(1.25, vol));
+    this.emit();
+  }
+
+  public setBayanVolume(vol: number) {
+    this.state.bayanVolume = Math.max(0, Math.min(1.25, vol));
+    this.emit();
+  }
+
+  public setLehraVolume(vol: number) {
+    this.state.lehraVolume = Math.max(0, Math.min(1.0, vol));
+    this.emit();
+  }
+
+  public setRoomReverb(enabled: boolean) {
+    this.state.roomReverbOn = enabled;
+    if (this.wetBus && this.ctx) {
+      this.wetBus.gain.setTargetAtTime(enabled ? 0.18 : 0.0, this.ctx.currentTime, 0.04);
+    }
+    this.emit();
+  }
+
+  public updateSpeedTrainer(patch: Partial<SpeedTrainerConfig>) {
+    this.state.speedTrainer = { ...this.state.speedTrainer, ...patch };
+    this.emit();
+  }
+
+  public updateGapTrainer(patch: Partial<GapTrainerConfig>) {
+    this.state.gapTrainer = { ...this.state.gapTrainer, ...patch };
+    if (!this.state.gapTrainer.enabled) {
+      this.state.inGapCycle = false;
+    }
+    this.emit();
+  }
+
+  public setPitch(pitch: PitchName, fineTuneCents?: number) {
+    this.state.pitch = pitch;
+    if (fineTuneCents !== undefined) {
+      this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(fineTuneCents)));
+    }
+    this.tanpura.setPitch(this.state.pitch, this.state.fineTuneCents);
+    this.emit();
+  }
+
+  public setFineTuneCents(cents: number) {
+    this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(cents)));
+    this.tanpura.setFineTuneCents(this.state.fineTuneCents);
+    this.emit();
+  }
+
+  public setTanpuraTuning(tuning: TanpuraTuning) {
+    this.state.tanpuraTuning = tuning;
+    this.tanpura.setTuning(tuning);
+    this.emit();
+  }
+
+  public setTanpuraSpeed(speed: TanpuraSpeed) {
+    this.state.tanpuraSpeed = speed;
+    this.tanpura.setSpeed(speed);
+    this.emit();
+  }
+
+  public setDualTanpuraEnabled(enabled: boolean) {
+    this.state.dualTanpuraEnabled = enabled;
+    this.tanpura.setDualEnabled(enabled);
+    this.emit();
+  }
+
+  public setSwarmandalMode(mode: SwarmandalMode) {
+    this.state.swarmandalMode = mode;
+    if (mode !== 'off' && !this.state.isPlaying) {
+      this.strumSwarmandalNow();
+    }
+    this.emit();
+  }
+
+  public setSwarmandalVolume(vol: number) {
+    this.state.swarmandalVolume = Math.max(0, Math.min(1, vol));
+    this.emit();
+  }
+
+  public strumSwarmandalNow() {
+    const ctx = this.ensureContext();
+    if (!this.dryBus) return;
+    this.swarmandal.triggerSwarmandalSweep(
+      ctx,
+      this.dryBus,
+      ctx.currentTime + 0.02,
+      this.state.lehraRaga,
+      this.state.pitch,
+      this.state.fineTuneCents,
+      Math.max(0.35, this.state.swarmandalVolume)
+    );
+  }
+
+  public setManjeeraEnabled(enabled: boolean) {
+    this.state.manjeeraEnabled = enabled;
+    this.emit();
+  }
+
+  public setAutoPrakarCycleEvery(cycles: 0 | 4 | 8) {
+    this.state.autoPrakarCycleEvery = cycles;
+    this.emit();
+  }
+
+  public setTanpuraVolume(volume: number) {
+    this.state.tanpuraVolume = volume;
+    this.tanpura.setVolume(volume);
+    this.emit();
+  }
+
+  public setLehraTimbre(timbre: LehraTimbre) {
+    const ctx = this.ensureContext();
+    if (timbre !== 'off') {
+      this.lastActiveLehraTimbre = timbre;
+    }
+    if (timbre === 'off') {
+      this.lehra.stopAllActive(ctx);
+    } else if (!this.state.isPlaying) {
+      // Audition a gentle tonic Sa note when picking a Lehra instrument while stopped
+      void this.lehra.preloadAll(ctx).then(() => {
+        if (!this.state.isPlaying && this.lehraBus) {
+          this.lehra.scheduleMatraNote(
+            ctx,
+            this.lehraBus,
+            this.taal?.matras ?? 16,
+            1,
+            ctx.currentTime + 0.03,
+            0.75,
+            this.state.pitch,
+            timbre,
+            this.state.lehraRaga,
+            this.state.lehraVolume,
+            this.state.fineTuneCents
+          );
+        }
+      });
+    } else {
+      void this.lehra.preloadAll(ctx);
+    }
+    this.state.lehraTimbre = timbre;
+    this.emit();
+  }
+
+  public setMetronomeBell(enabled: boolean) {
+    this.state.metronomeBell = enabled;
+    this.emit();
+  }
+
+  public toggleTanpura() {
+    const ctx = this.ensureContext();
+    void this.realBank.preloadAll(ctx).then(() => {
+      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      if (this.state.tanpuraOn) {
+        this.tanpura.stop();
+        this.state.tanpuraOn = false;
+      } else {
+        this.tanpura.start(ctx, {
+          pitch: this.state.pitch,
+          fineTuneCents: this.state.fineTuneCents,
+          tuning: this.state.tanpuraTuning,
+          speed: this.state.tanpuraSpeed,
+          dualEnabled: this.state.dualTanpuraEnabled,
+          volume: this.state.tanpuraVolume,
+          destination: this.tanpuraPanner ?? ctx.destination,
+        });
+        this.state.tanpuraOn = true;
+      }
+      this.emit();
+    });
+  }
+
+  public togglePlay() {
+    if (this.state.isPlaying) {
+      this.stop();
+    } else if (this.taal) {
+      this.playTaalNow(this.taal, this.thekaOverrideCells, this.taal.name);
+    }
+  }
+
+  public ensurePlaying() {
+    if (!this.state.isPlaying && this.taal) {
+      this.playTaalNow(this.taal, this.thekaOverrideCells, this.taal.name);
+    }
+  }
+
+  private startInternal() {
+    if (!this.taal || !this.ctx || this.state.isPlaying) return;
+    this.state.isPlaying = true;
+    this.state.avartanCount = 1;
+    this.scheduledMatraIdx = 0;
+    this.completedAvartansInRun = 0;
+    this.remainingCountInBeats = this.state.countInEnabled ? 4 : 0;
+    this.state.isCountingIn = this.remainingCountInBeats > 0;
+    this.state.countInBeat = this.remainingCountInBeats;
+    this.recentGridTimestamps = [];
+    this.lastBayanOpenTime = -10;
+    this.runStartedAtMs = Date.now();
+    this.runMaxBpm = this.state.bpm;
+    this.nextMatraTime = this.ctx.currentTime + 0.05;
+
+    this.schedulerTimer = window.setInterval(() => this.schedulerTick(), 22);
+    this.emit();
+  }
+
+  public stop() {
+    const wasPlaying = this.state.isPlaying;
+    const elapsedSec = Math.round((Date.now() - this.runStartedAtMs) / 1000);
+    const playedCycles = this.state.avartanCount;
+    const loggedTaalId = this.taal?.id ?? 'teentaal';
+    const loggedTitle = this.state.activeLabel || this.taal?.name || 'Riyaaz';
+    const loggedCompId = this.activeCompIdForLog;
+    const maxBpm = Math.max(this.runMaxBpm, this.state.bpm);
+
+    this.state.isPlaying = false;
+    this.state.isCountingIn = false;
+    this.state.inGapCycle = false;
+    this.state.countInBeat = 0;
+    this.state.currentMatra = 0;
+    this.state.currentSubBeat = 0;
+
+    if (this.schedulerTimer !== null) {
+      clearInterval(this.schedulerTimer);
+      this.schedulerTimer = null;
+    }
+    this.lehra.stopAllActive(this.ctx ?? undefined);
+    this.uiTimers.forEach((id) => clearTimeout(id));
+    this.uiTimers = [];
+
+    if (wasPlaying && elapsedSec >= 6) {
+      void compositionRepo.logRiyaazSession({
+        taalId: loggedTaalId,
+        compositionId: loggedCompId,
+        compositionTitle: loggedTitle,
+        durationSec: elapsedSec,
+        avartansPlayed: playedCycles,
+        maxBpm,
+      });
+    }
+
+    this.emit();
+  }
+
+  private schedulerTick() {
+    if (!this.ctx || !this.state.isPlaying || !this.taal) return;
+    const lookaheadSec = 0.13;
+
+    while (this.nextMatraTime < this.ctx.currentTime + lookaheadSec) {
+      const effectiveSpeedScale =
+        this.state.mode === 'section' ? this.state.sectionSpeedScale : 1;
+      const matraDuration = 60 / (this.state.bpm * effectiveSpeedScale);
+
+      // 1. Optional 4-Beat Spoken Count-In before Beat 1 (Sam)!
+      if (this.remainingCountInBeats > 0 && this.dryBus) {
+        const cueNum = this.remainingCountInBeats;
+        this.padhant.triggerCountInCue(
+          this.ctx,
+          this.dryBus,
+          this.nextMatraTime,
+          cueNum
+        );
+        const dMs = Math.max(0, (this.nextMatraTime - this.ctx.currentTime) * 1000);
+        const tid = window.setTimeout(() => {
+          if (!this.state.isPlaying) return;
+          this.state.isCountingIn = true;
+          this.state.countInBeat = cueNum;
+          this.state.currentMatra = 0;
+          this.emit();
+        }, dMs);
+        this.uiTimers.push(tid);
+
+        this.remainingCountInBeats -= 1;
+        this.nextMatraTime += matraDuration;
+        continue;
+      }
+
+      const taalLen = this.taal.matras;
+      let bolTokens: string[] = ['avagraha'];
+      let matraInTaal = (this.scheduledMatraIdx % taalLen) + 1;
+      let activeSecId = this.state.activeSectionId;
+      let activeLbl = this.state.activeLabel;
+
+      const avartan = Math.floor(this.scheduledMatraIdx / taalLen) + 1;
+
+      if (this.state.mode === 'solo_sequence') {
+        const item = this.soloQueue[this.soloQueueIdx];
+        if (!item) break;
+        bolTokens = item.cells[this.soloCellCursor] ?? ['avagraha'];
+        matraInTaal = (this.soloCellCursor % taalLen) + 1;
+        activeSecId = item.sectionId;
+        activeLbl = item.label;
+
+        this.soloCellCursor += 1;
+        if (this.soloCellCursor >= item.cells.length) {
+          this.soloCellCursor = 0;
+          this.soloQueueIdx = (this.soloQueueIdx + 1) % this.soloQueue.length;
+        }
+      } else {
+        let cells =
+          this.state.mode === 'section' && this.sectionCells && this.sectionCells.length > 0
+            ? this.sectionCells
+            : this.thekaOverrideCells ?? this.taal.theka;
+
+        // "Living Accompanist" Auto-Prakar Fill on every Nth cycle (e.g. every 4 or 8 Avartans)!
+        if (
+          this.state.mode === 'theka' &&
+          this.state.autoPrakarCycleEvery > 0 &&
+          avartan % this.state.autoPrakarCycleEvery === 0 &&
+          !this.state.loopRange
+        ) {
+          const prakars = THEKA_PRAKARS.filter((p) => p.taalId === this.taal!.id);
+          if (prakars.length > 1) {
+            const fillIdx =
+              1 +
+              (Math.floor(avartan / this.state.autoPrakarCycleEvery - 1) %
+                (prakars.length - 1));
+            cells = prakars[fillIdx].cells;
+          } else if (prakars.length === 1) {
+            cells = prakars[0].cells;
+          }
+        }
+
+        if (cells.length === 0) break;
+
+        // Support Beat-Range Looping (e.g. Loop Matras 5..8)!
+        if (this.state.loopRange && cells.length >= this.state.loopRange.start) {
+          const sIdx = Math.max(0, this.state.loopRange.start - 1);
+          const eIdx = Math.min(cells.length - 1, this.state.loopRange.end - 1);
+          const span = Math.max(1, eIdx - sIdx + 1);
+          const cellIdx = sIdx + (this.scheduledMatraIdx % span);
+          bolTokens = cells[cellIdx] ?? ['avagraha'];
+          matraInTaal = (cellIdx % taalLen) + 1;
+        } else {
+          const cellIdx = this.scheduledMatraIdx % cells.length;
+          bolTokens = cells[cellIdx] ?? ['avagraha'];
+          matraInTaal = (cellIdx % taalLen) + 1;
+        }
+      }
+      const playCyc = Math.max(1, this.state.gapTrainer.playAvartans);
+      const muteCyc = Math.max(1, this.state.gapTrainer.muteAvartans);
+      const spanCyc = playCyc + muteCyc;
+      const isGapMuteNow =
+        this.state.gapTrainer.enabled &&
+        (avartan - 1) % spanCyc >= playCyc;
+
+      if (
+        matraInTaal === 1 &&
+        this.scheduledMatraIdx > 0 &&
+        this.state.speedTrainer.enabled
+      ) {
+        this.completedAvartansInRun += 1;
+        if (
+          this.completedAvartansInRun %
+            Math.max(1, this.state.speedTrainer.everyAvartans) ===
+            0 &&
+          this.state.bpm < this.state.speedTrainer.targetBpm
+        ) {
+          this.state.bpm = Math.min(
+            this.state.speedTrainer.targetBpm,
+            this.state.bpm + this.state.speedTrainer.stepBpm
+          );
+          this.runMaxBpm = Math.max(this.runMaxBpm, this.state.bpm);
+        }
+      }
+
+      const matraMap = getTaalMatraMap(this.taal);
+      const meta = matraMap[matraInTaal - 1];
+
+      // Store timestamp for Mic Laya Timing Coach!
+      this.recentGridTimestamps.push(this.nextMatraTime);
+      if (this.recentGridTimestamps.length > 24) {
+        this.recentGridTimestamps.shift();
+      }
+
+      this.scheduleMatraAudio(
+        this.nextMatraTime,
+        matraDuration,
+        matraInTaal,
+        avartan,
+        bolTokens,
+        meta?.marker,
+        isGapMuteNow
+      );
+
+      // Sub-beat Karaoke UI highlights!
+      const safeSubCount = Math.max(1, bolTokens.length);
+      const subDurSec = matraDuration / safeSubCount;
+      for (let sub = 0; sub < safeSubCount; sub++) {
+        const subTime = this.nextMatraTime + sub * subDurSec;
+        const delayMs = Math.max(0, (subTime - this.ctx.currentTime) * 1000);
+        const capMatra = matraInTaal;
+        const capSub = sub;
+        const capAvartan = avartan;
+        const capSecId = activeSecId;
+        const capLbl = activeLbl;
+        const capGap = isGapMuteNow;
+
+        const tid = window.setTimeout(() => {
+          if (!this.state.isPlaying) return;
+          this.state.isCountingIn = false;
+          this.state.countInBeat = 0;
+          this.state.currentMatra = capMatra;
+          this.state.currentSubBeat = capSub;
+          this.state.avartanCount = capAvartan;
+          this.state.activeSectionId = capSecId;
+          this.state.activeLabel = capLbl;
+          this.state.inGapCycle = capGap;
+          this.emit();
+        }, delayMs);
+        this.uiTimers.push(tid);
+      }
+
+      // Trim expired timer refs periodically
+      if (this.uiTimers.length > 80) {
+        this.uiTimers = this.uiTimers.slice(-40);
+      }
+
+      this.nextMatraTime += matraDuration;
+      this.scheduledMatraIdx += 1;
+    }
+  }
+
+  private scheduleMatraAudio(
+    startTime: number,
+    matraDuration: number,
+    matraOneBased: number,
+    avartanOneBased: number,
+    bolTokens: string[],
+    marker?: AngMarker,
+    isGapMuteNow = false
+  ) {
+    if (!this.ctx || !this.dryBus || !this.taal) return;
+
+    // 1. Multi-Sampled 20-Raga Tempo-Adaptive Lehra (ALWAYS stays ON even during Gap Cycles!)
+    if (this.state.lehraTimbre !== 'off' && this.state.lehraVolume > 0.01) {
+      this.lehra.scheduleMatraNote(
+        this.ctx,
+        this.lehraBus ?? this.dryBus,
+        this.taal.matras,
+        matraOneBased,
+        startTime,
+        matraDuration,
+        this.state.pitch,
+        this.state.lehraTimbre,
+        this.state.lehraRaga,
+        this.state.lehraVolume,
+        this.state.fineTuneCents
+      );
+    }
+
+    // 1b. Raga-Tuned Swarmandal Harp Glissando on Sam (every 1, 2, or 4 cycles)!
+    if (
+      marker?.kind === 'sam' &&
+      this.state.swarmandalMode !== 'off' &&
+      this.state.swarmandalVolume > 0.01
+    ) {
+      const cycleInterval =
+        this.state.swarmandalMode === 'every_sam'
+          ? 1
+          : this.state.swarmandalMode === 'every_2'
+            ? 2
+            : 4;
+      if ((avartanOneBased - 1) % cycleInterval === 0) {
+        this.swarmandal.triggerSwarmandalSweep(
+          this.ctx,
+          this.dryBus,
+          startTime,
+          this.state.lehraRaga,
+          this.state.pitch,
+          this.state.fineTuneCents,
+          this.state.swarmandalVolume
+        );
+      }
+    }
+
+    // 2. Sam Ghungroo Bell & Optional Bronze Manjeera Cymbals
+    if (this.state.metronomeBell && marker && marker.kind === 'sam' && !isGapMuteNow) {
+      this.triggerSamGhungroo(startTime);
+    }
+    if (this.state.manjeeraEnabled && marker && !isGapMuteNow) {
+      this.swarmandal.triggerManjeera(this.ctx, this.dryBus, startTime, marker, 0.52);
+    }
+
+    // 3. Independent Baithak Hand-Claps on Sam/Tali & Wave on Khali!
+    if (marker && this.state.clapsEnabled && this.state.clapsVolume > 0.01 && !isGapMuteNow) {
+      this.padhant.triggerAngClapOrWave(
+        this.ctx,
+        this.dryBus,
+        startTime,
+        marker,
+        this.state.clapsVolume
+      );
+    }
+
+    //During a Mute-Cycle Gap Trainer silent cycle, mute Tabla & Padhant so the musician keeps laya!
+    if (isGapMuteNow) return;
+
+    // 4. Independent Sub-Beat Layers: Tabla Strokes AND/OR Sample-Accurate Spoken Padhant!
+    const subCount = Math.max(1, bolTokens.length);
+    const subDuration = matraDuration / subCount;
+
+    bolTokens.forEach((rawTok, idx) => {
+      const t = startTime + idx * subDuration;
+      if (subCount > 1 && idx > 0) {
+        this.recentGridTimestamps.push(t);
+      }
+
+      const accent =
+        idx === 0 && marker?.kind === 'sam'
+          ? 1.15
+          : idx === 0 && marker?.kind === 'tali'
+            ? 1.05
+            : 0.96;
+
+      if (this.state.tablaEnabled) {
+        this.triggerBolSequence(t, subDuration, rawTok, accent);
+      }
+
+      if (this.state.padhantEnabled && this.state.padhantVolume > 0.01) {
+        this.padhant.schedulePadhantBol(
+          this.ctx!,
+          this.dryBus!,
+          t,
+          subDuration,
+          rawTok,
+          this.state.padhantVoice,
+          this.state.padhantVolume * accent
+        );
+      }
+    });
+  }
+
+  private triggerBolSequence(
+    time: number,
+    slotDuration: number,
+    rawToken: string,
+    accent: number
+  ) {
+    const id =
+      ALIAS_TO_BOL_ID[rawToken] ??
+      ALIAS_TO_BOL_ID[rawToken.toLowerCase()] ??
+      rawToken.toLowerCase();
+
+    if (id === 'avagraha' || !id) return;
+
+    const dVol = this.state.dayanVolume * accent;
+    const bVol = this.state.bayanVolume * accent;
+
+    if (id === 'tirakita') {
+      const step = slotDuration / 4;
+      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
+      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.74);
+      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.72);
+      this.fireStroke('tta', 'dayan_closed', time + step * 3, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'tirakitataka') {
+      const step = slotDuration / 6;
+      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.78);
+      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.72);
+      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.70);
+      this.fireStroke('tta', 'dayan_closed', time + step * 3, dVol * 0.80);
+      this.fireStroke('tta', 'dayan_closed', time + step * 4, dVol * 0.76);
+      this.fireStroke('ke', 'bayan_closed', time + step * 5, bVol * 0.72);
+      return;
+    }
+
+    if (id === 'dhumkita') {
+      const step = slotDuration / 3;
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
+      this.fireStroke('tun', 'dayan_open', time + 0.004, dVol * 0.90);
+      this.fireStroke('ke', 'bayan_closed', time + step, bVol * 0.74);
+      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'taka') {
+      this.fireStroke('tta', 'dayan_closed', time, dVol * 0.80);
+      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.74);
+      return;
+    }
+
+    if (id === 'tita' || id === 'tete' || id === 'tere') {
+      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
+      this.fireStroke('tta', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.78);
+      return;
+    }
+
+    if (id === 'dhete' || id === 'dhere') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
+      this.fireStroke('ti', 'dayan_closed', time + 0.004, dVol * 0.82);
+      this.fireStroke('tta', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.84);
+      return;
+    }
+
+    if (id === 'dhage') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
+      this.fireStroke('na', 'dayan_open', time + 0.004, dVol * 0.90);
+      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.84);
+      return;
+    }
+
+    if (id === 'dhati') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
+      this.fireStroke('na', 'dayan_open', time + 0.004, dVol * 0.90);
+      this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'take') {
+      this.fireStroke('ta', 'dayan_open', time, dVol * 0.92);
+      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.78);
+      return;
+    }
+
+    if (id === 'tati') {
+      this.fireStroke('ta', 'dayan_open', time, dVol * 0.90);
+      this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'dhinna') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
+      this.fireStroke('tin', 'dayan_open', time + 0.004, dVol * 0.90);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.86);
+      return;
+    }
+
+    if (id === 'tinna') {
+      this.fireStroke('tin', 'dayan_open', time, dVol * 0.90);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.86);
+      return;
+    }
+
+    if (id === 'tunna') {
+      this.fireStroke('tun', 'dayan_open', time, dVol * 0.92);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
+      return;
+    }
+
+    if (id === 'gena') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
+      return;
+    }
+
+    if (id === 'kena') {
+      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.90);
+      return;
+    }
+
+    if (id === 'gheghe') {
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
+      this.fireStroke('ga', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
+      return;
+    }
+
+    if (id === 'keke') {
+      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
+      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.74);
+      return;
+    }
+
+    if (id === 'gadigana') {
+      const step = slotDuration / 4;
+      this.fireStroke('ga', 'bayan_open', time, bVol * 0.86);
+      this.fireStroke('tin', 'dayan_open', time + step, dVol * 0.84);
+      this.fireStroke('ge', 'bayan_open', time + step * 2, bVol * 0.84);
+      this.fireStroke('na', 'dayan_open', time + step * 3, dVol * 0.90);
+      return;
+    }
+
+    if (id === 'kda') {
+      this.fireStroke('kat', 'bayan_closed', time, bVol * 0.78);
+      this.fireStroke('ge', 'bayan_open', time + 0.024, bVol * 0.92);
+      this.fireStroke('na', 'dayan_open', time + 0.028, dVol * 0.92);
+      return;
+    }
+
+    switch (id) {
+      case 'dha':
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.96);
+        this.fireStroke('na', 'dayan_open', time + 0.0045, dVol * 0.94);
+        break;
+      case 'dhin':
+      case 'dhi':
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.95);
+        this.fireStroke('tin', 'dayan_open', time + 0.0045, dVol * 0.94);
+        break;
+      case 'dhum':
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.98);
+        this.fireStroke('tun', 'dayan_open', time + 0.004, dVol * 0.94);
+        break;
+      case 'dhet':
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
+        this.fireStroke('tta', 'dayan_closed', time + 0.003, dVol * 0.90);
+        break;
+      case 'na':
+        this.fireStroke('na', 'dayan_open', time, dVol * 0.94);
+        break;
+      case 'ta':
+        this.fireStroke('ta', 'dayan_open', time, dVol * 0.94);
+        break;
+      case 'tin':
+      case 'din':
+      case 'di':
+        this.fireStroke('tin', 'dayan_open', time, dVol * 0.92);
+        break;
+      case 'tun':
+        this.fireStroke('tun', 'dayan_open', time, dVol * 0.94);
+        break;
+      case 'ge':
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
+        break;
+      case 'ga':
+        this.fireStroke('ga', 'bayan_open', time, bVol * 0.92);
+        break;
+      case 'ke':
+      case 'ka':
+      case 'ki':
+        this.fireStroke('ke', 'bayan_closed', time, bVol * 0.80);
+        break;
+      case 'kat':
+        this.fireStroke('kat', 'bayan_closed', time, bVol * 0.88);
+        break;
+      case 'ra':
+        this.fireStroke('ra', 'dayan_closed', time, dVol * 0.76);
+        break;
+      case 'tta':
+        this.fireStroke('tta', 'dayan_closed', time, dVol * 0.82);
+        break;
+      case 'ti':
+      case 'te':
+      default:
+        this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
+        break;
+    }
+  }
+
+  private fireStroke(
+    category: SampleStrokeCategory,
+    chokeGroup: 'dayan_open' | 'dayan_closed' | 'bayan_open' | 'bayan_closed',
+    time: number,
+    gainVal: number
+  ) {
+    if (!this.ctx || !this.dryBus || !this.convolver || gainVal <= 0.003) return;
+
+    if (chokeGroup === 'dayan_closed' && this.activeOpenDayanGain) {
+      try {
+        this.activeOpenDayanGain.gain.cancelScheduledValues(time);
+        this.activeOpenDayanGain.gain.setTargetAtTime(0.0001, time, 0.012);
+      } catch {
+        // Ignore
+      }
+      this.activeOpenDayanGain = null;
+    } else if (chokeGroup === 'bayan_closed' && this.activeOpenBayanGain) {
+      try {
+        this.activeOpenBayanGain.gain.cancelScheduledValues(time);
+        this.activeOpenBayanGain.gain.setTargetAtTime(0.0001, time, 0.015);
+      } catch {
+        // Ignore
+      }
+      this.activeOpenBayanGain = null;
+    }
+
+    const picked = this.realBank.selectStrokeSample(
+      category,
+      this.state.pitch,
+      this.state.fineTuneCents
+    );
+    const src = this.ctx.createBufferSource();
+
+    if (picked) {
+      src.buffer = picked.buffer;
+      src.detune.setValueAtTime(picked.detuneCents, time);
+
+      // Phrase-Aware Bayan Meend / Gumak!
+      // When two open Bayan hits occur within 0.65s (e.g. Dha-Dha or Ge-Ge),
+      // glide wrist pressure upward (+140 cents) and back down like a real Ustad!
+      if (chokeGroup === 'bayan_open') {
+        const dt = time - this.lastBayanOpenTime;
+        if (dt > 0.04 && dt < 0.65) {
+          src.detune.setValueAtTime(picked.detuneCents - 35, time);
+          src.detune.linearRampToValueAtTime(picked.detuneCents + 145, time + 0.14);
+          src.detune.exponentialRampToValueAtTime(0.01, time + 0.42);
+        }
+        this.lastBayanOpenTime = time;
+      }
+    } else {
+      const fbMap: Record<SampleStrokeCategory, AcousticStrokeId> = {
+        na: 'na',
+        ta: 'na',
+        tin: 'tin',
+        tun: 'tun',
+        ti: 'ti',
+        ra: 'ra',
+        tta: 'tta',
+        ge: 'ge',
+        ga: 'ge',
+        ke: 'ke',
+        kat: 'kat',
+        ghungroo: 'na',
+      };
+      src.buffer = this.fallbackBank.getStrokeBuffer(
+        this.ctx,
+        fbMap[category],
+        this.state.pitch,
+        this.state.fineTuneCents
+      );
+    }
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(Math.min(1.3, gainVal), time);
+
+    if (chokeGroup === 'dayan_open') {
+      this.activeOpenDayanGain = g;
+    } else if (chokeGroup === 'bayan_open') {
+      this.activeOpenBayanGain = g;
+    }
+
+    src.connect(g);
+    if (chokeGroup === 'bayan_closed' && this.bayanClosedBus) {
+      g.connect(this.bayanClosedBus);
+    } else if (chokeGroup === 'dayan_closed' && this.dayanClosedBus) {
+      g.connect(this.dayanClosedBus);
+    } else if (chokeGroup === 'bayan_open' && this.bayanPanner) {
+      g.connect(this.bayanPanner);
+    } else if (chokeGroup === 'dayan_open' && this.dayanPanner) {
+      g.connect(this.dayanPanner);
+    } else {
+      g.connect(this.dryBus);
+      g.connect(this.convolver);
+    }
+    src.start(time);
+  }
+
+  private triggerSamGhungroo(time: number) {
+    if (!this.ctx || !this.dryBus) return;
+    const ghungroo = this.realBank.selectStrokeSample('ghungroo', this.state.pitch);
+    if (ghungroo) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = ghungroo.buffer;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.28, time);
+      src.connect(g);
+      g.connect(this.dryBus);
+      src.start(time);
+    }
+  }
+}
+
+export const riyaazEngine = new RiyaazAudioEngine();

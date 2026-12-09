@@ -1,0 +1,11 @@
+Lehra Multi-Sample Audio Attribution (CC-BY 3.0)
+================================================
+
+The recorded acoustic Harmonium, Violin, and Flute samples in `public/samples/lehra/`
+are sourced from `nbrosowsky/tonejs-instruments` under Creative Commons Attribution 3.0
+Unported (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+
+Credits:
+- Repository packaging: Nicholaus Brosowsky (https://github.com/nbrosowsky/tonejs-instruments)
+- Indian Harmonium samples: Recorded and contributed by Donya Quick (http://www.donyaquick.com)
+- Violin & Flute samples: Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE)
