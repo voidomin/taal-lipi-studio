@@ -4,6 +4,13 @@ node_modules/
 # Production build
 dist/
 
+# Android generated build outputs (synced from dist/ automatically via cap sync)
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+*.apk
+
 # Logs & local environment
 *.log
 .env

@@ -31,7 +31,13 @@ An offline-ready, installable Progressive Web App (PWA) for **Hindustani Classic
 
 Once hosted on any HTTPS URL (see **Deploy Free on HTTPS** below), Taal Lipi installs like a native app and caches all Tabla, Tanpura, Claps, and Lehra audio samples locally so it works **100% offline (even in Airplane Mode)**.
 
-### Android (Chrome / Edge / Brave)
+### Android Standalone `.apk` (Direct WhatsApp Share)
+Every push to `main` automatically builds a fresh, offline-ready **`TaalLipi-Android.apk`** via GitHub Actions (`.github/workflows/build-android-apk.yml`):
+1. Open the **Actions** tab on GitHub → click the latest **Build Android APK** run.
+2. Scroll to **Artifacts** and download **`TaalLipi-Android-APK`** (unzip to get `TaalLipi-Android.apk`).
+3. Share `TaalLipi-Android.apk` on WhatsApp → tap to install (enable *"Allow from this source"* once on Android). It runs 100% offline with zero internet!
+
+### Android (Chrome / Edge / Brave — Offline PWA)
 1. Open your Taal Lipi link in **Google Chrome**.
 2. Tap the **Install** button in the top-right header (or tap Chrome's `⋮` menu → **Install app** / **Add to Home screen**).
 3. Tap **Install** to confirm.
