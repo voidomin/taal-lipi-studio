@@ -39,6 +39,148 @@ export const PITCH_NAMES: PitchName[] = [
   'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
 ];
 
+export interface ShrutiReferenceInfo {
+  pitch: PitchName;
+  hindustani: { en: string; kn: string; hi: string };
+  karnatic: { en: string; kn: string; hi: string };
+  recommendedFor: { en: string; kn: string; hi: string };
+}
+
+/**
+ * 12-Note Western ↔ Hindustani (Safed/Kali) ↔ Karnatic (Mane/Shruti) Equivalency
+ * & Vocal/Instrument Tonic Guide from Guru Notebook pp. 50–51.
+ */
+export const SHRUTI_REFERENCE_BY_PITCH: Record<PitchName, ShrutiReferenceInfo> = {
+  C: {
+    pitch: 'C',
+    hindustani: { en: 'White 1 (Safed 1)', kn: 'ಬಿಳಿ ೧ (ಸಫೇದ್ ೧)', hi: 'सफ़ेद १' },
+    karnatic: { en: '1 Shruti (1st Mane)', kn: '೧ನೇ ಮನೆ (೧ ಶ್ರುತಿ)', hi: '१ श्रुति' },
+    recommendedFor: {
+      en: 'Male Vocal · Sarod',
+      kn: 'ಪುರುಷ ಗಾಯನ · ಸರೋದ್',
+      hi: 'पुरुष गायन · सरोद',
+    },
+  },
+  'C#': {
+    pitch: 'C#',
+    hindustani: { en: 'Black 1 (Kali 1)', kn: 'ಕಪ್ಪು ೧ (ಕಾಲಿ ೧)', hi: 'काली १' },
+    karnatic: { en: '1½ Shruti', kn: '೧½ ಶ್ರುತಿ', hi: '१½ श्रुति' },
+    recommendedFor: {
+      en: 'Male Vocal · Sitar · Solo Tabla',
+      kn: 'ಪುರುಷ ಗಾಯನ · ಸಿತಾರ್ · ತಬಲಾ ಸೋಲೋ',
+      hi: 'पुरुष गायन · सितार · तबला एकल',
+    },
+  },
+  D: {
+    pitch: 'D',
+    hindustani: { en: 'White 2 (Safed 2)', kn: 'ಬಿಳಿ ೨ (ಸಫೇದ್ ೨)', hi: 'सफ़ेद २' },
+    karnatic: { en: '2 Shruti (2nd Mane)', kn: '೨ನೇ ಮನೆ (೨ ಶ್ರುತಿ)', hi: '२ श्रुति' },
+    recommendedFor: {
+      en: 'Male Vocal · Sitar',
+      kn: 'ಪುರುಷ ಗಾಯನ · ಸಿತಾರ್',
+      hi: 'पुरुष गायन · सितार',
+    },
+  },
+  'D#': {
+    pitch: 'D#',
+    hindustani: { en: 'Black 2 (Kali 2)', kn: 'ಕಪ್ಪು ೨ (ಕಾಲಿ ೨)', hi: 'काली २' },
+    karnatic: { en: '2½ Shruti', kn: '೨½ ಶ್ರುತಿ', hi: '२½ श्रुति' },
+    recommendedFor: {
+      en: 'Male Vocal · Santoor',
+      kn: 'ಪುರುಷ ಗಾಯನ · ಸಂತೂರ್',
+      hi: 'पुरुष गायन · संतूर',
+    },
+  },
+  E: {
+    pitch: 'E',
+    hindustani: { en: 'White 3 (Safed 3)', kn: 'ಬಿಳಿ ೩ (ಸಫೇದ್ ೩)', hi: 'सफ़ेद ३' },
+    karnatic: { en: '3 Shruti (3rd Mane)', kn: '೩ನೇ ಮನೆ (೩ ಶ್ರುತಿ)', hi: '३ श्रुति' },
+    recommendedFor: {
+      en: 'Bansuri Flute · Sarangi · Violin',
+      kn: 'ಕೊಳಲು (ಬಾನ್ಸುರಿ) · ಸಾರಂಗಿ · ಪಿಟೀಲು',
+      hi: 'बाँसुरी · सारंगी · वायलिन',
+    },
+  },
+  F: {
+    pitch: 'F',
+    hindustani: { en: 'White 4 (Safed 4)', kn: 'ಬಿಳಿ ೪ (ಸಫೇದ್ ೪)', hi: 'सफ़ेद ४' },
+    karnatic: { en: '4 Shruti (4th Mane)', kn: '೪ನೇ ಮನೆ (೪ ಶ್ರುತಿ)', hi: '४ श्रुति' },
+    recommendedFor: {
+      en: 'Bansuri Flute · Sarangi · Violin',
+      kn: 'ಕೊಳಲು · ಸಾರಂಗಿ · ಪಿಟೀಲು',
+      hi: 'बाँसुरी · सारंगी · वायलिन',
+    },
+  },
+  'F#': {
+    pitch: 'F#',
+    hindustani: { en: 'Black 3 (Kali 3)', kn: 'ಕಪ್ಪು ೩ (ಕಾಲಿ ೩)', hi: 'काली ३' },
+    karnatic: { en: '4½ Shruti', kn: '೪½ ಶ್ರುತಿ', hi: '४½ श्रुति' },
+    recommendedFor: {
+      en: 'High Male / Low Female Vocal',
+      kn: 'ಮಧ್ಯಮ ಶ್ರುತಿ ಗಾಯನ',
+      hi: 'मध्यम श्रुति गायन',
+    },
+  },
+  G: {
+    pitch: 'G',
+    hindustani: { en: 'White 5 (Safed 5)', kn: 'ಬಿಳಿ ೫ (ಸಫೇದ್ ೫)', hi: 'सफ़ेद ५' },
+    karnatic: { en: '5 Shruti (5th Mane)', kn: '೫ನೇ ಮನೆ (೫ ಶ್ರುತಿ)', hi: '५ श्रुति' },
+    recommendedFor: {
+      en: 'Female Vocal',
+      kn: 'ಮಹಿಳಾ ಗಾಯನ',
+      hi: 'महिला गायन',
+    },
+  },
+  'G#': {
+    pitch: 'G#',
+    hindustani: { en: 'Black 4 (Kali 4)', kn: 'ಕಪ್ಪು ೪ (ಕಾಲಿ ೪)', hi: 'काली ४' },
+    karnatic: { en: '5½ Shruti', kn: '೫½ ಶ್ರುತಿ', hi: '५½ श्रुति' },
+    recommendedFor: {
+      en: 'Female Vocal (Standard)',
+      kn: 'ಮಹಿಳಾ ಗಾಯನ (ಪ್ರಮುಖ ಶ್ರುತಿ)',
+      hi: 'महिला गायन (मानक श्रुति)',
+    },
+  },
+  A: {
+    pitch: 'A',
+    hindustani: { en: 'White 6 (Safed 6)', kn: 'ಬಿಳಿ ೬ (ಸಫೇದ್ ೬)', hi: 'सफ़ेद ६' },
+    karnatic: { en: '6 Shruti (6th Mane)', kn: '೬ನೇ ಮನೆ (೬ ಶ್ರುತಿ)', hi: '६ श्रुति' },
+    recommendedFor: {
+      en: 'Female Vocal',
+      kn: 'ಮಹಿಳಾ ಗಾಯನ',
+      hi: 'महिला गायन',
+    },
+  },
+  'A#': {
+    pitch: 'A#',
+    hindustani: { en: 'Black 5 (Kali 5)', kn: 'ಕಪ್ಪು ೫ (ಕಾಲಿ ೫)', hi: 'काली ५' },
+    karnatic: { en: '6½ Shruti', kn: '೬½ ಶ್ರುತಿ', hi: '६½ श्रुति' },
+    recommendedFor: {
+      en: 'Female Vocal · Clarinet & Sax',
+      kn: 'ಮಹಿಳಾ ಗಾಯನ · ಕ್ಲಾರಿನೆಟ್ / ಸ್ಯಾಕ್ಸ್',
+      hi: 'महिला गायन · क्लैरिनेट / सैक्स',
+    },
+  },
+  B: {
+    pitch: 'B',
+    hindustani: { en: 'White 7 (Safed 7)', kn: 'ಬಿಳಿ ೭ (ಸಫೇದ್ ೭)', hi: 'सफ़ेद ७' },
+    karnatic: { en: '7 Shruti (7th Mane)', kn: '೭ನೇ ಮನೆ (೭ ಶ್ರುತಿ)', hi: '७ श्रुति' },
+    recommendedFor: {
+      en: 'Sarod · High Vocal',
+      kn: 'ಸರೋದ್ · ತಾರ ಶ್ರುತಿ ಗಾಯನ',
+      hi: 'सरोद · तार श्रुति गायन',
+    },
+  },
+};
+
+export function formatPitchShrutiSummary(
+  pitch: PitchName,
+  script: 'en' | 'kn' | 'hi' = 'en'
+): string {
+  const info = SHRUTI_REFERENCE_BY_PITCH[pitch];
+  return `${pitch} · ${info.hindustani[script]} · ${info.karnatic[script]}`;
+}
+
 /**
  * Computes exact micro-tuned Kharaj Sa fundamental (Hz) with ±50 cents fine-pitch offset.
  * Madhya Saptak Sa = 2 * getFineTunedPitchHz(pitch, fineTuneCents).

@@ -251,11 +251,77 @@ export async function renderStudioAudioToWav(
           fireOfflineTabla('ra', subT + st, dVol * 0.8, 0.08);
           fireOfflineTabla('ke', subT + st * 2, bVol * 0.82, -0.08);
           fireOfflineTabla('tta', subT + st * 3, dVol * 0.88, 0.08);
+        } else if (id === 'tirakitataka') {
+          const st = subDur / 6;
+          fireOfflineTabla('ti', subT, dVol * 0.8, 0.08);
+          fireOfflineTabla('ra', subT + st, dVol * 0.74, 0.08);
+          fireOfflineTabla('ke', subT + st * 2, bVol * 0.72, -0.08);
+          fireOfflineTabla('tta', subT + st * 3, dVol * 0.82, 0.08);
+          fireOfflineTabla('tta', subT + st * 4, dVol * 0.78, 0.08);
+          fireOfflineTabla('ke', subT + st * 5, bVol * 0.74, -0.08);
+        } else if (id === 'traka') {
+          const st = subDur / 3;
+          fireOfflineTabla('ti', subT, dVol * 0.8, 0.08);
+          fireOfflineTabla('ra', subT + st * 0.92, dVol * 0.75, 0.08);
+          fireOfflineTabla('ke', subT + st * 1.9, bVol * 0.76, -0.08);
+        } else if (id === 'diradira') {
+          const st = subDur / 4;
+          fireOfflineTabla('ti', subT, dVol * 0.82, 0.08);
+          fireOfflineTabla('ra', subT + st, dVol * 0.74, 0.08);
+          fireOfflineTabla('ti', subT + st * 2, dVol * 0.8, 0.08);
+          fireOfflineTabla('ra', subT + st * 3, dVol * 0.74, 0.08);
+        } else if (id === 'gidataga') {
+          const st = subDur / 4;
+          fireOfflineTabla('ge', subT, bVol * 0.88, -0.08);
+          fireOfflineTabla('tta', subT + st, dVol * 0.78, 0.08);
+          fireOfflineTabla('ti', subT + st * 2, dVol * 0.76, 0.08);
+          fireOfflineTabla('ga', subT + st * 3, bVol * 0.84, -0.08);
+        } else if (id === 'kitataka') {
+          const st = subDur / 4;
+          fireOfflineTabla('ke', subT, bVol * 0.74, -0.08);
+          fireOfflineTabla('tta', subT + st, dVol * 0.8, 0.08);
+          fireOfflineTabla('ti', subT + st * 2, dVol * 0.76, 0.08);
+          fireOfflineTabla('ke', subT + st * 3, bVol * 0.72, -0.08);
+        } else if (id === 'gadigana') {
+          const st = subDur / 4;
+          fireOfflineTabla('ga', subT, bVol * 0.86, -0.08);
+          fireOfflineTabla('tin', subT + st, dVol * 0.84, 0.08);
+          fireOfflineTabla('ge', subT + st * 2, bVol * 0.84, -0.08);
+          fireOfflineTabla('na', subT + st * 3, dVol * 0.9, 0.08);
+        } else if (id === 'katikana') {
+          const st = subDur / 4;
+          fireOfflineTabla('ke', subT, bVol * 0.76, -0.08);
+          fireOfflineTabla('ti', subT + st, dVol * 0.78, 0.08);
+          fireOfflineTabla('ke', subT + st * 2, bVol * 0.74, -0.08);
+          fireOfflineTabla('na', subT + st * 3, dVol * 0.88, 0.08);
         } else if (id === 'dhage') {
           fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
           fireOfflineTabla('na', subT + 0.004, dVol * 0.88, 0.08);
           fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.84, -0.08);
-        } else if (id === 'tete' || id === 'tita' || id === 'taka') {
+        } else if (id === 'dhati') {
+          fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
+          fireOfflineTabla('na', subT + 0.004, dVol * 0.88, 0.08);
+          fireOfflineTabla('ti', subT + subDur * 0.5, dVol * 0.82, 0.08);
+        } else if (id === 'tati') {
+          fireOfflineTabla('ta', subT, dVol * 0.9, 0.08);
+          fireOfflineTabla('ti', subT + subDur * 0.5, dVol * 0.82, 0.08);
+        } else if (id === 'dhinna') {
+          fireOfflineTabla('ge', subT, bVol * 0.92, -0.08);
+          fireOfflineTabla('tin', subT + 0.004, dVol * 0.88, 0.08);
+          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.86, 0.08);
+        } else if (id === 'tinna') {
+          fireOfflineTabla('tin', subT, dVol * 0.9, 0.08);
+          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.86, 0.08);
+        } else if (id === 'gena' || id === 'gina') {
+          fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
+          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.88, 0.08);
+        } else if (id === 'kena' || id === 'kina') {
+          fireOfflineTabla('ke', subT, bVol * 0.78, -0.08);
+          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.88, 0.08);
+        } else if (id === 'taka') {
+          fireOfflineTabla('tta', subT, dVol * 0.82, 0.08);
+          fireOfflineTabla('ke', subT + subDur * 0.5, bVol * 0.74, -0.08);
+        } else if (id === 'tete' || id === 'tita') {
           fireOfflineTabla('ti', subT, dVol * 0.85, 0.08);
           fireOfflineTabla('tta', subT + subDur * 0.5, dVol * 0.84, 0.08);
         } else if (id === 'na' || id === 'ta') {

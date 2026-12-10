@@ -14,8 +14,10 @@ import {
 import { PlaybackState } from '../../audio/riyaazEngine';
 import { SwarmandalMode } from '../../audio/swarmandalSynth';
 import {
+  formatPitchShrutiSummary,
   PITCH_FREQUENCIES,
   PitchName,
+  SHRUTI_REFERENCE_BY_PITCH,
   TanpuraSpeed,
   TanpuraTuning,
 } from '../../audio/tanpuraDrone';
@@ -572,9 +574,12 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
           {/* Tonic Sa Grid */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                Tonic Sa (Shruti)
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span className={`font-semibold ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                {formatPitchShrutiSummary(playbackState.pitch, script)} ·{' '}
+                <strong style={{ color: 'var(--accent-tali)' }}>
+                  {SHRUTI_REFERENCE_BY_PITCH[playbackState.pitch].recommendedFor[script]}
+                </strong>
               </span>
               <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                 Fine: {playbackState.fineTuneCents > 0 ? '+' : ''}
@@ -584,10 +589,12 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
               {PITCH_LIST.map((p) => {
                 const active = playbackState.pitch === p;
+                const sh = SHRUTI_REFERENCE_BY_PITCH[p];
                 return (
                   <button
                     key={p}
                     type="button"
+                    title={`${formatPitchShrutiSummary(p, script)} — ${sh.recommendedFor[script]}`}
                     onClick={() => onSetPitch(p)}
                     className="py-1.5 rounded-lg text-[11px] font-bold transition-all"
                     style={{

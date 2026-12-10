@@ -1402,6 +1402,41 @@ export class RiyaazAudioEngine {
       return;
     }
 
+    if (id === 'traka') {
+      const step = slotDuration / 3;
+      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
+      this.fireStroke('ra', 'dayan_closed', time + step * 0.92, dVol * 0.75);
+      this.fireStroke('ke', 'bayan_closed', time + step * 1.9, bVol * 0.76);
+      return;
+    }
+
+    if (id === 'diradira') {
+      const step = slotDuration / 4;
+      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.82);
+      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.74);
+      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.80);
+      this.fireStroke('ra', 'dayan_closed', time + step * 3, dVol * 0.74);
+      return;
+    }
+
+    if (id === 'gidataga') {
+      const step = slotDuration / 4;
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.88);
+      this.fireStroke('tta', 'dayan_closed', time + step, dVol * 0.78);
+      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.76);
+      this.fireStroke('ga', 'bayan_open', time + step * 3, bVol * 0.84);
+      return;
+    }
+
+    if (id === 'kitataka') {
+      const step = slotDuration / 4;
+      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.74);
+      this.fireStroke('tta', 'dayan_closed', time + step, dVol * 0.80);
+      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.76);
+      this.fireStroke('ke', 'bayan_closed', time + step * 3, bVol * 0.72);
+      return;
+    }
+
     if (id === 'dhumkita') {
       const step = slotDuration / 3;
       this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
@@ -1475,15 +1510,25 @@ export class RiyaazAudioEngine {
       return;
     }
 
-    if (id === 'gena') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
+    if (id === 'gena' || id === 'gina' || id === 'naga') {
+      if (id === 'naga') {
+        this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
+        this.fireStroke('ga', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
+      } else {
+        this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
+        this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
+      }
       return;
     }
 
-    if (id === 'kena') {
-      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.90);
+    if (id === 'kena' || id === 'kina' || id === 'naka') {
+      if (id === 'naka') {
+        this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
+        this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.76);
+      } else {
+        this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
+        this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.90);
+      }
       return;
     }
 
@@ -1505,6 +1550,15 @@ export class RiyaazAudioEngine {
       this.fireStroke('tin', 'dayan_open', time + step, dVol * 0.84);
       this.fireStroke('ge', 'bayan_open', time + step * 2, bVol * 0.84);
       this.fireStroke('na', 'dayan_open', time + step * 3, dVol * 0.90);
+      return;
+    }
+
+    if (id === 'katikana') {
+      const step = slotDuration / 4;
+      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.76);
+      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.78);
+      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.74);
+      this.fireStroke('na', 'dayan_open', time + step * 3, dVol * 0.88);
       return;
     }
 

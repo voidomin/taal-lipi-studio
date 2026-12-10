@@ -12,9 +12,11 @@ import {
 import { dayanPitchTuner, DayanTunerReading } from '../../audio/dayanPitchTuner';
 import { riyaazEngine } from '../../audio/riyaazEngine';
 import {
+  formatPitchShrutiSummary,
   getFineTunedPitchHz,
   PITCH_NAMES,
   PitchName,
+  SHRUTI_REFERENCE_BY_PITCH,
 } from '../../audio/tanpuraDrone';
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
@@ -269,6 +271,13 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
             {t.toolTabTuner} ({t.tonicSa} = {pitch}
             {fineLabel} · {targetHz} Hz)
           </h3>
+          <div
+            className={`text-xs font-bold mt-1 ${scriptClass}`}
+            style={{ color: 'var(--accent-tali)' }}
+          >
+            {formatPitchShrutiSummary(pitch, script)} —{' '}
+            {SHRUTI_REFERENCE_BY_PITCH[pitch].recommendedFor[script]}
+          </div>
           <p
             className={`text-xs sm:text-sm mt-1 ${scriptClass}`}
             style={{ color: 'var(--text-secondary)' }}

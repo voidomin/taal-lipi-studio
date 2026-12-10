@@ -1,6 +1,11 @@
 import { ScriptCode } from '../scripts/bolDictionary';
 import { CompositionSection, Gharana, SyllabusLevel, TablaCompositionType } from '../../db/schema';
 import { V6_FOUNDATION_AND_GHARANA_PRESETS } from './foundationAndGharanaPresets';
+import {
+  GURU_NOTEBOOK_PRAKARS,
+  GURU_NOTEBOOK_PRESETS,
+  GURU_NOTEBOOK_TIHAIS,
+} from './guruNotebookSyllabus';
 
 export interface ThekaPrakar {
   id: string;
@@ -842,6 +847,7 @@ export const THEKA_PRAKARS: ThekaPrakar[] = [
     },
     cells: [['dha'], ['dhin', 'na'], ['ta'], ['dhage'], ['na'], ['dhin', 'na'], ['dha']],
   },
+  ...GURU_NOTEBOOK_PRAKARS,
 ];
 
 /**
@@ -1045,6 +1051,7 @@ export const COMPOSED_TIHAIS: ComposedTihaiPreset[] = [
       ['dha'],
     ],
   },
+  ...GURU_NOTEBOOK_TIHAIS,
 ];
 
 /**
@@ -2932,4 +2939,5 @@ export const COMPOSED_KAYDA_PRESETS: ComposedKaydaPreset[] = [
     },
   },
   ...V6_FOUNDATION_AND_GHARANA_PRESETS,
+  ...GURU_NOTEBOOK_PRESETS,
 ];

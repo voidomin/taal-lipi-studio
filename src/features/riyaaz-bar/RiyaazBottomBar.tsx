@@ -28,8 +28,10 @@ import {
 } from '../../audio/riyaazEngine';
 import { SwarmandalMode } from '../../audio/swarmandalSynth';
 import {
+  formatPitchShrutiSummary,
   PITCH_NAMES,
   PitchName,
+  SHRUTI_REFERENCE_BY_PITCH,
   TanpuraSpeed,
   TanpuraTuning,
 } from '../../audio/tanpuraDrone';
@@ -372,17 +374,21 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 <select
                   value={state.pitch}
                   onChange={(e) => onSetPitch(e.target.value as PitchName)}
+                  title={`${formatPitchShrutiSummary(state.pitch, script)} (${SHRUTI_REFERENCE_BY_PITCH[state.pitch].recommendedFor[script]})`}
                   className={`rounded-lg px-2 py-1.5 text-xs font-bold outline-none ${scriptClass}`}
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     color: 'var(--text-primary)',
                   }}
                 >
-                  {PITCH_NAMES.map((p) => (
-                    <option key={p} value={p}>
-                      {t.tonicSa}: {p}
-                    </option>
-                  ))}
+                  {PITCH_NAMES.map((p) => {
+                    const sh = SHRUTI_REFERENCE_BY_PITCH[p];
+                    return (
+                      <option key={p} value={p}>
+                        {p} · {sh.karnatic[script]} ({sh.hindustani[script]})
+                      </option>
+                    );
+                  })}
                 </select>
 
                 <select
@@ -412,6 +418,19 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                   <option value="female">{t.voiceFemale}</option>
                   <option value="male">{t.voiceMale}</option>
                 </select>
+              </div>
+
+              <div
+                className={`text-[10.5px] font-semibold px-2 py-1 rounded-lg flex items-center justify-between gap-2 ${scriptClass}`}
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span>{formatPitchShrutiSummary(state.pitch, script)}</span>
+                <span style={{ color: 'var(--accent-tali)' }}>
+                  {SHRUTI_REFERENCE_BY_PITCH[state.pitch].recommendedFor[script]}
+                </span>
               </div>
 
               {/* iShala-Class Micro-Pitch (±50c) + 1-Click "Match My Tabla" + Dual Tanpura & Swarmandal */}

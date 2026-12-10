@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatPitchShrutiSummary,
   getFineTunedPitchHz,
   matchFrequencyToNearestSa,
+  SHRUTI_REFERENCE_BY_PITCH,
 } from '../../audio/tanpuraDrone';
 import { mapFrequencyToHindustaniSwara } from '../../audio/vocalPitchMonitor';
 import { computeStreakDays } from '../../db/repository';
@@ -49,6 +51,14 @@ describe('3-Script Bol Engine, Hand Colors & Nikas Metadata', () => {
     expect(renderBol('tta', 'kn')).toBe('ಟ');
     expect(renderBol('tirakita', 'hi')).toBe('तिरकिट');
     expect(renderBol('dhumkita', 'kn')).toBe('ಧುಮ್‌ಕಿಟ');
+    expect(renderBol('traka', 'kn')).toBe('ತ್ರಕ');
+    expect(renderBol('diradira', 'kn')).toBe('ದಿರದಿರ');
+    expect(renderBol('gidataga', 'kn')).toBe('ಗಿದತಗ');
+    expect(renderBol('kitataka', 'kn')).toBe('ಕಿಟತಕ');
+    expect(normalizeBolToken('ಧಿರಧಿರ')).toBe('diradira');
+    expect(normalizeBolToken('ಗಿಡತಕ')).toBe('gidataga');
+    expect(toKhaliBol('gadigana')).toBe('katikana');
+    expect(toKhaliBol('gina')).toBe('kina');
 
     const tirakitaMeta = getBolMeta('tirakita');
     expect(tirakitaMeta.nikas).toBe('2-1-K-1');
@@ -71,9 +81,11 @@ describe('3-Script Bol Engine, Hand Colors & Nikas Metadata', () => {
   });
 });
 
-describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
-  it('verifies all 14 built-in Taals and custom runtime Taal registration', () => {
-    expect(TAALS).toHaveLength(14);
+describe('16 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Prastar', () => {
+  it('verifies all 16 built-in Taals (including Tivra & Dhumali) and custom runtime Taal registration', () => {
+    expect(TAALS).toHaveLength(16);
+    expect(TAAL_BY_ID.tivra.matras).toBe(7);
+    expect(TAAL_BY_ID.dhumali.matras).toBe(8);
     for (const taal of TAALS) {
       const vibhagSum = taal.vibhags.reduce((acc, v) => acc + v.beats, 0);
       expect(vibhagSum).toBe(taal.matras);
@@ -90,11 +102,11 @@ describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
         isCustom: true,
       },
     ]);
-    expect(customAdded).toHaveLength(15);
+    expect(customAdded).toHaveLength(17);
   });
 
-  it('verifies 45 Prakars across all 14 Taals, canonical Kayda syllabus & Sustained Lehra Nagmas', () => {
-    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(45);
+  it('verifies 67+ Prakars across all 16 Taals, Guru Notebook syllabus, Shruti Reference & Lehra Nagmas', () => {
+    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(67);
     for (const taal of TAALS) {
       const prakars = THEKA_PRAKARS.filter((p) => p.taalId === taal.id);
       expect(prakars.length).toBeGreaterThanOrEqual(2);
@@ -118,11 +130,30 @@ describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
       'preset-benares-baant-teentaal',
       'preset-ektaal-kayda',
       'preset-concert-chakradar-teentaal',
+      // Guru Notebook Presets (73-page Kannada Diary + March 03/05 Pages)
+      'preset-guru-no5-dhati-dhati-teentaal',
+      'preset-guru-dhatita-tinnakinna-teentaal',
+      'preset-guru-dhatidhage-nadhatirakita-teentaal',
+      'preset-guru-diradira-gidataga-rela-teentaal',
+      'preset-guru-tirakitataka-dhinnaginna-teentaal',
+      'preset-guru-dhatirakita-gadigana-teentaal',
+      'preset-guru-dhatraka-dhititagina-teentaal',
+      'preset-guru-dhass-dhatidhagina-teentaal',
+      'preset-guru-bhajan-theka-laggi-keherwa',
+      'preset-guru-jhaptaal-90-solo',
+      'preset-guru-ektaal-160-solo',
+      'preset-guru-mar03-rupak-solo-suite',
+      'preset-guru-kattita-gegetita-tipalli-teentaal',
     ];
     for (const id of requiredPresetIds) {
       expect(COMPOSED_KAYDA_PRESETS.some((p) => p.id === id)).toBe(true);
     }
-    expect(COMPOSED_KAYDA_PRESETS.length).toBeGreaterThanOrEqual(26);
+    expect(COMPOSED_KAYDA_PRESETS.length).toBeGreaterThanOrEqual(39);
+
+    // Verify 12-note Western ↔ Hindustani ↔ Karnatic Shruti reference chart (Notebook pp. 50–51)
+    expect(SHRUTI_REFERENCE_BY_PITCH['C#'].hindustani.en).toContain('Black 1');
+    expect(SHRUTI_REFERENCE_BY_PITCH['G#'].recommendedFor.en).toContain('Female Vocal');
+    expect(formatPitchShrutiSummary('C#', 'kn')).toContain('೧½ ಶ್ರುತಿ');
     expect(COMPOSED_KAYDA_PRESETS.some((p) => p.gharana === 'Punjab')).toBe(true);
     expect(
       COMPOSED_KAYDA_PRESETS.filter(
@@ -162,6 +193,9 @@ describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
       const lastTihaiCell =
         preset.tihaiSection.cells[preset.tihaiSection.cells.length - 1];
       expect(lastTihaiCell[lastTihaiCell.length - 1]).toBe('dha');
+      if (preset.id.includes('guru-')) {
+        expect(preset.tihaiSection.cells.length % matras).toBe(1);
+      }
     }
 
     expect(LEHRA_RAGA_LIST).toHaveLength(20);
@@ -197,7 +231,14 @@ describe('14 Built-in Taals, Custom Taals, Repertoire & Smart Prastar', () => {
     for (const spec of LAYAKARI_SPECS) {
       expect(buildLayakariDemoCells(TAAL_BY_ID.teentaal.theka, spec)).toHaveLength(16);
     }
-    expect(COMPOSED_TIHAIS.some((t) => t.kind === 'chakradar')).toBe(true);
+    for (const tihai of COMPOSED_TIHAIS) {
+      const matras = TAAL_BY_ID[tihai.taalId].matras;
+      expect(tihai.cells.length % matras).toBe(1);
+      const lastCell = tihai.cells[tihai.cells.length - 1];
+      expect(lastCell[lastCell.length - 1]).toBe('dha');
+    }
+    expect(COMPOSED_TIHAIS.some((t) => t.id === 'tihai-guru-mar03-tipalli-chakradar')).toBe(true);
+    expect(COMPOSED_TIHAIS.some((t) => t.id === 'tihai-guru-mar03-rupak-dhatidhage')).toBe(true);
   });
 
   it('generates 6 grammatical Bhari/Khali Paltas via Smart Prastar Engine', () => {

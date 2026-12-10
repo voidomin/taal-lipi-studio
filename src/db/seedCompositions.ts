@@ -13,7 +13,11 @@ export const SEED_COMPOSITIONS: TablaComposition[] = COMPOSED_KAYDA_PRESETS.map(
     gharana: preset.gharana,
     syllabusLevel: preset.syllabusLevel,
     defaultBpm: preset.defaultBpm,
-    tags: [preset.type, preset.gharana.toLowerCase()],
+    tags: [
+      preset.type,
+      preset.gharana.toLowerCase(),
+      ...(preset.id.includes('guru-') ? ['guru-notebook'] : []),
+    ],
     notes: preset.descriptions.en,
     isFavorite: idx < 3,
     createdAt: now - idx * 50000,
