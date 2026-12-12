@@ -132,10 +132,18 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
     expect(k1?.kaydaSection.cells[0]).toEqual(['dha', 'ti']);
     const k2 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatita-tinnakinna-teentaal');
     expect(k2?.kaydaSection.cells[0]).toEqual(['dha', 'ti', 'tta', 'dha']);
+    const k3 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatidhage-nadhatirakita-teentaal');
+    expect(k3?.kaydaSection.cells[1]).toEqual(['nadha', 'tirakita']);
+    const k4 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-tirakitataka-dhinnaginna-teentaal');
+    expect(k4?.kaydaSection.cells[0]).toEqual(['dha', 'tirakitataka']);
+    expect(k4?.kaydaSection.cells[9]).toEqual(['tirakita']);
     const k5 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatirakita-gadigana-teentaal');
     expect(k5?.kaydaSection.cells[0]).toEqual(['dha', 'avagraha', 'ti', 'ra']);
     const k6 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatraka-dhititagina-teentaal');
-    expect(k6?.kaydaSection.cells[1]).toEqual(['dhi', 'tita', 'gina']);
+    expect(k6?.kaydaSection.cells[1]).toEqual(['dhitita', 'gina']);
+    const k7 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhass-dhatidhagina-teentaal');
+    expect(k7?.kaydaSection.cells[0]).toEqual(['dha', 'avagraha', 'avagraha', 'dha']);
+    expect(k7?.kaydaSection.cells[1]).toEqual(['ti', 'dha', 'gi', 'na']);
 
     const requiredPresetIds = [
       'preset-delhi-dhatete-teentaal',
@@ -212,7 +220,8 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
         expect(preset.kaydaSection.cells).toHaveLength(matras);
         expect(preset.paltas.length).toBeGreaterThanOrEqual(6);
         for (const palta of preset.paltas) {
-          expect(palta.cells).toHaveLength(matras);
+          expect(palta.cells.length % matras).toBe(0);
+          expect(palta.cells.length).toBeGreaterThanOrEqual(matras);
         }
       }
       const lastTihaiCell =

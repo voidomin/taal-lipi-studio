@@ -260,10 +260,28 @@ export async function renderStudioAudioToWav(
           fireOfflineTabla('tta', subT + st * 4, dVol * 0.78, 0.08);
           fireOfflineTabla('ke', subT + st * 5, bVol * 0.74, -0.08);
         } else if (id === 'traka') {
+          const flamDelay = Math.min(0.032, subDur * 0.16);
+          fireOfflineTabla('tta', subT, dVol * 0.88, 0.08);
+          fireOfflineTabla('ra', subT + flamDelay, dVol * 0.78, 0.08);
+          fireOfflineTabla('ke', subT + subDur * 0.5, bVol * 0.84, -0.08);
+        } else if (id === 'dhitita') {
           const st = subDur / 3;
-          fireOfflineTabla('ti', subT, dVol * 0.8, 0.08);
-          fireOfflineTabla('ra', subT + st * 0.92, dVol * 0.75, 0.08);
-          fireOfflineTabla('ke', subT + st * 1.9, bVol * 0.76, -0.08);
+          fireOfflineTabla('ge', subT, bVol * 0.94, -0.08);
+          fireOfflineTabla('tin', subT + 0.004, dVol * 0.9, 0.08);
+          fireOfflineTabla('ti', subT + st, dVol * 0.8, 0.08);
+          fireOfflineTabla('tta', subT + st * 2, dVol * 0.82, 0.08);
+        } else if (id === 'titita') {
+          const st = subDur / 3;
+          fireOfflineTabla('tin', subT, dVol * 0.9, 0.08);
+          fireOfflineTabla('ti', subT + st, dVol * 0.8, 0.08);
+          fireOfflineTabla('tta', subT + st * 2, dVol * 0.82, 0.08);
+        } else if (id === 'nadha') {
+          fireOfflineTabla('na', subT, dVol * 0.9, 0.08);
+          fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.94, -0.08);
+          fireOfflineTabla('na', subT + subDur * 0.5 + 0.004, dVol * 0.92, 0.08);
+        } else if (id === 'nata') {
+          fireOfflineTabla('na', subT, dVol * 0.88, 0.08);
+          fireOfflineTabla('ta', subT + subDur * 0.5, dVol * 0.92, 0.08);
         } else if (id === 'diradira') {
           const st = subDur / 4;
           fireOfflineTabla('ti', subT, dVol * 0.82, 0.08);

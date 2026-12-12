@@ -1403,10 +1403,28 @@ export class RiyaazAudioEngine {
     }
 
     if (id === 'traka') {
+      // Crisp T-Ra double-snap flam on start + flat Bayan Ka on the 2nd half of the slot
+      const flamDelay = Math.min(0.032, slotDuration * 0.16);
+      this.fireStroke('tta', 'dayan_closed', time, dVol * 0.88);
+      this.fireStroke('ra', 'dayan_closed', time + flamDelay, dVol * 0.78);
+      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.84);
+      return;
+    }
+
+    if (id === 'dhitita') {
       const step = slotDuration / 3;
-      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
-      this.fireStroke('ra', 'dayan_closed', time + step * 0.92, dVol * 0.75);
-      this.fireStroke('ke', 'bayan_closed', time + step * 1.9, bVol * 0.76);
+      this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
+      this.fireStroke('tin', 'dayan_open', time + 0.004, dVol * 0.90);
+      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.80);
+      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'titita') {
+      const step = slotDuration / 3;
+      this.fireStroke('tin', 'dayan_open', time, dVol * 0.90);
+      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.80);
+      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
       return;
     }
 
@@ -1488,6 +1506,19 @@ export class RiyaazAudioEngine {
     if (id === 'tati') {
       this.fireStroke('ta', 'dayan_open', time, dVol * 0.90);
       this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
+      return;
+    }
+
+    if (id === 'nadha') {
+      this.fireStroke('na', 'dayan_open', time, dVol * 0.90);
+      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.94);
+      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5 + 0.0045, dVol * 0.92);
+      return;
+    }
+
+    if (id === 'nata') {
+      this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
+      this.fireStroke('ta', 'dayan_open', time + slotDuration * 0.5, dVol * 0.92);
       return;
     }
 
