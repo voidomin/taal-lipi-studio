@@ -71,6 +71,38 @@ export function ensureSeeded(): Promise<void> {
   return seededPromise;
 }
 
+const TRASH_COMPOSITIONS_STORAGE_KEY = 'taal_lipi_trash_compositions_v1';
+const MAX_TRASH_ENTRIES = 25;
+
+export interface DeletedCompositionEntry {
+  composition: TablaComposition;
+  deletedAt: number;
+}
+
+function readTrashEntries(): DeletedCompositionEntry[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(TRASH_COMPOSITIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTrashEntries(entries: DeletedCompositionEntry[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(
+      TRASH_COMPOSITIONS_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, MAX_TRASH_ENTRIES))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export const compositionRepo = {
   async save(comp: TablaComposition): Promise<void> {
     await db.compositions.put({
@@ -79,8 +111,62 @@ export const compositionRepo = {
     });
   },
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<DeletedCompositionEntry | null> {
+    const existing = await db.compositions.get(id);
     await db.compositions.delete(id);
+    if (!existing) return null;
+
+    const entry: DeletedCompositionEntry = {
+      composition: existing,
+      deletedAt: Date.now(),
+    };
+    const nextTrash = [
+      entry,
+      ...readTrashEntries().filter((item) => item.composition.id !== id),
+    ];
+    writeTrashEntries(nextTrash);
+    return entry;
+  },
+
+  getDeletedCompositions(): DeletedCompositionEntry[] {
+    return readTrashEntries();
+  },
+
+  async restoreDeletedComposition(id: string): Promise<TablaComposition | null> {
+    const entries = readTrashEntries();
+    const found = entries.find((item) => item.composition.id === id);
+    if (!found) return null;
+
+    const restored: TablaComposition = {
+      ...found.composition,
+      updatedAt: Date.now(),
+    };
+    await db.compositions.put(restored);
+    writeTrashEntries(entries.filter((item) => item.composition.id !== id));
+    return restored;
+  },
+
+  clearDeletedTrash(): void {
+    writeTrashEntries([]);
+  },
+
+  getMissingSeedCompositions(existingIds: Iterable<string>): TablaComposition[] {
+    const existingSet = new Set(existingIds);
+    return SEED_COMPOSITIONS.filter((seed) => !existingSet.has(seed.id));
+  },
+
+  async restoreMissingBuiltIns(): Promise<TablaComposition[]> {
+    const existing = await db.compositions.toArray();
+    const existingIds = new Set(existing.map((c) => c.id));
+    const missing = SEED_COMPOSITIONS.filter((seed) => !existingIds.has(seed.id));
+    if (missing.length > 0) {
+      await db.compositions.bulkPut(missing);
+      const missingIds = new Set(missing.map((m) => m.id));
+      writeTrashEntries(
+        readTrashEntries().filter((item) => !missingIds.has(item.composition.id))
+      );
+    }
+    return missing;
   },
 
   async saveCustomTaal(taal: TaalDefinition): Promise<void> {

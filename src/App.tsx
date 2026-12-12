@@ -31,7 +31,12 @@ import {
   TAALS,
   TaalDefinition,
 } from './core/taals/taals';
-import { compositionRepo, db, ensureSeeded } from './db/repository';
+import {
+  compositionRepo,
+  db,
+  DeletedCompositionEntry,
+  ensureSeeded,
+} from './db/repository';
 import {
   CompositionSection,
   TablaComposition,
@@ -79,6 +84,11 @@ export const App: React.FC = () => {
   const [activeCompId, setActiveCompId] = useState<string | null>(null);
   const [playingSectionId, setPlayingSectionId] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [deletedCompositions, setDeletedCompositions] = useState<DeletedCompositionEntry[]>(
+    () => compositionRepo.getDeletedCompositions()
+  );
+  const [undoDeleteBanner, setUndoDeleteBanner] =
+    useState<DeletedCompositionEntry | null>(null);
 
   const [playbackState, setPlaybackState] = useState<PlaybackState>(() =>
     riyaazEngine.getPlaybackStateSnapshot()
@@ -223,6 +233,71 @@ export const App: React.FC = () => {
     }
     return selectedTaal;
   }, [activeComposition, allTaals, selectedTaal]);
+
+  const missingBuiltInCount = useMemo(() => {
+    if (!allCompositions) return 0;
+    return compositionRepo.getMissingSeedCompositions(
+      allCompositions.map((c) => c.id)
+    ).length;
+  }, [allCompositions]);
+
+  const handleDeleteComposition = useCallback(async (id: string) => {
+    const deleted = await compositionRepo.remove(id);
+    setDeletedCompositions(compositionRepo.getDeletedCompositions());
+    if (deleted) {
+      setUndoDeleteBanner(deleted);
+    }
+  }, []);
+
+  const handleRestoreDeletedComposition = useCallback(
+    async (id: string) => {
+      const restored = await compositionRepo.restoreDeletedComposition(id);
+      setDeletedCompositions(compositionRepo.getDeletedCompositions());
+      if (restored) {
+        setUndoDeleteBanner((cur) =>
+          cur?.composition.id === id ? null : cur
+        );
+        setSelectedTaalId(restored.taalId);
+        setActiveCompId(restored.id);
+        showToast(
+          script === 'kn'
+            ? `✓ ಮರಳಿ ಪಡೆಯಲಾಗಿದೆ: ${restored.title}`
+            : script === 'hi'
+              ? `✓ पुनर्स्थापित: ${restored.title}`
+              : `✓ Restored: ${restored.title}`
+        );
+      }
+    },
+    [script, showToast]
+  );
+
+  const handleRestoreMissingBuiltIns = useCallback(async () => {
+    const restored = await compositionRepo.restoreMissingBuiltIns();
+    setDeletedCompositions(compositionRepo.getDeletedCompositions());
+    if (restored.length > 0) {
+      setSelectedTaalId(restored[0].taalId);
+      setActiveCompId(restored[0].id);
+      showToast(
+        script === 'kn'
+          ? `✓ ${restored.length} ಮೂಲ ಕಾಯ್ದಾ/ರಚನೆಗಳನ್ನು ಮರಳಿ ಪಡೆಯಲಾಗಿದೆ`
+          : script === 'hi'
+            ? `✓ ${restored.length} मूल कायदे/रचनाएँ पुनर्स्थापित की गईं`
+            : `✓ Restored ${restored.length} built-in composition(s)`
+      );
+    }
+  }, [script, showToast]);
+
+  const handleClearDeletedTrash = useCallback(() => {
+    compositionRepo.clearDeletedTrash();
+    setDeletedCompositions([]);
+    setUndoDeleteBanner(null);
+  }, []);
+
+  useEffect(() => {
+    if (!undoDeleteBanner) return;
+    const timer = window.setTimeout(() => setUndoDeleteBanner(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [undoDeleteBanner]);
 
   const handleUpdateCompositionWithHistory = useCallback(
     (updated: TablaComposition) => {
@@ -754,6 +829,46 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {undoDeleteBanner && (
+        <div
+          className={`fixed bottom-28 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl ${scriptClass}`}
+          style={{
+            backgroundColor: 'var(--text-primary)',
+            color: 'var(--bg-canvas)',
+          }}
+        >
+          <span className="truncate max-w-[230px] sm:max-w-[360px]">
+            {script === 'kn'
+              ? `ಅಳಿಸಲಾಗಿದೆ: ${undoDeleteBanner.composition.title}`
+              : script === 'hi'
+                ? `हटाया गया: ${undoDeleteBanner.composition.title}`
+                : `Deleted: ${undoDeleteBanner.composition.title}`}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              void handleRestoreDeletedComposition(
+                undoDeleteBanner.composition.id
+              )
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-extrabold shrink-0"
+            style={{
+              backgroundColor: 'var(--accent-sam)',
+              color: '#ffffff',
+            }}
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>
+              {script === 'kn'
+                ? 'ಮರಳಿ ಪಡೆಯಿರಿ'
+                : script === 'hi'
+                  ? 'वापस लाएँ'
+                  : 'Undo'}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Main Studio Content */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
         {workspace === 'taal_room' && role === 'vocal' && (
@@ -858,7 +973,14 @@ export const App: React.FC = () => {
               void handleCreateNewComposition(formType)
             }
             onLoadPresetKayda={(preset) => void handleLoadPresetKayda(preset)}
-            onDeleteComposition={(id) => void compositionRepo.remove(id)}
+            onDeleteComposition={(id) => void handleDeleteComposition(id)}
+            deletedCompositions={deletedCompositions}
+            missingBuiltInCount={missingBuiltInCount}
+            onRestoreDeletedComposition={(id) =>
+              void handleRestoreDeletedComposition(id)
+            }
+            onRestoreMissingBuiltIns={() => void handleRestoreMissingBuiltIns()}
+            onClearDeletedTrash={handleClearDeletedTrash}
             onUpdateComposition={handleUpdateCompositionWithHistory}
             onPlaySection={(sec: CompositionSection) => {
               setPlayingSectionId(sec.id);

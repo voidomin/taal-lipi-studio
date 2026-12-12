@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   Radio,
+  RotateCcw,
   Search,
   Share2,
   Sparkles,
@@ -53,6 +54,7 @@ import {
   TaalDefinition,
 } from '../../core/taals/taals';
 import { LayaSubdivision } from '../../core/tihai/tihaiCalculator';
+import { DeletedCompositionEntry } from '../../db/repository';
 import {
   CompositionSection,
   GHARANAS,
@@ -83,6 +85,11 @@ interface UnifiedBandishStudioProps {
   onCreateNewComposition: (formType: TablaCompositionType) => void;
   onLoadPresetKayda: (preset: ComposedKaydaPreset) => void;
   onDeleteComposition: (id: string) => void;
+  deletedCompositions?: DeletedCompositionEntry[];
+  missingBuiltInCount?: number;
+  onRestoreDeletedComposition?: (id: string) => void;
+  onRestoreMissingBuiltIns?: () => void;
+  onClearDeletedTrash?: () => void;
   onUpdateComposition: (updated: TablaComposition) => void;
   onPlaySection: (section: CompositionSection) => void;
   onAuditionCells: (cells: string[][], label: string) => void;
@@ -114,6 +121,11 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   onCreateNewComposition,
   onLoadPresetKayda,
   onDeleteComposition,
+  deletedCompositions = [],
+  missingBuiltInCount = 0,
+  onRestoreDeletedComposition,
+  onRestoreMissingBuiltIns,
+  onClearDeletedTrash,
   onUpdateComposition,
   onPlaySection,
   onAuditionCells,
@@ -137,6 +149,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [newFormMenuOpen, setNewFormMenuOpen] = useState<boolean>(false);
   const [syllabusDrawerOpen, setSyllabusDrawerOpen] = useState<boolean>(false);
+  const [trashDrawerOpen, setTrashDrawerOpen] = useState<boolean>(false);
 
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [paletteMode, setPaletteMode] = useState<'replace' | 'append'>('replace');
@@ -933,7 +946,113 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
             </div>
 
             {/* Optional Syllabus Reset / Load Fresh Copy Drawer */}
-            <div className="pt-1" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+            <div className="pt-1 space-y-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              {missingBuiltInCount > 0 && onRestoreMissingBuiltIns && (
+                <button
+                  type="button"
+                  onClick={onRestoreMissingBuiltIns}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 ${scriptClass}`}
+                  style={{
+                    backgroundColor: 'var(--accent-sam-soft)',
+                    color: 'var(--accent-sam)',
+                    border: '1px solid var(--accent-sam)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {script === 'kn'
+                        ? 'ಅಳಿಸಿದ ಮೂಲ ಕಾಯ್ದಾಗಳನ್ನು ಮರಳಿ ಪಡೆಯಿರಿ'
+                        : script === 'hi'
+                          ? 'हटाए गए मूल कायदे वापस लाएँ'
+                          : 'Restore Deleted Built-in Kaydas'}
+                    </span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-white/70 dark:bg-black/30">
+                    {formatNumberInScript(missingBuiltInCount, script)}
+                  </span>
+                </button>
+              )}
+
+              {deletedCompositions.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setTrashDrawerOpen((v) => !v)}
+                    className={`w-full flex items-center justify-between py-1 text-xs font-bold ${scriptClass}`}
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>
+                        {script === 'kn'
+                          ? `ಇತ್ತೀಚೆಗೆ ಅಳಿಸಿದವು (${formatNumberInScript(deletedCompositions.length, script)})`
+                          : script === 'hi'
+                            ? `हाल ही में हटाए गए (${formatNumberInScript(deletedCompositions.length, script)})`
+                            : `Recently Deleted (${deletedCompositions.length})`}
+                      </span>
+                    </span>
+                    {trashDrawerOpen ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
+                  {trashDrawerOpen && (
+                    <div className="space-y-1.5 mt-1.5 max-h-44 overflow-y-auto pr-0.5">
+                      {deletedCompositions.map((entry) => (
+                        <div
+                          key={entry.composition.id}
+                          className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          <span
+                            className={`truncate font-semibold ${scriptClass}`}
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {entry.composition.title}
+                          </span>
+                          {onRestoreDeletedComposition && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRestoreDeletedComposition(entry.composition.id)
+                              }
+                              className="px-2 py-0.5 rounded-md text-[10.5px] font-bold shrink-0 text-white"
+                              style={{ backgroundColor: 'var(--accent-sam)' }}
+                            >
+                              {script === 'kn'
+                                ? 'ಮರಳಿ ಪಡೆಯಿರಿ'
+                                : script === 'hi'
+                                  ? 'वापस लाएँ'
+                                  : 'Restore'}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {onClearDeletedTrash && (
+                        <button
+                          type="button"
+                          onClick={onClearDeletedTrash}
+                          className={`w-full text-center py-1 text-[10.5px] font-semibold opacity-75 hover:opacity-100 ${scriptClass}`}
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {script === 'kn'
+                            ? 'ಅಳಿಸಿದ ಪಟ್ಟಿಯನ್ನು ತೆರವುಗೊಳಿಸಿ'
+                            : script === 'hi'
+                              ? 'ट्रैश साफ़ करें'
+                              : 'Clear Recently Deleted'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={() => setSyllabusDrawerOpen((v) => !v)}
