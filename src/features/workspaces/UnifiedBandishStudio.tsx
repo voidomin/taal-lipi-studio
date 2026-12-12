@@ -1689,7 +1689,11 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                       color: 'var(--accent-sam)',
                     }}
                   >
-                    Theme Ref
+                    {script === 'kn'
+                      ? 'ಮೂಲ ಬೋಲ್'
+                      : script === 'hi'
+                        ? 'मूल बोल'
+                        : 'Bol (Theme) Ref'}
                   </span>
                   <span
                     className={`text-xs font-semibold truncate ${scriptClass}`}
@@ -1706,7 +1710,11 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                   className="text-[11px] font-bold underline shrink-0"
                   style={{ color: 'var(--accent-sam)' }}
                 >
-                  Back to Theme
+                  {script === 'kn'
+                    ? 'ಮೂಲ ಬೋಲ್‌ಗೆ ಹಿಂತಿರುಗಿ'
+                    : script === 'hi'
+                      ? 'मूल बोल पर लौटें'
+                      : 'Back to Bol (Theme)'}
                 </button>
               </div>
             )}

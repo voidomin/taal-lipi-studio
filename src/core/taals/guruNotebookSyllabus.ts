@@ -1328,7 +1328,7 @@ export const GURU_NOTEBOOK_PRESETS: ComposedKaydaPreset[] = [
     kaydaSection: {
       id: 'guru-k5-theme',
       role: 'kayda',
-      title: 'Face (ಧಾ ತಿರಕಿಟ ಧಾ ತಿರಕಿಟ ಗದಿಗನ | ತಾ ತಿರಕಿಟ ಧಾ ತಿರಕಿಟ ಗದಿಗನ)',
+      title: 'Kayda Bol (ಧಾ ತಿರಕಿಟ ಧಾ ತಿರಕಿಟ ಗದಿಗನ | ತಾ ತಿರಕಿಟ ಧಾ ತಿರಕಿಟ ಗದಿಗನ)',
       layaMultiplier: 4,
       cells: [
         ['dha', 'avagraha', 'ti', 'ra'], ['ki', 'tta', 'dha', 'avagraha'], ['ti', 'ra', 'ki', 'tta'], ['ga', 'di', 'ga', 'na'],

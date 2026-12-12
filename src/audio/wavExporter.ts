@@ -323,6 +323,9 @@ export async function renderStudioAudioToWav(
         } else if (id === 'tati') {
           fireOfflineTabla('ta', subT, dVol * 0.9, 0.08);
           fireOfflineTabla('ti', subT + subDur * 0.5, dVol * 0.82, 0.08);
+        } else if (id === 'tage') {
+          fireOfflineTabla('ta', subT, dVol * 0.9, 0.08);
+          fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.88, -0.08);
         } else if (id === 'dhinna') {
           fireOfflineTabla('ge', subT, bVol * 0.92, -0.08);
           fireOfflineTabla('tin', subT + 0.004, dVol * 0.88, 0.08);
@@ -348,7 +351,7 @@ export async function renderStudioAudioToWav(
           fireOfflineTabla('tin', subT, dVol, 0.08);
         } else if (id === 'tun') {
           fireOfflineTabla('tun', subT, dVol, 0.08);
-        } else if (id === 'ge' || id === 'ga') {
+        } else if (id === 'ge' || id === 'gi' || id === 'ga') {
           fireOfflineTabla('ge', subT, bVol, -0.08);
         } else if (id === 'ke' || id === 'ka' || id === 'ki') {
           fireOfflineTabla('ke', subT, bVol * 0.86, -0.08);

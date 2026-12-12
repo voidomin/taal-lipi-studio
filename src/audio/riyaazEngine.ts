@@ -1502,6 +1502,12 @@ export class RiyaazAudioEngine {
       return;
     }
 
+    if (id === 'tage') {
+      this.fireStroke('ta', 'dayan_open', time, dVol * 0.92);
+      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
+      return;
+    }
+
     if (id === 'tati') {
       this.fireStroke('ta', 'dayan_open', time, dVol * 0.90);
       this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
@@ -1632,6 +1638,7 @@ export class RiyaazAudioEngine {
         this.fireStroke('tun', 'dayan_open', time, dVol * 0.94);
         break;
       case 'ge':
+      case 'gi':
         this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
         break;
       case 'ga':

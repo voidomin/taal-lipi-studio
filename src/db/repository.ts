@@ -33,7 +33,7 @@ class RiyaazStudioDB extends Dexie {
 export const db = new RiyaazStudioDB();
 
 let seededPromise: Promise<void> | null = null;
-const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v4';
+const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v5';
 
 export function ensureSeeded(): Promise<void> {
   if (!seededPromise) {
