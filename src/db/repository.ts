@@ -33,12 +33,7 @@ class RiyaazStudioDB extends Dexie {
 export const db = new RiyaazStudioDB();
 
 let seededPromise: Promise<void> | null = null;
-const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v1';
-const UPDATED_NOTEBOOK_SEED_IDS = new Set([
-  'seed-v2-preset-guru-bhajan-theka-laggi-keherwa',
-  'seed-v2-preset-guru-jhaptaal-90-solo',
-  'seed-v2-preset-guru-ektaal-160-solo',
-]);
+const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v2';
 
 export function ensureSeeded(): Promise<void> {
   if (!seededPromise) {
@@ -57,7 +52,7 @@ export function ensureSeeded(): Promise<void> {
       const levelUpdates: TablaComposition[] = [];
       for (const seed of SEED_COMPOSITIONS) {
         const cur = existingMap.get(seed.id);
-        if (needsNotebookSync && cur && UPDATED_NOTEBOOK_SEED_IDS.has(seed.id)) {
+        if (needsNotebookSync && cur && seed.id.includes('preset-guru-')) {
           levelUpdates.push({ ...seed, isFavorite: cur.isFavorite });
           continue;
         }

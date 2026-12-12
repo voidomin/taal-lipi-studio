@@ -112,9 +112,11 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
       expect(prakars.length).toBeGreaterThanOrEqual(2);
     }
 
-    // Verify corrected Guru Notebook Prakars match the scanned Kannada copy
+    // Verify corrected Guru Notebook Prakars & Bhajan Theka groove match the scanned Kannada copy
     const bhajanPrakar = THEKA_PRAKARS.find((p) => p.id === 'keherwa-guru-bhajan-theka');
     expect(bhajanPrakar?.cells[0]).toEqual(['dhin', 'avagraha']);
+    expect(bhajanPrakar?.cells[2]).toEqual(['avagraha', 'dhin']);
+    expect(bhajanPrakar?.cells[6]).toEqual(['avagraha', 'tin']);
     expect(bhajanPrakar?.cells[7]).toEqual(['na', 'avagraha']);
     const nanaginaPrakar = THEKA_PRAKARS.find((p) => p.id === 'keherwa-guru-nanagina');
     expect(nanaginaPrakar?.cells[4]).toEqual(['dha']);
@@ -124,6 +126,16 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
     expect(tivraLine2?.cells[6]).toEqual(['gadigana']);
     const dhumaliUnderKeherwa = THEKA_PRAKARS.filter((p) => p.id.startsWith('dhumali-'));
     expect(dhumaliUnderKeherwa.every((p) => p.taalId === 'keherwa')).toBe(true);
+
+    // Verify rewritten Guru Notebook Kaydas follow authentic matra alignments
+    const k1 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-no5-dhati-dhati-teentaal');
+    expect(k1?.kaydaSection.cells[0]).toEqual(['dha', 'ti']);
+    const k2 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatita-tinnakinna-teentaal');
+    expect(k2?.kaydaSection.cells[0]).toEqual(['dha', 'ti', 'tta', 'dha']);
+    const k5 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatirakita-gadigana-teentaal');
+    expect(k5?.kaydaSection.cells[0]).toEqual(['dha', 'avagraha', 'ti', 'ra']);
+    const k6 = COMPOSED_KAYDA_PRESETS.find((p) => p.id === 'preset-guru-dhatraka-dhititagina-teentaal');
+    expect(k6?.kaydaSection.cells[1]).toEqual(['dhi', 'tita', 'gina']);
 
     const requiredPresetIds = [
       'preset-delhi-dhatete-teentaal',
