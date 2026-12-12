@@ -1,15 +1,5 @@
 export type ScriptCode = 'en' | 'kn' | 'hi';
 
-export type StrokeKind =
-  | 'bayan_dayan_open'
-  | 'dayan_open'
-  | 'dayan_sur'
-  | 'dayan_closed'
-  | 'bayan_open'
-  | 'bayan_closed'
-  | 'compound_crisp'
-  | 'rest';
-
 export type HandColorRole = 'both' | 'dayan' | 'bayan' | 'closed' | 'rest';
 
 export interface BolDefinition {

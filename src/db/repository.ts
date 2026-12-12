@@ -33,6 +33,12 @@ class RiyaazStudioDB extends Dexie {
 export const db = new RiyaazStudioDB();
 
 let seededPromise: Promise<void> | null = null;
+const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v1';
+const UPDATED_NOTEBOOK_SEED_IDS = new Set([
+  'seed-v2-preset-guru-bhajan-theka-laggi-keherwa',
+  'seed-v2-preset-guru-jhaptaal-90-solo',
+  'seed-v2-preset-guru-ektaal-160-solo',
+]);
 
 export function ensureSeeded(): Promise<void> {
   if (!seededPromise) {
@@ -43,16 +49,27 @@ export function ensureSeeded(): Promise<void> {
       if (missingSeeds.length > 0) {
         await db.compositions.bulkPut(missingSeeds);
       }
+      // Refresh corrected Guru Notebook seeded presets once for existing local DBs
+      const needsNotebookSync =
+        typeof localStorage !== 'undefined' &&
+        !localStorage.getItem(NOTEBOOK_FIX_SYNC_KEY);
       // Non-destructively backfill syllabusLevel on older seeded records
       const levelUpdates: TablaComposition[] = [];
       for (const seed of SEED_COMPOSITIONS) {
         const cur = existingMap.get(seed.id);
+        if (needsNotebookSync && cur && UPDATED_NOTEBOOK_SEED_IDS.has(seed.id)) {
+          levelUpdates.push({ ...seed, isFavorite: cur.isFavorite });
+          continue;
+        }
         if (cur && !cur.syllabusLevel && seed.syllabusLevel) {
           levelUpdates.push({ ...cur, syllabusLevel: seed.syllabusLevel });
         }
       }
       if (levelUpdates.length > 0) {
         await db.compositions.bulkPut(levelUpdates);
+      }
+      if (needsNotebookSync && typeof localStorage !== 'undefined') {
+        localStorage.setItem(NOTEBOOK_FIX_SYNC_KEY, '1');
       }
     })();
   }

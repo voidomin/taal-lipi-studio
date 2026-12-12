@@ -110,10 +110,6 @@ export class RealTablaSampleBank {
     this.customBuffers.delete(category);
   }
 
-  public hasCustomStroke(category: string): boolean {
-    return this.customBuffers.has(category);
-  }
-
   public async preloadAll(ctx: AudioContext): Promise<void> {
     if (this.isLoaded) return;
     if (this.loadingPromise) return this.loadingPromise;

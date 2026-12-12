@@ -81,11 +81,11 @@ describe('3-Script Bol Engine, Hand Colors & Nikas Metadata', () => {
   });
 });
 
-describe('16 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Prastar', () => {
-  it('verifies all 16 built-in Taals (including Tivra & Dhumali) and custom runtime Taal registration', () => {
-    expect(TAALS).toHaveLength(16);
+describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Prastar', () => {
+  it('verifies all 15 built-in Taals (including Tivra & Pashto) and custom runtime Taal registration', () => {
+    expect(TAALS).toHaveLength(15);
     expect(TAAL_BY_ID.tivra.matras).toBe(7);
-    expect(TAAL_BY_ID.dhumali.matras).toBe(8);
+    expect(TAAL_BY_ID.dhumali).toBeUndefined();
     for (const taal of TAALS) {
       const vibhagSum = taal.vibhags.reduce((acc, v) => acc + v.beats, 0);
       expect(vibhagSum).toBe(taal.matras);
@@ -102,15 +102,28 @@ describe('16 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
         isCustom: true,
       },
     ]);
-    expect(customAdded).toHaveLength(17);
+    expect(customAdded).toHaveLength(16);
   });
 
-  it('verifies 67+ Prakars across all 16 Taals, Guru Notebook syllabus, Shruti Reference & Lehra Nagmas', () => {
-    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(67);
+  it('verifies 65+ Prakars across all 15 Taals, Guru Notebook syllabus, Shruti Reference & Lehra Nagmas', () => {
+    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(65);
     for (const taal of TAALS) {
       const prakars = THEKA_PRAKARS.filter((p) => p.taalId === taal.id);
       expect(prakars.length).toBeGreaterThanOrEqual(2);
     }
+
+    // Verify corrected Guru Notebook Prakars match the scanned Kannada copy
+    const bhajanPrakar = THEKA_PRAKARS.find((p) => p.id === 'keherwa-guru-bhajan-theka');
+    expect(bhajanPrakar?.cells[0]).toEqual(['dhin', 'avagraha']);
+    expect(bhajanPrakar?.cells[7]).toEqual(['na', 'avagraha']);
+    const nanaginaPrakar = THEKA_PRAKARS.find((p) => p.id === 'keherwa-guru-nanagina');
+    expect(nanaginaPrakar?.cells[4]).toEqual(['dha']);
+    expect(nanaginaPrakar?.cells[7]).toEqual(['kina']);
+    const tivraLine2 = THEKA_PRAKARS.find((p) => p.id === 'tivra-tirakita-bharav');
+    expect(tivraLine2?.cells).toHaveLength(7);
+    expect(tivraLine2?.cells[6]).toEqual(['gadigana']);
+    const dhumaliUnderKeherwa = THEKA_PRAKARS.filter((p) => p.id.startsWith('dhumali-'));
+    expect(dhumaliUnderKeherwa.every((p) => p.taalId === 'keherwa')).toBe(true);
 
     const requiredPresetIds = [
       'preset-delhi-dhatete-teentaal',

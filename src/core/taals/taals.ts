@@ -407,33 +407,6 @@ export const TAALS: TaalDefinition[] = [
     ],
     theka: [['dha'], ['dhin'], ['ta'], ['tita'], ['kat'], ['ga', 'di'], ['ga', 'na']],
   },
-  {
-    id: 'dhumali',
-    name: 'Dhumali',
-    nameKn: 'ಧುಮಾಳಿ',
-    nameHi: 'धुमाली',
-    matras: 8,
-    jati: '2+2+2+2 (Bhajan & Light)',
-    jatiLabels: { en: '2+2+2+2', kn: '೨+೨+೨+೨', hi: '२+२+२+२' },
-    description: '8 matras · 4 vibhags · Sam 1, Tali 3 & 7, Khali 5',
-    descriptions: {
-      en: '8 Matras · 4 Vibhags (2+2+2+2) · Sam 1, Tali 3 & 7, Khali 5',
-      kn: '೮ ಮಾತ್ರೆಗಳು · ೪ ವಿಭಾಗ (೨+೨+೨+೨) · ಸಮ್ ೧, ತಾಳಿ ೩, ೭, ಖಾಲಿ ೫',
-      hi: '८ मात्राएँ · ४ विभाग (२+२+२+२) · सम १, ताली ३ व ७, खाली ५',
-    },
-    vibhags: [
-      { beats: 2, marker: { kind: 'sam', symbol: '×', label: 'Sam (1)' } },
-      { beats: 2, marker: { kind: 'tali', symbol: '2', number: 2, label: 'Tali (3)' } },
-      { beats: 2, marker: { kind: 'khali', symbol: '0', label: 'Khali (5)' } },
-      { beats: 2, marker: { kind: 'tali', symbol: '3', number: 3, label: 'Tali (7)' } },
-    ],
-    theka: [
-      ['dhin'], ['dhin'],
-      ['dha'], ['tin'],
-      ['tita'], ['dhin'],
-      ['dhage'], ['tirakita'],
-    ],
-  },
 ];
 
 export const TAAL_BY_ID: Record<string, TaalDefinition> = Object.fromEntries(

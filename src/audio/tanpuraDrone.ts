@@ -327,11 +327,7 @@ export class TanpuraDrone {
   }
 
   private spawnStreamGrain(which: 'primary' | 'secondary') {
-    const chosenTuning: TanpuraTuning =
-      which === 'secondary' && this.tuning !== 'SA'
-        ? this.tuning
-        : this.tuning;
-    const sample = this.getSampleFor(chosenTuning);
+    const sample = this.getSampleFor(this.tuning);
     if (!this.ctx || !this.masterGain || !sample || !this.isPlaying) return;
 
     const now = this.ctx.currentTime;

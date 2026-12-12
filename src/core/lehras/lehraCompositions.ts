@@ -790,12 +790,6 @@ function readCustomNagmasMap(): Record<string, string[][]> {
   }
 }
 
-export function hasCustomNagmaSwaras(raga: LehraRagaId, totalMatras: number): boolean {
-  const map = readCustomNagmasMap();
-  const entry = map[`${raga}_${totalMatras}`];
-  return Array.isArray(entry) && entry.length === totalMatras;
-}
-
 export function saveCustomNagmaSwaras(
   raga: LehraRagaId,
   totalMatras: number,
