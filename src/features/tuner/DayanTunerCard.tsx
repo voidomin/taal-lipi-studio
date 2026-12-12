@@ -523,14 +523,18 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
                 {fineTuneCents !== 0 && (
                   <button
                     type="button"
-                    onClick={() => onSetFineTuneCents(0)}
-                    className="text-[11px] px-2 py-0.5 rounded font-semibold"
+                    onClick={() => {
+                      onSetFineTuneCents(0);
+                      onNotify?.(`Fine-Pitch offset disabled — returned to standard ${pitch} (0c)`);
+                    }}
+                    className="text-[11px] px-2 py-0.5 rounded font-bold"
                     style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      color: 'var(--text-secondary)',
+                      backgroundColor: 'var(--accent-sam-soft)',
+                      color: 'var(--accent-sam)',
+                      border: '1px solid var(--accent-sam)',
                     }}
                   >
-                    Reset 0c
+                    Disable Offset (Reset 0c)
                   </button>
                 )}
               </div>

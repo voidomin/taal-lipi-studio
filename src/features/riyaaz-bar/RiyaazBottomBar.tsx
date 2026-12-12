@@ -443,26 +443,36 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold">
-                    Fine-Pitch:{' '}
+                    Fine-Pitch (Shruti Offset):{' '}
                     <strong style={{ color: 'var(--accent-sam)' }}>
                       {state.fineTuneCents > 0
                         ? `+${state.fineTuneCents}`
                         : state.fineTuneCents}
                       c
                     </strong>
+                    {state.fineTuneCents === 0 && (
+                      <span className="ml-1 font-normal" style={{ color: 'var(--text-muted)' }}>
+                        (Standard)
+                      </span>
+                    )}
                   </span>
                   <div className="flex items-center gap-1">
                     {state.fineTuneCents !== 0 && (
                       <button
                         type="button"
-                        onClick={() => onSetFineTuneCents(0)}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                        onClick={() => {
+                          onSetFineTuneCents(0);
+                          onNotify?.(`Fine-Pitch offset disabled — returned to standard ${state.pitch} (0c)`);
+                        }}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-secondary)',
+                          color: 'var(--accent-sam)',
+                          border: '1px solid var(--border-subtle)',
                         }}
+                        title="Disable micro-pitch offset (0c = standard concert tuning)"
                       >
-                        0c
+                        Disable (Reset 0c)
                       </button>
                     )}
                     <button
@@ -1193,25 +1203,65 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
         {/* Right: Sa Pitch + Trainer + Studio Mixer + Mic Coach + Stage Mode */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <select
-            value={state.pitch}
-            onChange={(e) => onSetPitch(e.target.value as PitchName)}
-            className={`hidden sm:inline-block min-w-[70px] rounded-lg px-2 py-1.5 text-xs font-bold outline-none ${scriptClass}`}
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {PITCH_NAMES.map((p) => (
-              <option key={p} value={p}>
-                {t.tonicSa}:{p}
-                {p === state.pitch && state.fineTuneCents !== 0
-                  ? `${state.fineTuneCents > 0 ? '+' : ''}${state.fineTuneCents}c`
-                  : ''}
-              </option>
-            ))}
-          </select>
+          <div className="hidden sm:inline-flex items-center gap-1">
+            <select
+              value={state.pitch}
+              onChange={(e) => {
+                if (e.target.value === '__reset_fine__') {
+                  onSetFineTuneCents(0);
+                  onNotify?.(`Fine-Pitch disabled — Sa set to standard ${state.pitch} (0c)`);
+                  return;
+                }
+                onSetPitch(e.target.value as PitchName);
+              }}
+              title={
+                state.fineTuneCents !== 0
+                  ? `Tuned ${state.fineTuneCents > 0 ? '+' : ''}${state.fineTuneCents} cents from standard ${state.pitch} (100c = 1 semitone). Select Reset to disable.`
+                  : `Standard concert Sa = ${state.pitch} (0c)`
+              }
+              className={`min-w-[70px] rounded-lg px-2 py-1.5 text-xs font-bold outline-none ${scriptClass}`}
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {state.fineTuneCents !== 0 && (
+                <option value="__reset_fine__">
+                  ↺ Reset to {state.pitch} (Disable {state.fineTuneCents > 0 ? '+' : ''}
+                  {state.fineTuneCents}c)
+                </option>
+              )}
+              {PITCH_NAMES.map((p) => (
+                <option key={p} value={p}>
+                  {t.tonicSa}:{p}
+                  {p === state.pitch && state.fineTuneCents !== 0
+                    ? `${state.fineTuneCents > 0 ? '+' : ''}${state.fineTuneCents}c`
+                    : ''}
+                </option>
+              ))}
+            </select>
+
+            {state.fineTuneCents !== 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSetFineTuneCents(0);
+                  onNotify?.(`Fine-Pitch disabled — Sa set to standard ${state.pitch} (0c)`);
+                }}
+                title={`Click to disable ${state.fineTuneCents > 0 ? '+' : ''}${state.fineTuneCents}c micro-tune offset and return to standard ${state.pitch} (0c)`}
+                aria-label="Disable fine-pitch offset"
+                className="px-1.5 py-1 rounded-lg text-[10px] font-extrabold transition-colors hover:opacity-85"
+                style={{
+                  backgroundColor: 'var(--accent-sam-soft)',
+                  color: 'var(--accent-sam)',
+                  border: '1px solid var(--accent-sam)',
+                }}
+              >
+                0c ✕
+              </button>
+            )}
+          </div>
 
           <button
             type="button"

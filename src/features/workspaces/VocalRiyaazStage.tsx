@@ -581,10 +581,27 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                   {SHRUTI_REFERENCE_BY_PITCH[playbackState.pitch].recommendedFor[script]}
                 </strong>
               </span>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Fine: {playbackState.fineTuneCents > 0 ? '+' : ''}
-                {playbackState.fineTuneCents}¢
-              </span>
+              <div className="flex items-center gap-1.5 font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                <span>
+                  Fine: {playbackState.fineTuneCents > 0 ? '+' : ''}
+                  {playbackState.fineTuneCents}¢
+                </span>
+                {playbackState.fineTuneCents !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSetFineTuneCents(0)}
+                    className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                    style={{
+                      backgroundColor: 'var(--accent-sam-soft)',
+                      color: 'var(--accent-sam)',
+                      border: '1px solid var(--accent-sam)',
+                    }}
+                    title="Disable fine-pitch offset (reset to 0c)"
+                  >
+                    Disable (0c)
+                  </button>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
               {PITCH_LIST.map((p) => {
