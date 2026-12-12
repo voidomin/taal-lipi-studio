@@ -692,3 +692,41 @@ export const QUICK_PALETTE_BOLS: string[] = [
   'gadigana',
   'avagraha',
 ];
+
+export interface MatraSubSlot {
+  rawToken: string;
+  offsetSec: number;
+  durationSec: number;
+}
+
+/**
+ * Computes proportional sub-beat slot offsets inside a single matra.
+ * 2-token Rela cells ending in `tirakitataka` (e.g. `['dha', 'tirakitataka']`
+ * or `['taka', 'tirakitataka']`) use a 1:3 (0.25 / 0.75) binary split so all
+ * 8 thirty-second-note subdivisions align cleanly instead of rushing the 6-stroke tail.
+ */
+export function computeMatraSubSlots(
+  bolTokens: string[],
+  matraDuration: number
+): MatraSubSlot[] {
+  const count = Math.max(1, bolTokens.length);
+  if (count === 2) {
+    const t1 = bolTokens[1]?.trim() ?? '';
+    const secondId =
+      ALIAS_TO_BOL_ID[t1] ?? ALIAS_TO_BOL_ID[t1.toLowerCase()] ?? t1.toLowerCase();
+    if (secondId === 'tirakitataka') {
+      const firstDur = matraDuration * 0.25;
+      const secondDur = matraDuration * 0.75;
+      return [
+        { rawToken: bolTokens[0], offsetSec: 0, durationSec: firstDur },
+        { rawToken: bolTokens[1], offsetSec: firstDur, durationSec: secondDur },
+      ];
+    }
+  }
+  const subDuration = matraDuration / count;
+  return bolTokens.map((rawToken, idx) => ({
+    rawToken,
+    offsetSec: idx * subDuration,
+    durationSec: subDuration,
+  }));
+}

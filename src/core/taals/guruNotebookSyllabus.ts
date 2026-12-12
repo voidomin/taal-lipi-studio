@@ -805,7 +805,7 @@ export const GURU_NOTEBOOK_PRESETS: ComposedKaydaPreset[] = [
       layaMultiplier: 4,
       cells: [
         ['dha', 'ti', 'tta', 'dha'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['tin', 'na', 'ki', 'na'],
-        ['ta', 'ti', 'tta', 'dha'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['dhin', 'na', 'gi', 'na'],
+        ['ta', 'ti', 'tta', 'ta'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['dhin', 'na', 'gi', 'na'],
         ['dha', 'ti', 'tta', 'dha'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['tin', 'na', 'ki', 'na'],
         ['ta', 'ti', 'tta', 'ta'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['dhin', 'na', 'gi', 'na'],
       ],
@@ -879,9 +879,9 @@ export const GURU_NOTEBOOK_PRESETS: ComposedKaydaPreset[] = [
         title: 'Palta 6 — Sustained Dha Pause & Cascade (p. 25)',
         layaMultiplier: 4,
         cells: [
-          ['dha', 'avagraha', 'avagraha', 'avagraha'], ['ti', 'tta', 'dha', 'ge'], ['dha', 'avagraha', 'avagraha', 'avagraha'], ['ti', 'tta', 'dha', 'ge'],
+          ['ti', 'tta', 'dha', 'ge'], ['tin', 'na', 'ki', 'na'], ['dha', 'avagraha', 'avagraha', 'avagraha'], ['tin', 'na', 'ki', 'na'],
           ['dha', 'ti', 'tta', 'dha'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['tin', 'na', 'ki', 'na'],
-          ['ta', 'avagraha', 'avagraha', 'avagraha'], ['ti', 'tta', 'ta', 'ke'], ['ta', 'avagraha', 'avagraha', 'avagraha'], ['ti', 'tta', 'ta', 'ke'],
+          ['ti', 'tta', 'ta', 'ke'], ['tin', 'na', 'ki', 'na'], ['ta', 'avagraha', 'avagraha', 'avagraha'], ['tin', 'na', 'ki', 'na'],
           ['dha', 'ti', 'tta', 'dha'], ['ti', 'tta', 'dha', 'dha'], ['ti', 'tta', 'dha', 'ge'], ['dhin', 'na', 'gi', 'na'],
         ],
       },
@@ -946,7 +946,7 @@ export const GURU_NOTEBOOK_PRESETS: ComposedKaydaPreset[] = [
           ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dhati', 'dhage'], ['nadha', 'tirakita'],
           ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dhati', 'dhage'], ['tinna', 'kina'],
           ['tati', 'take'], ['nata', 'tirakita'], ['tati', 'take'], ['nata', 'tirakita'],
-          ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dhati', 'dhage'], ['dhinna', 'gina'],
+          ['tati', 'take'], ['nata', 'tirakita'], ['dhati', 'dhage'], ['dhinna', 'gina'],
         ],
       },
       {

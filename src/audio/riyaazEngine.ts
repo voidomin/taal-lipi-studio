@@ -1,4 +1,4 @@
-import { ALIAS_TO_BOL_ID } from '../core/scripts/bolDictionary';
+import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import { THEKA_PRAKARS } from '../core/taals/prakarsAndRepertoire';
 import { AngMarker, getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { compositionRepo, db } from '../db/repository';
@@ -1332,12 +1332,11 @@ export class RiyaazAudioEngine {
     if (isGapMuteNow) return;
 
     // 4. Independent Sub-Beat Layers: Tabla Strokes AND/OR Sample-Accurate Spoken Padhant!
-    const subCount = Math.max(1, bolTokens.length);
-    const subDuration = matraDuration / subCount;
+    const slots = computeMatraSubSlots(bolTokens, matraDuration);
 
-    bolTokens.forEach((rawTok, idx) => {
-      const t = startTime + idx * subDuration;
-      if (subCount > 1 && idx > 0) {
+    slots.forEach(({ rawToken: rawTok, offsetSec, durationSec: subDuration }, idx) => {
+      const t = startTime + offsetSec;
+      if (slots.length > 1 && idx > 0) {
         this.recentGridTimestamps.push(t);
       }
 

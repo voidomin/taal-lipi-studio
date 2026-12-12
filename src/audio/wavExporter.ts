@@ -1,4 +1,4 @@
-import { ALIAS_TO_BOL_ID } from '../core/scripts/bolDictionary';
+import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import { getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { TablaComposition } from '../db/schema';
 import { LehraRagaId, LehraTimbre } from './lehraEngine';
@@ -230,9 +230,9 @@ export async function renderStudioAudioToWav(
     }
 
     if (includeTabla) {
-      const subDur = matraDur / Math.max(1, bolTokens.length);
-      bolTokens.forEach((rawTok, sIdx) => {
-        const subT = tStart + sIdx * subDur;
+      const slots = computeMatraSubSlots(bolTokens, matraDur);
+      slots.forEach(({ rawToken: rawTok, offsetSec, durationSec: subDur }) => {
+        const subT = tStart + offsetSec;
         const id =
           ALIAS_TO_BOL_ID[rawTok] ??
           ALIAS_TO_BOL_ID[rawTok.toLowerCase()] ??
