@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Minimize2, Minus, Play, Plus, Square } from 'lucide-react';
+import { Flag, Minimize2, Minus, Play, Plus, Sparkles, Square } from 'lucide-react';
 import { PlaybackState } from '../../audio/riyaazEngine';
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
@@ -14,6 +14,9 @@ interface BaithakStageOverlayProps {
   state: PlaybackState;
   onTogglePlay: () => void;
   onSetBpm: (bpm: number) => void;
+  onTriggerDefaultEnding?: () => void;
+  onCancelEnding?: () => void;
+  onStrumSwarmandal?: () => void;
   onClose: () => void;
 }
 
@@ -28,26 +31,56 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   state,
   onTogglePlay,
   onSetBpm,
+  onTriggerDefaultEnding,
+  onCancelEnding,
+  onStrumSwarmandal,
   onClose,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
+  const clampBpm = (next: number) => {
+    const min = state.layaLock ? state.layaLock.min : 12;
+    const max = state.layaLock ? state.layaLock.max : 420;
+    return Math.max(min, Math.min(max, next));
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowUp') {
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        onSetBpm(state.bpm + 5);
+        onSetBpm(clampBpm(state.bpm + 5));
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        onSetBpm(state.bpm - 5);
+        onSetBpm(clampBpm(state.bpm - 5));
+      } else if (e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        if (state.pendingEnding?.active && onCancelEnding) {
+          onCancelEnding();
+        } else if (state.isPlaying && onTriggerDefaultEnding) {
+          onTriggerDefaultEnding();
+        }
+      } else if (e.key.toLowerCase() === 's' && onStrumSwarmandal) {
+        e.preventDefault();
+        onStrumSwarmandal();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, onSetBpm, state.bpm]);
+  }, [
+    onClose,
+    onSetBpm,
+    state.bpm,
+    state.layaLock,
+    state.pendingEnding?.active,
+    state.isPlaying,
+    onCancelEnding,
+    onTriggerDefaultEnding,
+    onStrumSwarmandal,
+  ]);
 
   const matraMap = getTaalMatraMap(taal);
   const M = taal.matras;
@@ -230,44 +263,97 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
       </div>
 
       {/* Bottom Giant Hands-Friendly Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 max-w-4xl mx-auto w-full">
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          className={`inline-flex items-center gap-3 px-8 py-4 rounded-2xl text-lg font-extrabold text-white ${scriptClass}`}
-          style={{ backgroundColor: '#E55A44' }}
-        >
-          {state.isPlaying ? (
-            <>
-              <Square className="w-6 h-6 fill-current" />
-              <span>{t.stopPlayback} (Space)</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-6 h-6 fill-current" />
-              <span>{t.playTaalBtn} (Space)</span>
-            </>
-          )}
-        </button>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onSetBpm(state.bpm - 5)}
-            className="p-4 rounded-2xl bg-[#24201C] text-white"
+      <div className="space-y-3 max-w-4xl mx-auto w-full">
+        {state.pendingEnding?.active && (
+          <div
+            className="rounded-xl px-4 py-2 text-center text-sm font-extrabold tracking-wide animate-pulse"
+            style={{
+              backgroundColor: '#b45309',
+              color: '#ffffff',
+            }}
           >
-            <Minus className="w-5 h-5" />
-          </button>
-          <div className={`text-3xl font-extrabold min-w-[140px] text-center ${scriptClass}`}>
-            {formatNumberInScript(state.bpm, script)} BPM
+            ⏳ {state.pendingEnding.phase === 'playing_ending'
+              ? `${state.pendingEnding.label} — ${t.endingPlayingBanner}`
+              : `${state.pendingEnding.label} — ${t.endingCueCountdown(state.pendingEnding.beatsUntilStart)}`}
           </div>
-          <button
-            type="button"
-            onClick={() => onSetBpm(state.bpm + 5)}
-            className="p-4 rounded-2xl bg-[#24201C] text-white"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              className={`inline-flex items-center gap-3 px-7 py-3.5 rounded-2xl text-lg font-extrabold text-white ${scriptClass}`}
+              style={{ backgroundColor: state.isPlaying ? '#b91c1c' : '#E55A44' }}
+            >
+              {state.isPlaying ? (
+                <>
+                  <Square className="w-6 h-6 fill-current" />
+                  <span>{t.stopPlayback} (Space)</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-6 h-6 fill-current" />
+                  <span>{t.playTaalBtn} (Space)</span>
+                </>
+              )}
+            </button>
+
+            {onTriggerDefaultEnding && (
+              <button
+                type="button"
+                disabled={!state.isPlaying}
+                onClick={() =>
+                  state.pendingEnding?.active && onCancelEnding
+                    ? onCancelEnding()
+                    : onTriggerDefaultEnding()
+                }
+                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold text-white disabled:opacity-35 ${scriptClass}`}
+                style={{
+                  backgroundColor: state.pendingEnding?.active ? '#b45309' : '#1E6B7B',
+                }}
+              >
+                <Flag className="w-5 h-5" />
+                <span>
+                  {state.pendingEnding?.active
+                    ? `${t.cancelEndingBtn} (E)`
+                    : `${t.endWithTihaiBtn} (E)`}
+                </span>
+              </button>
+            )}
+
+            {onStrumSwarmandal && (
+              <button
+                type="button"
+                onClick={onStrumSwarmandal}
+                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-2xl text-sm font-bold bg-[#24201C] text-[#F2B34D]"
+                title="Strum Swarmandal (S)"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>♫ (S)</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onSetBpm(clampBpm(state.bpm - 5))}
+              className="p-3.5 rounded-2xl bg-[#24201C] text-white"
+            >
+              <Minus className="w-5 h-5" />
+            </button>
+            <div className={`text-2xl sm:text-3xl font-extrabold min-w-[130px] text-center ${scriptClass}`}>
+              {formatNumberInScript(state.bpm, script)} BPM
+            </div>
+            <button
+              type="button"
+              onClick={() => onSetBpm(clampBpm(state.bpm + 5))}
+              className="p-3.5 rounded-2xl bg-[#24201C] text-white"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

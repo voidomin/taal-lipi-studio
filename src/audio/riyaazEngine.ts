@@ -64,6 +64,13 @@ export interface PendingEndingState {
   keepTanpura: boolean;
 }
 
+export type AudioRoomProfile = 'acoustic_room' | 'dry_earphones';
+
+export interface PendingTransitionState {
+  label: string;
+  beatsRemaining: number;
+}
+
 export interface PlaybackState {
   isPlaying: boolean;
   isCountingIn: boolean;
@@ -84,6 +91,8 @@ export interface PlaybackState {
   activeSectionId: string | null;
   pitch: PitchName;
   fineTuneCents: number; // -50c .. +50c global micro-pitch shruti adjustment!
+  concertRefHz: 440 | 432;
+  audioProfile: AudioRoomProfile;
   tanpuraOn: boolean;
   tanpuraTuning: TanpuraTuning;
   tanpuraSpeed: TanpuraSpeed;
@@ -108,6 +117,7 @@ export interface PlaybackState {
   inGapCycle: boolean;
   layaLock: LayaLockConstraint | null;
   pendingEnding: PendingEndingState | null;
+  pendingTransition: PendingTransitionState | null;
 }
 
 type StateListener = (state: PlaybackState) => void;
@@ -171,6 +181,12 @@ export class RiyaazAudioEngine {
     stopScheduled: boolean;
   } | null = null;
   private endingStopTimer: number | null = null;
+  private queuedPrakar: {
+    cells: string[][];
+    label: string;
+    lock: LayaLockConstraint | null;
+    targetBpm?: number;
+  } | null = null;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -192,6 +208,8 @@ export class RiyaazAudioEngine {
     activeSectionId: null,
     pitch: 'C#',
     fineTuneCents: 0,
+    concertRefHz: 440,
+    audioProfile: 'acoustic_room',
     tanpuraOn: false,
     tanpuraTuning: 'PA',
     tanpuraSpeed: 'medium',
@@ -225,6 +243,7 @@ export class RiyaazAudioEngine {
     inGapCycle: false,
     layaLock: null,
     pendingEnding: null,
+    pendingTransition: null,
   };
 
   constructor() {
@@ -930,6 +949,69 @@ export class RiyaazAudioEngine {
     }
   }
 
+  public queuePrakarOnNextSam(
+    cells: string[][],
+    label: string,
+    lock: LayaLockConstraint | null,
+    targetBpm?: number
+  ) {
+    if (!this.state.isPlaying || this.state.mode !== 'theka' || !this.taal) {
+      this.setLayaLock(lock, targetBpm);
+      if (this.taal) {
+        this.playTaalNow(this.taal, cells, label);
+      }
+      return;
+    }
+    const M = Math.max(1, this.taal.matras);
+    const rem = M - (this.scheduledMatraIdx % M);
+    this.queuedPrakar = {
+      cells: cells.map((c) => [...c]),
+      label,
+      lock: lock ? { ...lock } : null,
+      targetBpm,
+    };
+    this.state.pendingTransition = {
+      label,
+      beatsRemaining: rem === M ? 0 : rem,
+    };
+    this.emit();
+  }
+
+  public cancelQueuedPrakar() {
+    this.queuedPrakar = null;
+    if (this.state.pendingTransition) {
+      this.state.pendingTransition = null;
+      this.emit();
+    }
+  }
+
+  public setAudioProfile(profile: AudioRoomProfile) {
+    this.state.audioProfile = profile;
+    const isDry = profile === 'dry_earphones';
+    this.state.roomReverbOn = !isDry;
+    if (this.ctx) {
+      if (this.wetBus) {
+        this.wetBus.gain.setTargetAtTime(isDry ? 0.04 : 0.18, this.ctx.currentTime, 0.04);
+      }
+      if (this.masterCompressor) {
+        this.masterCompressor.threshold.setValueAtTime(isDry ? -13 : -7, this.ctx.currentTime);
+        this.masterCompressor.ratio.setValueAtTime(isDry ? 3.5 : 2.6, this.ctx.currentTime);
+      }
+    }
+    this.emit();
+  }
+
+  public setConcertRefHz(hz: 440 | 432) {
+    this.state.concertRefHz = hz;
+    const effCents = this.getEffectiveFineCents();
+    this.tanpura.setPitch(this.state.pitch, effCents);
+    this.emit();
+  }
+
+  private getEffectiveFineCents(): number {
+    return this.state.fineTuneCents + (this.state.concertRefHz === 432 ? -32 : 0);
+  }
+
   public setDayanVolume(vol: number) {
     this.state.dayanVolume = Math.max(0, Math.min(1.25, vol));
     this.emit();
@@ -971,13 +1053,13 @@ export class RiyaazAudioEngine {
     if (fineTuneCents !== undefined) {
       this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(fineTuneCents)));
     }
-    this.tanpura.setPitch(this.state.pitch, this.state.fineTuneCents);
+    this.tanpura.setPitch(this.state.pitch, this.getEffectiveFineCents());
     this.emit();
   }
 
   public setFineTuneCents(cents: number) {
     this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(cents)));
-    this.tanpura.setFineTuneCents(this.state.fineTuneCents);
+    this.tanpura.setFineTuneCents(this.getEffectiveFineCents());
     this.emit();
   }
 
@@ -1132,6 +1214,8 @@ export class RiyaazAudioEngine {
     this.runMaxBpm = this.state.bpm;
     this.activeEnding = null;
     this.state.pendingEnding = null;
+    this.queuedPrakar = null;
+    this.state.pendingTransition = null;
     if (this.endingStopTimer !== null) {
       clearTimeout(this.endingStopTimer);
       this.endingStopTimer = null;
@@ -1159,6 +1243,8 @@ export class RiyaazAudioEngine {
     this.state.currentSubBeat = 0;
     this.activeEnding = null;
     this.state.pendingEnding = null;
+    this.queuedPrakar = null;
+    this.state.pendingTransition = null;
     if (this.endingStopTimer !== null) {
       clearTimeout(this.endingStopTimer);
       this.endingStopTimer = null;
@@ -1222,8 +1308,29 @@ export class RiyaazAudioEngine {
       if (this.activeEnding?.stopScheduled) break;
 
       const taalLen = this.taal.matras;
-      let bolTokens: string[] = ['avagraha'];
       let matraInTaal = (this.scheduledMatraIdx % taalLen) + 1;
+
+      // Apply any queued "Switch Form on Sam" seamlessly at Beat 1!
+      if (
+        matraInTaal === 1 &&
+        this.queuedPrakar &&
+        this.state.mode === 'theka' &&
+        !this.activeEnding
+      ) {
+        const nextForm = this.queuedPrakar;
+        this.queuedPrakar = null;
+        this.thekaOverrideCells = nextForm.cells;
+        this.state.activeLabel = nextForm.label;
+        this.state.layaLock = nextForm.lock;
+        if (typeof nextForm.targetBpm === 'number') {
+          const minB = nextForm.lock ? Math.max(12, nextForm.lock.min) : 12;
+          const maxB = nextForm.lock ? Math.min(420, nextForm.lock.max) : 420;
+          this.state.bpm = Math.max(minB, Math.min(maxB, Math.round(nextForm.targetBpm)));
+        }
+        this.state.pendingTransition = null;
+      }
+
+      let bolTokens: string[] = ['avagraha'];
       let activeSecId = this.state.activeSectionId;
       let activeLbl = this.state.activeLabel;
 
@@ -1441,6 +1548,7 @@ export class RiyaazAudioEngine {
 
     // 1. Multi-Sampled 20-Raga Tempo-Adaptive Lehra (ALWAYS stays ON even during Gap Cycles!)
     if (this.state.lehraTimbre !== 'off' && this.state.lehraVolume > 0.01) {
+      const effCents = this.getEffectiveFineCents();
       this.lehra.scheduleMatraNote(
         this.ctx,
         this.lehraBus ?? this.dryBus,
@@ -1452,7 +1560,7 @@ export class RiyaazAudioEngine {
         this.state.lehraTimbre,
         this.state.lehraRaga,
         this.state.lehraVolume,
-        this.state.fineTuneCents
+        effCents
       );
     }
 
@@ -1873,7 +1981,7 @@ export class RiyaazAudioEngine {
     const picked = this.realBank.selectStrokeSample(
       category,
       this.state.pitch,
-      this.state.fineTuneCents
+      this.getEffectiveFineCents()
     );
     const src = this.ctx.createBufferSource();
 
@@ -1912,7 +2020,7 @@ export class RiyaazAudioEngine {
         this.ctx,
         fbMap[category],
         this.state.pitch,
-        this.state.fineTuneCents
+        this.getEffectiveFineCents()
       );
     }
 

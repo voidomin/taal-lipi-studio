@@ -1,3 +1,4 @@
+import { ScriptCode } from '../scripts/bolDictionary';
 import { ComposedKaydaPreset, ComposedTihaiPreset, ThekaPrakar } from './prakarsAndRepertoire';
 
 /**
@@ -2548,5 +2549,135 @@ export const GURU_NOTEBOOK_PRESETS: ComposedKaydaPreset[] = [
         ['dha'],
       ],
     },
+  },
+];
+
+export interface WarmUpDrillPreset {
+  id: string;
+  pageRef: string;
+  targetReps: 21 | 108 | 1000;
+  names: Record<ScriptCode, string>;
+  focusTip: Record<ScriptCode, string>;
+  cells: string[][];
+}
+
+/**
+ * Structured Guru Notebook "Prectic" (hand-speed & clarity warm-up bol drills)
+ * curated from notebook pages 21, 27, 35, 39, 45, and 60.
+ */
+export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
+  {
+    id: 'warmup-p21-dadra-flow',
+    pageRef: 'p. 21',
+    targetReps: 108,
+    names: {
+      en: 'Prectic 1 — DhaTi DhaGe TinNa GiNa Flow (p. 21)',
+      kn: 'ಅಭ್ಯಾಸ ೧ — ಧಾತಿ ಧಾಗೆ ತಿನ್ನಾ ಗಿನಾ (ಪುಟ ೨೧)',
+      hi: 'अभ्यास १ — धाति धागे तिन्ना गिना (पृष्ठ २१)',
+    },
+    focusTip: {
+      en: 'Even wrist-weighted Dha/Dhi/Ge and crisp non-resonant Na/Tin transitions.',
+      kn: 'ಸಮತೂಕದ ಧಾ/ಧಿ/ಗೆ ಮತ್ತು ಸ್ಪಷ್ಟ ತಿನ್ನಾ-ಗಿನಾ ನುಡಿಸುವಿಕೆ.',
+      hi: 'संतुलित धा/धि/गे व स्पष्ट तिन्ना-गिना का निरंतर प्रवाह।',
+    },
+    cells: [
+      ['dhati'], ['dhage'], ['tinna'], ['kina'],
+      ['dhati'], ['dhage'], ['dhinna'], ['gina'],
+    ],
+  },
+  {
+    id: 'warmup-p27-traka-snap',
+    pageRef: 'p. 27',
+    targetReps: 108,
+    names: {
+      en: 'Prectic 2 — DhaTraKa DhiTiTa GiNa Drill (p. 27)',
+      kn: 'ಅಭ್ಯಾಸ ೨ — ಧಾತ್ರಕ ಧಿತಿಟ ಗಿನಾ (ಪುಟ ೨೭)',
+      hi: 'अभ्यास २ — धात्रक धितिट गिना (पृष्ठ २७)',
+    },
+    focusTip: {
+      en: 'Crisp Tra-Ka index-to-middle finger snap followed by balanced DhiTiTa-GiNa.',
+      kn: 'ತರ್ಜನಿ-ಮಧ್ಯಮ ಬೆರಳುಗಳ ತ್ರಕ ಸ್ಪಷ್ಟತೆ ಮತ್ತು ಸಮಗತಿಯ ಧಿತಿಟ ಗಿನಾ.',
+      hi: 'तर्जनी-मध्यमा से त्रक निकास व सधा हुआ धितिट-गिना।',
+    },
+    cells: [
+      ['dha', 'traka'], ['dhi', 'tita'], ['gina'], ['tinna', 'kina'],
+      ['dha', 'traka'], ['dhi', 'tita'], ['gina'], ['dhinna', 'gina'],
+    ],
+  },
+  {
+    id: 'warmup-p35-rela-roll',
+    pageRef: 'p. 35',
+    targetReps: 1000,
+    names: {
+      en: 'Prectic 3 — TiRaKiTaTaKa Rela Roll (p. 35)',
+      kn: 'ಅಭ್ಯಾಸ ೩ — ತಿರಕಿಟತಕ ರೇಲಾ ಉರುಳಿಕೆ (ಪುಟ ೩೫)',
+      hi: 'अभ्यास ३ — तिरकिटतक रेला प्रवाही अभ्यास (पृष्ठ ३५)',
+    },
+    focusTip: {
+      en: 'Relax shoulders for 1000× endurance rolls: Dha-TiRaKiTaTaKa DhiNa-GiNa.',
+      kn: '೧೦೦೦ ಬಾರಿ ನಿರಂತರ ರೇಲಾ ವೇಗಕ್ಕೆ ಭುಜವನ್ನು ಸಡಿಲವಾಗಿಟ್ಟು ನುಡಿಸಿ.',
+      hi: 'कंधे शिथिल रखकर १००० आवर्तन तक रेला में समान स्पष्टता रखें।',
+    },
+    cells: [
+      ['dha', 'tirakitataka'], ['dhinna', 'gina'], ['dha', 'tirakitataka'], ['tinna', 'kina'],
+      ['ta', 'tirakitataka'], ['tinna', 'kina'], ['dha', 'tirakitataka'], ['dhinna', 'gina'],
+    ],
+  },
+  {
+    id: 'warmup-p39-kayda-rela',
+    pageRef: 'p. 39',
+    targetReps: 108,
+    names: {
+      en: 'Prectic 4 — DhaGe NaDha TiRaKiTa Sprint (p. 39)',
+      kn: 'ಅಭ್ಯಾಸ ೪ — ಧಾಗೆ ನಾಧಾ ತಿರಕಿಟ (ಪುಟ ೩೯)',
+      hi: 'अभ्यास ४ — धागे नाधा तिरकिट (पृष्ठ ३९)',
+    },
+    focusTip: {
+      en: 'Clean NaDha turnaround before 16th-note TiRaKiTa bursts.',
+      kn: 'ತಿರಕಿಟ ವೇಗದ ಮುನ್ನ ನಾಧಾ ಸ್ಪಷ್ಟವಾಗಿ ಬಿಡಿಸಿ ನುಡಿಸಿ.',
+      hi: 'तिरकिट से पहले नाधा को स्पष्ट व वजनदार बजाएँ।',
+    },
+    cells: [
+      ['dhati'], ['dhage'], ['nadha'], ['tirakita'],
+      ['dhati'], ['dhage'], ['tinna'], ['kina'],
+    ],
+  },
+  {
+    id: 'warmup-p45-7col-fingers',
+    pageRef: 'p. 45',
+    targetReps: 108,
+    names: {
+      en: 'Prectic 5 — 7-Column Finger Articulation (p. 45)',
+      kn: 'ಅಭ್ಯಾಸ ೫ — ೭-ಕಾಲಮ್ ಬೆರಳುಗಳ ಅಭ್ಯಾಸ (ಪುಟ ೪೫)',
+      hi: 'अभ्यास ५ — ७-स्तंभ अँगुली साधना (पृष्ठ ४५)',
+    },
+    focusTip: {
+      en: 'Isolates Ke, Ti, Ta, Na, Dhi, Ge clarity in a 7-matra asymmetric cycle.',
+      kn: '೭ ಮಾತ್ರೆಯ ಅಸಮ ಗತಿಯಲ್ಲಿ ಕೆ-ತಿ-ತ-ನಾ-ಧಿ-ಗೆ ಪ್ರತ್ಯೇಕ ಸ್ಪಷ್ಟತೆ.',
+      hi: '७ मात्रा विषम चक्र में के-ति-त-ना-धि-गे का पृथक निकास।',
+    },
+    cells: [
+      ['dha'], ['tita'], ['ke', 'tita'], ['dhage'],
+      ['tita'], ['kina'], ['gina'],
+    ],
+  },
+  {
+    id: 'warmup-p60-wrist-cadence',
+    pageRef: 'p. 60',
+    targetReps: 21,
+    names: {
+      en: 'Prectic 6 — Kat-TiTa & GaDiGaNa Power Drill (p. 60)',
+      kn: 'ಅಭ್ಯಾಸ ೬ — ಕತ್-ತಿಟ ಮತ್ತು ಗದಿಗನ ಅಭ್ಯಾಸ (ಪುಟ ೬೦)',
+      hi: 'अभ्यास ६ — कत्-तिट व गदिगन शक्ति अभ्यास (पृष्ठ ६०)',
+    },
+    focusTip: {
+      en: 'Flat-palm Kat shock contrast into resonant GaDiGaNa Dha resolution.',
+      kn: 'ಗಟ್ಟಿ ಕತ್-ತಿಟ ಹೊಡೆತದಿಂದ ನಾದಮಯ ಗದಿಗನ-ಧಾ ಮುಕ್ತಾಯ.',
+      hi: 'कत्-तिट के ठोस आघात से गूंजते गदिगन-धा पर विराम।',
+    },
+    cells: [
+      ['kat', 'tita'], ['gheghe', 'tita'], ['dhati'], ['dha'],
+      ['taka'], ['gadigana'], ['dhati'], ['dha'],
+    ],
   },
 ];

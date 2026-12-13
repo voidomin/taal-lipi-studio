@@ -98,6 +98,9 @@ interface TaalRiyaazRoomProps {
   onRequestEndWithTihai?: (ending: ThekaEnding) => void;
   onCancelEnding?: () => void;
   onAuditionEnding?: (ending: ThekaEnding) => void;
+  onQueuePrakarOnNextSam?: (cells: string[][], label: string, prakar: ThekaPrakar) => void;
+  onCancelQueuedPrakar?: () => void;
+  onExportWavWithEnding?: (cells: string[][], ending: ThekaEnding) => void;
 }
 
 export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
@@ -138,6 +141,9 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   onRequestEndWithTihai,
   onCancelEnding,
   onAuditionEnding,
+  onQueuePrakarOnNextSam,
+  onCancelQueuedPrakar,
+  onExportWavWithEnding,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -146,6 +152,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [rightPaneTab, setRightPaneTab] = useState<'prakars' | 'endings' | 'layakari' | 'lehra'>(
     'prakars'
   );
+  const [switchOnNextSam, setSwitchOnNextSam] = useState<boolean>(true);
   const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
   const [selectedPrakarId, setSelectedPrakarId] = useState<string>('');
   const [selectedLayakariId, setSelectedLayakariId] = useState<LayakariId>('barabar');
@@ -858,6 +865,86 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             border: '1px solid var(--border-subtle)',
           }}
         >
+          {/* Sticky Compact Mobile Live Beat & Ending Strip (visible on < md while scrolling forms) */}
+          {(() => {
+            const curMatra = Math.max(1, ((playbackState.currentMatra - 1) % selectedTaal.matras) + 1);
+            const curMarker = matraMetaMap[curMatra - 1]?.marker;
+            const curCell = displayedTaalCells[(curMatra - 1) % displayedTaalCells.length] ?? [];
+            return (
+              <div
+                className="md:hidden sticky top-[88px] z-20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-sm backdrop-blur-md"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--bg-elevated) 94%, transparent)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold text-white shrink-0 font-mono-beat"
+                    style={{
+                      backgroundColor:
+                        curMarker?.kind === 'khali'
+                          ? 'var(--accent-bayan)'
+                          : curMarker?.kind === 'sam'
+                            ? 'var(--accent-sam)'
+                            : 'var(--accent-tali)',
+                    }}
+                  >
+                    {formatNumberInScript(curMatra, script)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className={`text-xs font-bold truncate ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                      {curCell.map((tok) => renderBol(tok, script)).join('')} ·{' '}
+                      <span className="opacity-70">{curMarker ? curMarker.symbol : '·'}</span>
+                    </div>
+                    <div className={`text-[10px] truncate ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                      {activePrakar ? activePrakar.names[script] : t.baseTheka}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {activeEnding && isPlayingThisTaal && onRequestEndWithTihai && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playbackState.pendingEnding?.active && onCancelEnding
+                          ? onCancelEnding()
+                          : onRequestEndWithTihai(activeEnding)
+                      }
+                      className="px-2 py-1 rounded-lg text-[10px] font-bold text-white"
+                      style={{
+                        backgroundColor: playbackState.pendingEnding?.active
+                          ? '#b45309'
+                          : 'var(--accent-sam)',
+                      }}
+                    >
+                      {playbackState.pendingEnding?.active
+                        ? `${playbackState.pendingEnding.beatsUntilStart}m`
+                        : 'Tihai→Sam'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isPlayingThisTaal ? onStopPlayback() : handlePlayCurrentSelection()
+                    }
+                    className="p-1.5 rounded-lg text-white"
+                    style={{
+                      backgroundColor: isPlayingThisTaal ? '#b91c1c' : 'var(--accent-sam)',
+                    }}
+                    aria-label={isPlayingThisTaal ? t.stopPlayback : t.playTaalTheka}
+                  >
+                    {isPlayingThisTaal ? (
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Segmented Explorer Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
@@ -1137,9 +1224,42 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  Living Accompanist Auto-Variation:
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    Switch:
+                  </span>
+                  <div
+                    className="inline-flex rounded-lg p-0.5 gap-0.5"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSwitchOnNextSam(false)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: !switchOnNextSam ? 'var(--accent-tali)' : 'transparent',
+                        color: !switchOnNextSam ? '#ffffff' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {t.switchInstantLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSwitchOnNextSam(true)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: switchOnNextSam ? 'var(--accent-sam)' : 'transparent',
+                        color: switchOnNextSam ? '#ffffff' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {t.switchNextSamLabel}
+                    </button>
+                  </div>
+                </div>
+
                 <div
                   className="inline-flex rounded-lg p-0.5 gap-0.5"
                   style={{
@@ -1173,6 +1293,35 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </div>
               </div>
 
+              {playbackState.pendingTransition && (
+                <div
+                  className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-tali-soft)',
+                    border: '1px solid var(--accent-tali)',
+                    color: 'var(--accent-tali)',
+                  }}
+                >
+                  <span className={scriptClass}>
+                    ⏳{' '}
+                    {t.switchingToNextSam(
+                      playbackState.pendingTransition.label,
+                      playbackState.pendingTransition.beatsRemaining
+                    )}
+                  </span>
+                  {onCancelQueuedPrakar && (
+                    <button
+                      type="button"
+                      onClick={onCancelQueuedPrakar}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white/80 dark:bg-black/30"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {t.cancelBtn}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto pr-0.5">
                 {filteredPrakarsForTaal.map((prakar) => {
                   const isSel = activePrakar?.id === prakar.id;
@@ -1182,15 +1331,20 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                       key={prakar.id}
                       onClick={() => {
                         setSelectedPrakarId(prakar.id);
-                        if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
                         const nextCells =
                           selectedLayakariId === 'barabar'
                             ? prakar.cells
                             : buildLayakariDemoCells(prakar.cells, activeLayakari);
                         const lbl = `${getTaalNameInScript(selectedTaal, script)} · ${prakar.names[script]}`;
                         if (isPlayingThisTaal) {
-                          onUpdateTaalCellsLive(nextCells, lbl);
+                          if (switchOnNextSam && onQueuePrakarOnNextSam) {
+                            onQueuePrakarOnNextSam(nextCells, prakar.names[script], prakar);
+                          } else {
+                            if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
+                            onUpdateTaalCellsLive(nextCells, lbl);
+                          }
                         } else {
+                          if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
                           onPlayTaalCells(selectedTaal, nextCells, lbl);
                         }
                       }}
@@ -1420,6 +1574,25 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                           Cues at Matra {formatNumberInScript(cueInfo.neededStartMatra, script)} → Sam
                         </span>
                         <div className="flex items-center gap-1.5">
+                          {onExportWavWithEnding && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onExportWavWithEnding(displayedTaalCells, ending);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                color: 'var(--accent-tali)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                              title={t.exportWithEndingWavBtn}
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>.WAV</span>
+                            </button>
+                          )}
                           {onAuditionEnding && (
                             <button
                               type="button"

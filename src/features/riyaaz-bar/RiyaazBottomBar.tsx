@@ -23,6 +23,7 @@ import { dayanPitchTuner } from '../../audio/dayanPitchTuner';
 import { LEHRA_RAGAS, LehraRagaId, LehraTimbre } from '../../audio/lehraEngine';
 import { PadhantVoice } from '../../audio/padhantSynth';
 import {
+  AudioRoomProfile,
   GapTrainerConfig,
   PlaybackState,
   RiyaazLayerPreset,
@@ -85,6 +86,8 @@ interface RiyaazBottomBarProps {
   onUnlockLaya?: () => void;
   onTriggerDefaultEnding?: () => void;
   onCancelEnding?: () => void;
+  onSetConcertRefHz?: (hz: 440 | 432) => void;
+  onSetAudioProfile?: (profile: AudioRoomProfile) => void;
 }
 
 /**
@@ -138,6 +141,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   onUnlockLaya,
   onTriggerDefaultEnding,
   onCancelEnding,
+  onSetConcertRefHz,
+  onSetAudioProfile,
 }) => {
   const tapTimesRef = useRef<number[]>([]);
   const footerRef = useRef<HTMLElement | null>(null);
@@ -680,21 +685,81 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 ))}
               </div>
 
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 pt-2"
-                style={{ borderTop: '1px solid var(--border-subtle)' }}
-              >
-                <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={state.roomReverbOn}
-                    onChange={(e) => onSetRoomReverb(e.target.checked)}
-                    className="accent-[var(--accent-sam)]"
-                  />
-                  <span className={scriptClass}>{t.roomAcousticLabel}</span>
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onSetAudioProfile && (
+                      <div
+                        className="inline-flex rounded-lg p-0.5 gap-0.5"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {(
+                          [
+                            { id: 'acoustic_room', label: t.audioProfileRoom },
+                            { id: 'dry_earphones', label: t.audioProfileDry },
+                          ] as const
+                        ).map((prof) => {
+                          const active = state.audioProfile === prof.id;
+                          return (
+                            <button
+                              key={prof.id}
+                              type="button"
+                              onClick={() => onSetAudioProfile(prof.id)}
+                              className={`px-2 py-0.5 rounded text-[10.5px] font-bold ${scriptClass}`}
+                              style={{
+                                backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
+                                color: active ? '#fff' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {prof.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
-                <div className="flex items-center gap-1.5">
+                    {onSetConcertRefHz && (
+                      <div
+                        className="inline-flex rounded-lg p-0.5 gap-0.5"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {([440, 432] as const).map((hz) => {
+                          const active = state.concertRefHz === hz;
+                          return (
+                            <button
+                              key={hz}
+                              type="button"
+                              onClick={() => onSetConcertRefHz(hz)}
+                              className="px-1.5 py-0.5 rounded text-[10.5px] font-bold"
+                              style={{
+                                backgroundColor: active ? 'var(--accent-tali)' : 'transparent',
+                                color: active ? '#fff' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {hz}Hz
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <label className="inline-flex items-center gap-1 text-[10.5px] cursor-pointer ml-1">
+                      <input
+                        type="checkbox"
+                        checked={state.roomReverbOn}
+                        onChange={(e) => onSetRoomReverb(e.target.checked)}
+                        className="accent-[var(--accent-sam)]"
+                      />
+                      <span className={scriptClass}>{t.roomAcousticLabel}</span>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onSetManjeera(!state.manjeeraEnabled)}

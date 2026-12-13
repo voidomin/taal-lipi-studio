@@ -75,6 +75,9 @@ interface VocalRiyaazStageProps {
   onSelectEndingId?: (id: string) => void;
   onRequestEndWithTihai?: (ending: ThekaEnding, keepTanpura: boolean) => void;
   onCancelEnding?: () => void;
+  onQueuePrakarOnNextSam?: (cells: string[][], label: string, prakar: ThekaPrakar) => void;
+  onCancelQueuedPrakar?: () => void;
+  onSetConcertRefHz?: (hz: 440 | 432) => void;
 }
 
 const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
@@ -120,6 +123,9 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   onSelectEndingId,
   onRequestEndWithTihai,
   onCancelEnding,
+  onQueuePrakarOnNextSam,
+  onCancelQueuedPrakar,
+  onSetConcertRefHz,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -127,6 +133,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
   const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
   const [keepTanpuraOnEnd, setKeepTanpuraOnEnd] = useState<boolean>(true);
+  const [switchOnNextSam, setSwitchOnNextSam] = useState<boolean>(true);
 
   const prakars = useMemo(
     () => [
@@ -182,12 +189,12 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
     return vocalPitchMonitor.subscribe(setVocalReading);
   }, []);
 
+  const effectiveVocalCents =
+    playbackState.fineTuneCents + (playbackState.concertRefHz === 432 ? -32 : 0);
+
   useEffect(() => {
-    vocalPitchMonitor.setTargetPitch(
-      playbackState.pitch,
-      playbackState.fineTuneCents
-    );
-  }, [playbackState.pitch, playbackState.fineTuneCents]);
+    vocalPitchMonitor.setTargetPitch(playbackState.pitch, effectiveVocalCents);
+  }, [playbackState.pitch, effectiveVocalCents]);
 
   useEffect(() => {
     return () => {
@@ -197,10 +204,16 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
   const handleSelectPrakar = (prakar: ThekaPrakar) => {
     setSelectedPrakarId(prakar.id);
-    if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
     const label = `${getTaalNameInScript(selectedTaal, script)} · ${prakar.names[script]}`;
     if (playbackState.isPlaying) {
-      onUpdateTaalCellsLive(prakar.cells, label);
+      if (switchOnNextSam && onQueuePrakarOnNextSam) {
+        onQueuePrakarOnNextSam(prakar.cells, prakar.names[script], prakar);
+      } else {
+        if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
+        onUpdateTaalCellsLive(prakar.cells, label);
+      }
+    } else if (onSelectPrakarLaya) {
+      onSelectPrakarLaya(prakar);
     }
   };
 
@@ -219,10 +232,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
     if (vocalReading.isListening) {
       vocalPitchMonitor.stop();
     } else {
-      void vocalPitchMonitor.start(
-        playbackState.pitch,
-        playbackState.fineTuneCents
-      );
+      void vocalPitchMonitor.start(playbackState.pitch, effectiveVocalCents);
     }
   };
 
@@ -319,6 +329,38 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                 Play Tabla &amp; Tanpura
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (playbackState.isPlaying) {
+                onStopPlayback();
+                if (!playbackState.tanpuraOn) onToggleTanpura();
+              } else {
+                onToggleTanpura();
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold transition-all ${scriptClass}`}
+            style={{
+              backgroundColor:
+                playbackState.tanpuraOn && !playbackState.isPlaying
+                  ? '#15803d'
+                  : 'var(--bg-surface)',
+              color:
+                playbackState.tanpuraOn && !playbackState.isPlaying
+                  ? '#ffffff'
+                  : 'var(--accent-bayan)',
+              border: '1.5px solid var(--accent-bayan)',
+            }}
+            title={t.shrutiBoxOnlyBtn}
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            <span>
+              {playbackState.tanpuraOn && !playbackState.isPlaying
+                ? t.shrutiBoxActiveLabel
+                : t.shrutiBoxOnlyBtn}
+            </span>
           </button>
 
           {activeEnding && onRequestEndWithTihai && (
@@ -477,9 +519,59 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                 })}
               </div>
 
-              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                Theka / Prakar Style
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  Theka / Prakar Style
+                </div>
+                <div className="inline-flex rounded-md p-0.5 gap-0.5" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSwitchOnNextSam(false)}
+                    className="px-1.5 py-0.5 rounded text-[9.5px] font-bold"
+                    style={{
+                      backgroundColor: !switchOnNextSam ? 'var(--accent-tali)' : 'transparent',
+                      color: !switchOnNextSam ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {t.switchInstantLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSwitchOnNextSam(true)}
+                    className="px-1.5 py-0.5 rounded text-[9.5px] font-bold"
+                    style={{
+                      backgroundColor: switchOnNextSam ? 'var(--accent-sam)' : 'transparent',
+                      color: switchOnNextSam ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {t.switchNextSamLabel}
+                  </button>
+                </div>
               </div>
+              {playbackState.pendingTransition && (
+                <div
+                  className="rounded-lg px-2.5 py-1 flex items-center justify-between gap-2 text-[10.5px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-tali-soft)',
+                    border: '1px solid var(--accent-tali)',
+                    color: 'var(--accent-tali)',
+                  }}
+                >
+                  <span>
+                    ⏳ {t.switchingToNextSam(playbackState.pendingTransition.label, playbackState.pendingTransition.beatsRemaining)}
+                  </span>
+                  {onCancelQueuedPrakar && (
+                    <button
+                      type="button"
+                      onClick={onCancelQueuedPrakar}
+                      className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/30"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {t.cancelBtn}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
                 {filteredPrakars.map((pr) => {
                   const active = pr.id === activePrakar?.id;
@@ -889,6 +981,35 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               >
                 Dual {playbackState.dualTanpuraEnabled ? 'ON' : 'OFF'}
               </button>
+
+              {onSetConcertRefHz && (
+                <div
+                  className="inline-flex rounded-lg p-0.5 gap-0.5 ml-1"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                  title={t.concertRefLabel}
+                >
+                  {([440, 432] as const).map((hz) => {
+                    const active = playbackState.concertRefHz === hz;
+                    return (
+                      <button
+                        key={hz}
+                        type="button"
+                        onClick={() => onSetConcertRefHz(hz)}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-tali)' : 'transparent',
+                          color: active ? '#fff' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {hz}Hz
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </section>

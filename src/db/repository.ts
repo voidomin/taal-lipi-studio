@@ -239,6 +239,8 @@ export const compositionRepo = {
   async exportLibraryJson(): Promise<string> {
     const all = await db.compositions.orderBy('updatedAt').reverse().toArray();
     const customTaals = await db.customTaals.toArray();
+    const customPrakars = await db.customPrakars.toArray();
+    const customEndings = await db.customEndings.toArray();
     const logs = await db.riyaazLogs.orderBy('createdAt').reverse().limit(200).toArray();
     return JSON.stringify(
       {
@@ -247,6 +249,8 @@ export const compositionRepo = {
         exportedAt: new Date().toISOString(),
         compositions: all,
         customTaals,
+        customPrakars,
+        customEndings,
         riyaazLogs: logs,
       },
       null,
@@ -261,14 +265,27 @@ export const compositionRepo = {
       : Array.isArray(parsed?.compositions)
         ? parsed.compositions
         : [];
+    let importedCount = 0;
     if (Array.isArray(parsed?.customTaals) && parsed.customTaals.length > 0) {
       await db.customTaals.bulkPut(parsed.customTaals);
+      importedCount += parsed.customTaals.length;
     }
-    if (list.length === 0) {
-      throw new Error('No valid compositions found in backup file.');
+    if (Array.isArray(parsed?.customPrakars) && parsed.customPrakars.length > 0) {
+      await db.customPrakars.bulkPut(parsed.customPrakars);
+      importedCount += parsed.customPrakars.length;
     }
-    await db.compositions.bulkPut(list);
-    return list.length;
+    if (Array.isArray(parsed?.customEndings) && parsed.customEndings.length > 0) {
+      await db.customEndings.bulkPut(parsed.customEndings);
+      importedCount += parsed.customEndings.length;
+    }
+    if (list.length > 0) {
+      await db.compositions.bulkPut(list);
+      importedCount += list.length;
+    }
+    if (importedCount === 0) {
+      throw new Error('No valid compositions or custom forms found in backup file.');
+    }
+    return list.length > 0 ? list.length : importedCount;
   },
 };
 

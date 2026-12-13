@@ -225,6 +225,16 @@ export interface StudioTranslations {
   addCustomFormBtn: string;
   addCustomEndingBtn: string;
   auditionEndingBtn: string;
+  switchInstantLabel: string;
+  switchNextSamLabel: string;
+  switchingToNextSam: (label: string, beats: number) => string;
+  shrutiBoxOnlyBtn: string;
+  shrutiBoxActiveLabel: string;
+  concertRefLabel: string;
+  audioProfileRoom: string;
+  audioProfileDry: string;
+  exportWithEndingWavBtn: string;
+  warmupDrillsHeading: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -451,6 +461,16 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     addCustomFormBtn: '+ Custom Form',
     addCustomEndingBtn: '+ Custom Ending',
     auditionEndingBtn: 'Preview Ending',
+    switchInstantLabel: 'Instant',
+    switchNextSamLabel: 'Next Sam',
+    switchingToNextSam: (label, beats) => `Switching to ${label} on Sam (${beats}m)…`,
+    shrutiBoxOnlyBtn: 'Shruti Box Only',
+    shrutiBoxActiveLabel: 'Shruti Drone Active',
+    concertRefLabel: 'Concert Pitch',
+    audioProfileRoom: 'Acoustic Room',
+    audioProfileDry: 'Dry Earphones',
+    exportWithEndingWavBtn: 'Export .WAV w/ Tihai Ending',
+    warmupDrillsHeading: 'Guru Warm-Up Bol Drills (Prectic)',
   },
 
   kn: {
@@ -676,6 +696,16 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     addCustomFormBtn: '+ ಹೊಸ ಪ್ರಕಾರ',
     addCustomEndingBtn: '+ ಹೊಸ ಮುಕ್ತಾಯ',
     auditionEndingBtn: 'ಮುಕ್ತಾಯ ಕೇಳಿ',
+    switchInstantLabel: 'ತಕ್ಷಣ',
+    switchNextSamLabel: 'ಮುಂದಿನ ಸಮ್',
+    switchingToNextSam: (label, beats) => `ಸಮ್‌ನಲ್ಲಿ "${label}" ಬದಲಾವಣೆ (${beats})…`,
+    shrutiBoxOnlyBtn: 'ಶ್ರುತಿ ಬಾಕ್ಸ್ ಮಾತ್ರ',
+    shrutiBoxActiveLabel: 'ಶ್ರುತಿ ನಾದ ಚಾಲನೆಯಲ್ಲಿದೆ',
+    concertRefLabel: 'ಸಂಗೀತ ಶ್ರುತಿ',
+    audioProfileRoom: 'ಹಾಲ್ ಅಕೌಸ್ಟಿಕ್',
+    audioProfileDry: 'ಇಯರ್‌ಫೋನ್ (ಡ್ರೈ)',
+    exportWithEndingWavBtn: 'ತಿಹಾಯಿ ಮುಕ್ತಾಯ .WAV',
+    warmupDrillsHeading: 'ಗುರು ಕೈ-ಸಾಧನೆ ಬೋಲ್ ವ್ಯಾಯಾಮ',
   },
 
   hi: {
@@ -901,6 +931,16 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     addCustomFormBtn: '+ नया प्रकार',
     addCustomEndingBtn: '+ नया समापन',
     auditionEndingBtn: 'समापन सुनें',
+    switchInstantLabel: 'तुरंत',
+    switchNextSamLabel: 'अगले सम पर',
+    switchingToNextSam: (label, beats) => `सम पर "${label}" में बदलाव (${beats})…`,
+    shrutiBoxOnlyBtn: 'केवल श्रुति बॉक्स',
+    shrutiBoxActiveLabel: 'तानपूरा नाद चालू',
+    concertRefLabel: 'कॉन्सर्ट पिच',
+    audioProfileRoom: 'हॉल ध्वनि',
+    audioProfileDry: 'ईयरफ़ोन (ड्राई)',
+    exportWithEndingWavBtn: 'तिहाई समापन .WAV',
+    warmupDrillsHeading: 'गुरु हस्त-साधना बोल अभ्यास',
   },
 };
 

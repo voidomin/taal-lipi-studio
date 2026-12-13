@@ -43,6 +43,10 @@ import {
 } from '../../core/scripts/transliterate';
 import { LAYAKARI_SPECS } from '../../core/taals/layakari';
 import {
+  NOTEBOOK_WARMUP_DRILLS,
+  WarmUpDrillPreset,
+} from '../../core/taals/guruNotebookSyllabus';
+import {
   COMPOSED_KAYDA_PRESETS,
   COMPOSED_TIHAIS,
   ComposedKaydaPreset,
@@ -163,6 +167,33 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const lastAutoAdvanceKeyRef = useRef<string>('');
+
+  // Notebook Warm-Up Bol Drills ("Prectic") + 108x / 1000x Cycle Counter
+  const [warmupOpen, setWarmupOpen] = useState<boolean>(false);
+  const [selectedWarmupId, setSelectedWarmupId] = useState<string>(
+    NOTEBOOK_WARMUP_DRILLS[0].id
+  );
+  const [warmupTargetReps, setWarmupTargetReps] = useState<21 | 108 | 1000>(108);
+  const [warmupRunning, setWarmupRunning] = useState<boolean>(false);
+  const [warmupCyclesDone, setWarmupCyclesDone] = useState<number>(0);
+  const lastWarmupAvartanRef = useRef<number>(-1);
+
+  const activeWarmup: WarmUpDrillPreset =
+    NOTEBOOK_WARMUP_DRILLS.find((d) => d.id === selectedWarmupId) ??
+    NOTEBOOK_WARMUP_DRILLS[0];
+
+  useEffect(() => {
+    if (!warmupRunning || !playbackState.isPlaying) {
+      lastWarmupAvartanRef.current = playbackState.avartanCount;
+      return;
+    }
+    if (playbackState.avartanCount !== lastWarmupAvartanRef.current) {
+      if (lastWarmupAvartanRef.current >= 0 && playbackState.avartanCount > lastWarmupAvartanRef.current) {
+        setWarmupCyclesDone((prev) => prev + 1);
+      }
+      lastWarmupAvartanRef.current = playbackState.avartanCount;
+    }
+  }, [warmupRunning, playbackState.isPlaying, playbackState.avartanCount]);
 
   // Inline Tihai Drawer State
   const [tihaiDrawerOpen, setTihaiDrawerOpen] = useState<boolean>(false);
@@ -1802,6 +1833,189 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               </p>
             </div>
           )}
+
+          {/* COLLAPSIBLE GURU WARM-UP BOL DRILLS ("PRECTIC") & 108x / 1000x CYCLE COUNTER */}
+          <div
+            className="rounded-2xl overflow-hidden no-print"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setWarmupOpen((v) => !v)}
+              className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left"
+              style={{ backgroundColor: 'var(--bg-elevated)' }}
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-sam)' }} />
+                <span className={`text-xs font-bold ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                  {t.warmupDrillsHeading}
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  style={{
+                    backgroundColor: warmupRunning && playbackState.isPlaying ? 'var(--accent-sam)' : 'var(--bg-surface)',
+                    color: warmupRunning && playbackState.isPlaying ? '#fff' : 'var(--accent-tali)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {formatNumberInScript(warmupCyclesDone, script)} / {formatNumberInScript(warmupTargetReps, script)}×
+                </span>
+              </div>
+              {warmupOpen ? (
+                <ChevronUp className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+              ) : (
+                <ChevronDown className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+              )}
+            </button>
+
+            {warmupOpen && (
+              <div className="p-4 space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {NOTEBOOK_WARMUP_DRILLS.map((drill) => {
+                    const sel = drill.id === activeWarmup.id;
+                    return (
+                      <button
+                        key={drill.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedWarmupId(drill.id);
+                          setWarmupTargetReps(drill.targetReps);
+                          setWarmupCyclesDone(0);
+                          setWarmupRunning(false);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${scriptClass}`}
+                        style={{
+                          backgroundColor: sel ? 'var(--accent-sam)' : 'var(--bg-elevated)',
+                          color: sel ? '#fff' : 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {drill.pageRef} · {drill.names[script].split('—')[1]?.split('(')[0]?.trim() || drill.names[script]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="rounded-xl p-3 space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className={`text-xs font-bold ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                        {activeWarmup.names[script]}
+                      </div>
+                      <p className={`text-[11px] ${scriptClass}`} style={{ color: 'var(--text-secondary)' }}>
+                        {activeWarmup.focusTip[script]}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {([21, 108, 1000] as const).map((goal) => (
+                        <button
+                          key={goal}
+                          type="button"
+                          onClick={() => setWarmupTargetReps(goal)}
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-bold"
+                          style={{
+                            backgroundColor: warmupTargetReps === goal ? 'var(--accent-tali)' : 'var(--bg-surface)',
+                            color: warmupTargetReps === goal ? '#fff' : 'var(--text-secondary)',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          {formatNumberInScript(goal, script)}×
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeWarmup.cells.map((cell, idx) => (
+                      <span
+                        key={idx}
+                        className={`px-2 py-1 rounded-lg text-xs font-bold ${scriptClass}`}
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {cell.map((tok) => renderBol(tok, script)).join('')}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex-1 min-w-[140px] h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${Math.min(100, (warmupCyclesDone / warmupTargetReps) * 100)}%`,
+                          backgroundColor: 'var(--accent-sam)',
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWarmupCyclesDone(0);
+                          lastWarmupAvartanRef.current = playbackState.avartanCount;
+                        }}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (warmupRunning && playbackState.isPlaying) {
+                            setWarmupRunning(false);
+                            onStopPlayback();
+                          } else {
+                            lastWarmupAvartanRef.current = playbackState.avartanCount;
+                            setWarmupRunning(true);
+                            onAuditionCells(activeWarmup.cells, activeWarmup.names[script]);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold text-white"
+                        style={{
+                          backgroundColor:
+                            warmupRunning && playbackState.isPlaying
+                              ? '#b91c1c'
+                              : 'var(--accent-sam)',
+                        }}
+                      >
+                        {warmupRunning && playbackState.isPlaying ? (
+                          <>
+                            <Square className="w-3 h-3 fill-current" />
+                            <span>{t.stopPlayback}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>Loop Drill</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* SECTION 1: THEME / BODY */}
           {primarySection &&

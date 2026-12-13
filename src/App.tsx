@@ -264,6 +264,58 @@ export const App: React.FC = () => {
     [playbackState.isPlaying, role, script, showToast]
   );
 
+  const handleQueuePrakarOnNextSam = useCallback(
+    (cells: string[][], label: string, prakar: ThekaPrakar) => {
+      const meta = getPrakarLayaMeta(prakar, selectedTaal);
+      const lock = meta.lockLayaRange
+        ? {
+            min: meta.bpmRange.min,
+            max: meta.bpmRange.max,
+            label: meta.layaBand === 'vilambit' ? t.layaVilambit : t.layaLockedBadge,
+          }
+        : null;
+      riyaazEngine.queuePrakarOnNextSam(
+        cells,
+        label,
+        lock,
+        meta.bpmRange.recommended
+      );
+      showToast(`⏳ ${t.switchNextSamLabel}: ${label}`);
+    },
+    [selectedTaal, t.layaVilambit, t.layaLockedBadge, t.switchNextSamLabel, showToast]
+  );
+
+  // Automatic Screen Wake Lock while playing Tabla or Tanpura Shruti Box
+  useEffect(() => {
+    const active = playbackState.isPlaying || playbackState.tanpuraOn;
+    if (!active) return;
+    let sentinel: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const acquire = async () => {
+      try {
+        if ('wakeLock' in navigator && !cancelled) {
+          sentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // Ignore on unsupported browsers / battery-saver denial
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && !cancelled) {
+        void acquire();
+      }
+    };
+    void acquire();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (sentinel) {
+        void sentinel.release().catch(() => {});
+      }
+    };
+  }, [playbackState.isPlaying, playbackState.tanpuraOn]);
+
   useEffect(() => {
     riyaazEngine.configureTaal(selectedTaal, null);
   }, [selectedTaal]);
@@ -504,7 +556,11 @@ export const App: React.FC = () => {
     showToast(`✓ ${preset.titles[script]}`);
   };
 
-  const handleDownloadWav = async (kind: 'lehra_backing' | 'bandish_solo') => {
+  const handleDownloadWav = async (
+    kind: 'lehra_backing' | 'bandish_solo',
+    overridePrakarCells?: string[][],
+    overrideEnding?: ThekaEnding
+  ) => {
     const targetTaal =
       kind === 'bandish_solo' ? activeCompTaal : selectedTaal;
     showToast('Rendering studio .WAV...');
@@ -515,6 +571,10 @@ export const App: React.FC = () => {
         state: playbackState,
         avartans: 4,
         composition: activeComposition,
+        prakarCells: overridePrakarCells,
+        endingCells: overrideEnding?.cells,
+        includeTabla:
+          kind === 'bandish_solo' || Boolean(overridePrakarCells || overrideEnding),
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -602,6 +662,13 @@ export const App: React.FC = () => {
           state={playbackState}
           onTogglePlay={() => riyaazEngine.togglePlay()}
           onSetBpm={(b) => riyaazEngine.setBpm(b)}
+          onTriggerDefaultEnding={
+            activeDefaultEnding
+              ? () => handleRequestEndWithTihai(activeDefaultEnding, role === 'vocal')
+              : undefined
+          }
+          onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
+          onStrumSwarmandal={() => riyaazEngine.strumSwarmandalNow()}
           onClose={() => setStageModeOpen(false)}
         />
       )}
@@ -987,6 +1054,12 @@ export const App: React.FC = () => {
               handleRequestEndWithTihai(ed, keepTanpura)
             }
             onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
+            onQueuePrakarOnNextSam={handleQueuePrakarOnNextSam}
+            onCancelQueuedPrakar={() => riyaazEngine.cancelQueuedPrakar()}
+            onSetConcertRefHz={(hz) => {
+              riyaazEngine.setConcertRefHz(hz);
+              showToast(`Concert Tuning: A4 = ${hz} Hz`);
+            }}
           />
         )}
 
@@ -1057,6 +1130,11 @@ export const App: React.FC = () => {
             }
             onRequestEndWithTihai={(ed) => handleRequestEndWithTihai(ed, false)}
             onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
+            onQueuePrakarOnNextSam={handleQueuePrakarOnNextSam}
+            onCancelQueuedPrakar={() => riyaazEngine.cancelQueuedPrakar()}
+            onExportWavWithEnding={(cells, ed) =>
+              void handleDownloadWav('lehra_backing', cells, ed)
+            }
             onAuditionEnding={(ed) =>
               riyaazEngine.playSectionNow(
                 selectedTaal,
@@ -1266,6 +1344,18 @@ export const App: React.FC = () => {
             : undefined
         }
         onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
+        onSetConcertRefHz={(hz) => {
+          riyaazEngine.setConcertRefHz(hz);
+          showToast(`Concert Tuning: A4 = ${hz} Hz`);
+        }}
+        onSetAudioProfile={(prof) => {
+          riyaazEngine.setAudioProfile(prof);
+          showToast(
+            prof === 'dry_earphones'
+              ? '✓ Dry Earphones Profile'
+              : '✓ Acoustic Room Profile'
+          );
+        }}
       />
     </div>
   );

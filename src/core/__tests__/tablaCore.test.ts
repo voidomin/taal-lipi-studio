@@ -16,7 +16,7 @@ import {
   resolveLehraForTaal,
 } from '../lehras/lehraCompositions';
 import { generateSmartPaltasFromKayda } from '../palta/paltaGenerator';
-import { computeMatraSubSlots, getBolMeta } from '../scripts/bolDictionary';
+import { computeMatraSubSlots, getBolMeta, BOL_DICTIONARY } from '../scripts/bolDictionary';
 import {
   normalizeBolToken,
   parseBulkBolLine,
@@ -28,6 +28,7 @@ import {
   encodeCompositionToShareUrl,
 } from '../share/bandishShareUrl';
 import { buildLayakariDemoCells, LAYAKARI_SPECS } from '../taals/layakari';
+import { NOTEBOOK_WARMUP_DRILLS } from '../taals/guruNotebookSyllabus';
 import {
   COMPOSED_KAYDA_PRESETS,
   COMPOSED_TIHAIS,
@@ -426,5 +427,30 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
     expect(relaSlots[0].durationSec).toBeCloseTo(0.25, 5);
     expect(relaSlots[1].durationSec).toBeCloseTo(0.75, 5);
     expect(relaSlots[1].offsetSec).toBeCloseTo(0.25, 5);
+  });
+
+  it('validates Notebook Warm-Up Drills (Prectic), 432 Hz tuning offset, and EN/KN/HI concert strings', () => {
+    expect(NOTEBOOK_WARMUP_DRILLS.length).toBeGreaterThanOrEqual(6);
+    for (const drill of NOTEBOOK_WARMUP_DRILLS) {
+      expect(drill.cells.length).toBeGreaterThanOrEqual(7);
+      expect(drill.names.en.length).toBeGreaterThan(3);
+      expect(drill.names.kn.length).toBeGreaterThan(3);
+      expect(drill.names.hi.length).toBeGreaterThan(3);
+      for (const cell of drill.cells) {
+        for (const tok of cell) {
+          expect(BOL_DICTIONARY.some((b) => b.id === tok)).toBe(true);
+        }
+      }
+    }
+
+    // Verify 432 Hz offset (~ -32 cents below A4 = 440 Hz -> ~215.96 Hz for A3 octave)
+    expect(getFineTunedPitchHz('A', -32)).toBeCloseTo(215.97, 1);
+
+    for (const lang of ['en', 'kn', 'hi'] as const) {
+      expect(UI_STRINGS[lang].switchNextSamLabel.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].shrutiBoxOnlyBtn.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].audioProfileDry.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].warmupDrillsHeading.length).toBeGreaterThan(2);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
+import { computeEndingTriggerStep } from '../core/taals/prakarsAndRepertoire';
 import { getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { TablaComposition } from '../db/schema';
 import { LehraRagaId, LehraTimbre } from './lehraEngine';
@@ -60,6 +61,9 @@ export interface WavRenderOptions {
   state: PlaybackState;
   avartans?: number;
   composition?: TablaComposition | null;
+  prakarCells?: string[][] | null;
+  endingCells?: string[][] | null;
+  includeTabla?: boolean;
 }
 
 /**
@@ -103,12 +107,27 @@ export async function renderStudioAudioToWav(
     }
   } else {
     const cycles = Math.max(1, opts.avartans ?? 4);
+    const basePattern = opts.prakarCells && opts.prakarCells.length > 0 ? opts.prakarCells : taal.theka;
     for (let c = 0; c < cycles; c++) {
-      cellsToRender.push(...taal.theka.map((cell) => [...cell]));
+      cellsToRender.push(...basePattern.map((cell) => [...cell]));
+    }
+    if (opts.endingCells && opts.endingCells.length > 0) {
+      const { waitBeats } = computeEndingTriggerStep(
+        cellsToRender.length,
+        taal.matras,
+        opts.endingCells.length
+      );
+      for (let w = 0; w < waitBeats; w++) {
+        cellsToRender.push([...(basePattern[w % basePattern.length] ?? ['avagraha'])]);
+      }
+      cellsToRender.push(...opts.endingCells.map((cell) => [...cell]));
     }
   }
 
-  const tailSec = opts.kind === 'bandish_solo' ? 1.6 : 0.25;
+  const tailSec =
+    opts.kind === 'bandish_solo' || (opts.endingCells && opts.endingCells.length > 0)
+      ? 1.6
+      : 0.25;
   const totalSec = cellsToRender.length * matraDur + tailSec;
   const sr = 44100;
   const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sr), sr);
@@ -131,6 +150,8 @@ export async function renderStudioAudioToWav(
   lehraLp.connect(lehraPanner);
   lehraPanner.connect(compNode);
 
+  const effectiveFineCents = state.fineTuneCents + (state.concertRefHz === 432 ? -32 : 0);
+
   // 1. Continuous Tanpura Drone across totalSec (panned +0.32 right)
   const tanpuraSample = realBank.getTanpuraBuffer(state.tanpuraTuning);
   if (tanpuraSample && state.tanpuraVolume > 0.01) {
@@ -142,7 +163,7 @@ export async function renderStudioAudioToWav(
     tanPanner.connect(compNode);
 
     let rate =
-      getFineTunedPitchHz(state.pitch, state.fineTuneCents) /
+      getFineTunedPitchHz(state.pitch, effectiveFineCents) /
       tanpuraSample.naturalHz;
     if (rate < 0.7) rate *= 2;
     if (rate > 1.42) rate *= 0.5;
@@ -170,7 +191,7 @@ export async function renderStudioAudioToWav(
       ? 'harmonium'
       : state.lehraTimbre;
   const effectiveLehraRaga: LehraRagaId = state.lehraRaga;
-  const includeTabla = opts.kind === 'bandish_solo';
+  const includeTabla = opts.includeTabla ?? opts.kind === 'bandish_solo';
 
   const fireOfflineTabla = (
     cat: SampleStrokeCategory,
@@ -178,7 +199,7 @@ export async function renderStudioAudioToWav(
     gainVal: number,
     panVal: number
   ) => {
-    const picked = realBank.selectStrokeSample(cat, state.pitch, state.fineTuneCents);
+    const picked = realBank.selectStrokeSample(cat, state.pitch, effectiveFineCents);
     if (!picked) return;
     const src = offline.createBufferSource();
     src.buffer = picked.buffer;
@@ -211,7 +232,7 @@ export async function renderStudioAudioToWav(
         effectiveLehraTimbre,
         effectiveLehraRaga,
         Math.max(0.45, state.lehraVolume),
-        state.fineTuneCents
+        effectiveFineCents
       );
     }
 
