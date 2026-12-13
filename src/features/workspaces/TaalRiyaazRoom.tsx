@@ -6,8 +6,10 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  Flag,
   Hand,
   Layers,
+  Lock,
   Music,
   Music2,
   Play,
@@ -18,6 +20,7 @@ import {
   Speech,
   Square,
   Trash2,
+  Unlock,
   X,
 } from 'lucide-react';
 import { LehraRagaId, LehraTimbre } from '../../audio/lehraEngine';
@@ -32,13 +35,22 @@ import {
   saveCustomNagmaSwaras,
 } from '../../core/lehras/lehraCompositions';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
+import { parseBulkBolLine, renderBol } from '../../core/scripts/transliterate';
 import {
   buildLayakariDemoCells,
   LAYAKARI_BY_ID,
   LAYAKARI_SPECS,
   LayakariId,
 } from '../../core/taals/layakari';
-import { THEKA_PRAKARS, ThekaPrakar } from '../../core/taals/prakarsAndRepertoire';
+import {
+  computeEndingTriggerStep,
+  getPrakarLayaMeta,
+  LayaBand,
+  THEKA_ENDINGS,
+  THEKA_PRAKARS,
+  ThekaEnding,
+  ThekaPrakar,
+} from '../../core/taals/prakarsAndRepertoire';
 import {
   getTaalMatraMap,
   getTaalNameInScript,
@@ -73,6 +85,19 @@ interface TaalRiyaazRoomProps {
   onSetLehraTimbre: (timbre: LehraTimbre) => void;
   onSetLehraRaga: (raga: LehraRagaId) => void;
   onOpenBandishStudio: () => void;
+  customPrakars?: ThekaPrakar[];
+  customEndings?: ThekaEnding[];
+  onSaveCustomPrakar?: (prakar: ThekaPrakar) => void;
+  onDeleteCustomPrakar?: (id: string) => void;
+  onSaveCustomEnding?: (ending: ThekaEnding) => void;
+  onDeleteCustomEnding?: (id: string) => void;
+  onSelectPrakarLaya?: (prakar: ThekaPrakar | null) => void;
+  onUnlockLaya?: () => void;
+  selectedEndingId?: string;
+  onSelectEndingId?: (id: string) => void;
+  onRequestEndWithTihai?: (ending: ThekaEnding) => void;
+  onCancelEnding?: () => void;
+  onAuditionEnding?: (ending: ThekaEnding) => void;
 }
 
 export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
@@ -100,14 +125,28 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   onSetLehraTimbre,
   onSetLehraRaga,
   onOpenBandishStudio,
+  customPrakars = [],
+  customEndings = [],
+  onSaveCustomPrakar,
+  onDeleteCustomPrakar,
+  onSaveCustomEnding,
+  onDeleteCustomEnding,
+  onSelectPrakarLaya,
+  onUnlockLaya,
+  selectedEndingId,
+  onSelectEndingId,
+  onRequestEndWithTihai,
+  onCancelEnding,
+  onAuditionEnding,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
-  const [rightPaneTab, setRightPaneTab] = useState<'prakars' | 'layakari' | 'lehra'>(
+  const [rightPaneTab, setRightPaneTab] = useState<'prakars' | 'endings' | 'layakari' | 'lehra'>(
     'prakars'
   );
+  const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
   const [selectedPrakarId, setSelectedPrakarId] = useState<string>('');
   const [selectedLayakariId, setSelectedLayakariId] = useState<LayakariId>('barabar');
   const [showSwaraStrip, setShowSwaraStrip] = useState<boolean>(true);
@@ -120,13 +159,48 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [customPattern, setCustomPattern] = useState<string>('3+4+4+4');
   const [customKhaliVibhagIdx, setCustomKhaliVibhagIdx] = useState<number>(3);
 
+  // Custom Form (Prakar) & Custom Ending Builders
+  const [customPrakarOpen, setCustomPrakarOpen] = useState<boolean>(false);
+  const [customPrakarName, setCustomPrakarName] = useState<string>('');
+  const [customPrakarBand, setCustomPrakarBand] = useState<LayaBand>('madhya');
+  const [customPrakarMinBpm, setCustomPrakarMinBpm] = useState<number>(60);
+  const [customPrakarMaxBpm, setCustomPrakarMaxBpm] = useState<number>(160);
+  const [customPrakarRecBpm, setCustomPrakarRecBpm] = useState<number>(100);
+  const [customPrakarBols, setCustomPrakarBols] = useState<string>('');
+
+  const [customEndingOpen, setCustomEndingOpen] = useState<boolean>(false);
+  const [customEndingName, setCustomEndingName] = useState<string>('');
+  const [customEndingKind, setCustomEndingKind] = useState<'tihai' | 'chakradar' | 'cadence'>('tihai');
+  const [customEndingBols, setCustomEndingBols] = useState<string>('DhaDha TiTa Dha DhaDha TiTa Dha DhaDha TiTa Dha');
+
   const prakarsForTaal = useMemo(
-    () => THEKA_PRAKARS.filter((p) => p.taalId === selectedTaal.id),
-    [selectedTaal.id]
+    () => [
+      ...customPrakars.filter((p) => p.taalId === selectedTaal.id),
+      ...THEKA_PRAKARS.filter((p) => p.taalId === selectedTaal.id),
+    ],
+    [customPrakars, selectedTaal.id]
+  );
+
+  const filteredPrakarsForTaal = useMemo(() => {
+    if (layaFilter === 'all') return prakarsForTaal;
+    return prakarsForTaal.filter(
+      (p) => getPrakarLayaMeta(p, selectedTaal).layaBand === layaFilter
+    );
+  }, [prakarsForTaal, layaFilter, selectedTaal]);
+
+  const endingsForTaal = useMemo(
+    () => [
+      ...customEndings.filter((e) => e.taalId === selectedTaal.id),
+      ...THEKA_ENDINGS.filter((e) => e.taalId === selectedTaal.id),
+    ],
+    [customEndings, selectedTaal.id]
   );
 
   const activePrakar: ThekaPrakar | undefined =
     prakarsForTaal.find((p) => p.id === selectedPrakarId) ?? prakarsForTaal[0];
+
+  const activeEnding: ThekaEnding | undefined =
+    endingsForTaal.find((e) => e.id === selectedEndingId) ?? endingsForTaal[0];
 
   const activeLayakari = LAYAKARI_BY_ID[selectedLayakariId];
 
@@ -206,6 +280,93 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
     onSaveCustomTaal(newTaal);
     onSelectTaal(newTaal);
     setCustomModalOpen(false);
+  };
+
+  const layaBandLabel = (band: LayaBand): string => {
+    switch (band) {
+      case 'vilambit':
+        return t.layaVilambit;
+      case 'madhya':
+        return t.layaMadhya;
+      case 'drut':
+        return t.layaDrut;
+      case 'ati_drut':
+        return t.layaAtiDrut;
+      case 'bhajan_laggi':
+        return t.layaBhajanLaggi;
+    }
+  };
+
+  const handleCreateCustomPrakar = () => {
+    if (!onSaveCustomPrakar || !customPrakarName.trim()) return;
+    const parsed = parseBulkBolLine(
+      customPrakarBols.trim() ||
+        selectedTaal.theka.map((c) => c.join('')).join(' ')
+    );
+    if (parsed.length === 0) return;
+    const cells: string[][] = Array.from({ length: selectedTaal.matras }, (_, i) =>
+      parsed[i] ?? selectedTaal.theka[i] ?? ['dha']
+    );
+    const min = Math.max(12, Math.min(420, customPrakarMinBpm));
+    const max = Math.max(min, Math.min(420, customPrakarMaxBpm));
+    const rec = Math.max(min, Math.min(max, customPrakarRecBpm));
+    const created: ThekaPrakar = {
+      id: `custom-prakar-${Date.now()}`,
+      taalId: selectedTaal.id,
+      layaBand: customPrakarBand,
+      bpmRange: { min, max, recommended: rec },
+      lockLayaRange: customPrakarBand === 'vilambit',
+      source: 'custom',
+      names: {
+        en: customPrakarName.trim(),
+        kn: customPrakarName.trim(),
+        hi: customPrakarName.trim(),
+      },
+      descriptions: {
+        en: `${layaBandLabel(customPrakarBand)} · ${min}–${max} BPM`,
+        kn: `${layaBandLabel(customPrakarBand)} · ${min}–${max} BPM`,
+        hi: `${layaBandLabel(customPrakarBand)} · ${min}–${max} BPM`,
+      },
+      cells,
+    };
+    onSaveCustomPrakar(created);
+    setSelectedPrakarId(created.id);
+    setCustomPrakarName('');
+    setCustomPrakarBols('');
+    setCustomPrakarOpen(false);
+    if (onSelectPrakarLaya) onSelectPrakarLaya(created);
+    onPlayTaalCells(
+      selectedTaal,
+      created.cells,
+      `${getTaalNameInScript(selectedTaal, script)} · ${created.names[script]}`
+    );
+  };
+
+  const handleCreateCustomEnding = () => {
+    if (!onSaveCustomEnding || !customEndingName.trim()) return;
+    const parsed = parseBulkBolLine(customEndingBols.trim());
+    if (parsed.length === 0) return;
+    const created: ThekaEnding = {
+      id: `custom-ending-${Date.now()}`,
+      taalId: selectedTaal.id,
+      kind: customEndingKind,
+      source: 'custom',
+      names: {
+        en: customEndingName.trim(),
+        kn: customEndingName.trim(),
+        hi: customEndingName.trim(),
+      },
+      descriptions: {
+        en: `${parsed.length}-matra custom ending landing on Sam (Beat 1).`,
+        kn: `${formatNumberInScript(parsed.length, 'kn')} ಮಾತ್ರೆಯ ಕಸ್ಟಮ್ ಸಮ್ ಮುಕ್ತಾಯ.`,
+        hi: `${formatNumberInScript(parsed.length, 'hi')} मात्रा का कस्टम सम समापन।`,
+      },
+      cells: parsed,
+    };
+    onSaveCustomEnding(created);
+    if (onSelectEndingId) onSelectEndingId(created.id);
+    setCustomEndingName('');
+    setCustomEndingOpen(false);
   };
 
   return (
@@ -529,7 +690,73 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </>
               )}
             </button>
+
+            {/* Radel Taalmala / Sunadamala DX Style 1-Tap "End with Tihai -> Sam" */}
+            {activeEnding && onRequestEndWithTihai && (
+              <button
+                type="button"
+                disabled={!isPlayingThisTaal}
+                onClick={() => {
+                  if (playbackState.pendingEnding?.active && onCancelEnding) {
+                    onCancelEnding();
+                  } else {
+                    onRequestEndWithTihai(activeEnding);
+                  }
+                }}
+                className={`w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-extrabold transition-all disabled:opacity-40 sm:col-span-2 md:col-span-1 ${scriptClass}`}
+                style={{
+                  backgroundColor: playbackState.pendingEnding?.active
+                    ? '#b45309'
+                    : 'var(--bg-elevated)',
+                  color: playbackState.pendingEnding?.active
+                    ? '#ffffff'
+                    : 'var(--accent-sam)',
+                  border: `1.5px solid ${
+                    playbackState.pendingEnding?.active ? '#b45309' : 'var(--accent-sam)'
+                  }`,
+                }}
+                title={activeEnding.names[script]}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span>
+                  {playbackState.pendingEnding?.active
+                    ? playbackState.pendingEnding.phase === 'playing_ending'
+                      ? t.endingPlayingBanner
+                      : `${t.endingCueCountdown(playbackState.pendingEnding.beatsUntilStart)} (${t.cancelEndingBtn})`
+                    : t.endWithTihaiBtn}
+                </span>
+              </button>
+            )}
           </div>
+
+          {/* Active Vilambit / Laya Tempo Guardrail Badge */}
+          {playbackState.layaLock && (
+            <div
+              className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: 'var(--accent-tali-soft)',
+                border: '1px solid var(--accent-tali)',
+              }}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Lock className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-tali)' }} />
+                <span className={`font-bold truncate ${scriptClass}`} style={{ color: 'var(--accent-tali)' }}>
+                  {playbackState.layaLock.label} ({playbackState.layaLock.min}–{playbackState.layaLock.max} BPM)
+                </span>
+              </div>
+              {onUnlockLaya && (
+                <button
+                  type="button"
+                  onClick={onUnlockLaya}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-white/80 dark:bg-black/30 shrink-0"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <Unlock className="w-3 h-3" />
+                  <span>{t.unlockLayaBtn}</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Dedicated 5-Layer Isolation Strip right below the Chakra */}
           <div
@@ -662,6 +889,25 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
 
               <button
                 type="button"
+                onClick={() => setRightPaneTab('endings')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                style={{
+                  backgroundColor:
+                    rightPaneTab === 'endings' ? 'var(--bg-surface)' : 'transparent',
+                  color:
+                    rightPaneTab === 'endings'
+                      ? 'var(--accent-sam)'
+                      : 'var(--text-secondary)',
+                }}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span>
+                  {t.tabEndings} ({formatNumberInScript(endingsForTaal.length, script)})
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setRightPaneTab('layakari')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
                 style={{
@@ -696,9 +942,200 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             </div>
           </div>
 
-          {/* Tab 1: All Prakars for Selected Taal + "Living Accompanist" Auto-Fill */}
+          {/* Tab 1: Laya-Categorized Prakars + Custom Form Builder + "Living Accompanist" Auto-Fill */}
           {rightPaneTab === 'prakars' && prakarsForTaal.length > 0 && (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
+              {/* Top Bar: Laya Band Filter Pills + "+ Custom Form" */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'all', label: t.layaAll },
+                      { id: 'vilambit', label: t.layaVilambit },
+                      { id: 'madhya', label: t.layaMadhya },
+                      { id: 'drut', label: t.layaDrut },
+                      { id: 'ati_drut', label: t.layaAtiDrut },
+                      { id: 'bhajan_laggi', label: t.layaBhajanLaggi },
+                    ] as const
+                  ).map((pill) => {
+                    const count =
+                      pill.id === 'all'
+                        ? prakarsForTaal.length
+                        : prakarsForTaal.filter(
+                            (p) => getPrakarLayaMeta(p, selectedTaal).layaBand === pill.id
+                          ).length;
+                    if (pill.id !== 'all' && count === 0) return null;
+                    const active = layaFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setLayaFilter(pill.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${scriptClass}`}
+                        style={{
+                          backgroundColor: active
+                            ? 'var(--accent-sam)'
+                            : 'var(--bg-elevated)',
+                          color: active ? '#ffffff' : 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {pill.label} ({formatNumberInScript(count, script)})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {onSaveCustomPrakar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomPrakarBols(
+                        selectedTaal.theka.map((c) => c.join('')).join(' ')
+                      );
+                      setCustomPrakarOpen((v) => !v);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--accent-tali-soft)',
+                      color: 'var(--accent-tali)',
+                      border: '1px solid var(--accent-tali)',
+                    }}
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{t.addCustomFormBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Custom Taal Form Inline Builder */}
+              {customPrakarOpen && (
+                <div
+                  className="rounded-xl p-3 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1.5px solid var(--accent-tali)',
+                  }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold" style={{ color: 'var(--accent-tali)' }}>
+                      {t.addCustomFormBtn} ({getTaalNameInScript(selectedTaal, script)})
+                    </span>
+                    <button type="button" onClick={() => setCustomPrakarOpen(false)}>
+                      <X className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={customPrakarName}
+                      onChange={(e) => setCustomPrakarName(e.target.value)}
+                      placeholder="Form Name (e.g. My Vilambit Ektaal)"
+                      className="rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    />
+                    <select
+                      value={customPrakarBand}
+                      onChange={(e) => {
+                        const b = e.target.value as LayaBand;
+                        setCustomPrakarBand(b);
+                        if (b === 'vilambit') {
+                          setCustomPrakarMinBpm(12);
+                          setCustomPrakarMaxBpm(55);
+                          setCustomPrakarRecBpm(30);
+                        } else if (b === 'ati_drut') {
+                          setCustomPrakarMinBpm(240);
+                          setCustomPrakarMaxBpm(420);
+                          setCustomPrakarRecBpm(300);
+                        } else if (b === 'drut') {
+                          setCustomPrakarMinBpm(140);
+                          setCustomPrakarMaxBpm(260);
+                          setCustomPrakarRecBpm(185);
+                        } else {
+                          setCustomPrakarMinBpm(60);
+                          setCustomPrakarMaxBpm(165);
+                          setCustomPrakarRecBpm(100);
+                        }
+                      }}
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <option value="vilambit">{t.layaVilambit} (Auto-Lock)</option>
+                      <option value="madhya">{t.layaMadhya}</option>
+                      <option value="drut">{t.layaDrut}</option>
+                      <option value="ati_drut">{t.layaAtiDrut}</option>
+                      <option value="bhajan_laggi">{t.layaBhajanLaggi}</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <label className="space-y-0.5">
+                      <span style={{ color: 'var(--text-muted)' }}>Min BPM</span>
+                      <input
+                        type="number"
+                        min={12}
+                        max={420}
+                        value={customPrakarMinBpm}
+                        onChange={(e) => setCustomPrakarMinBpm(Number(e.target.value))}
+                        className="w-full rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                        style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span style={{ color: 'var(--text-muted)' }}>Rec BPM</span>
+                      <input
+                        type="number"
+                        min={12}
+                        max={420}
+                        value={customPrakarRecBpm}
+                        onChange={(e) => setCustomPrakarRecBpm(Number(e.target.value))}
+                        className="w-full rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                        style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span style={{ color: 'var(--text-muted)' }}>Max BPM</span>
+                      <input
+                        type="number"
+                        min={12}
+                        max={420}
+                        value={customPrakarMaxBpm}
+                        onChange={(e) => setCustomPrakarMaxBpm(Number(e.target.value))}
+                        className="w-full rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                        style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={customPrakarBols}
+                    onChange={(e) => setCustomPrakarBols(e.target.value)}
+                    placeholder={`Enter ${selectedTaal.matras} beats (e.g. Dha Dhin Dhin Dha...)`}
+                    className="w-full rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateCustomPrakar}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+                    style={{ backgroundColor: 'var(--accent-sam)' }}
+                  >
+                    Save &amp; Play Form
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                   Living Accompanist Auto-Variation:
@@ -736,15 +1173,16 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {prakarsForTaal.map((prakar) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto pr-0.5">
+                {filteredPrakarsForTaal.map((prakar) => {
                   const isSel = activePrakar?.id === prakar.id;
+                  const meta = getPrakarLayaMeta(prakar, selectedTaal);
                   return (
-                    <button
+                    <div
                       key={prakar.id}
-                      type="button"
                       onClick={() => {
                         setSelectedPrakarId(prakar.id);
+                        if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
                         const nextCells =
                           selectedLayakariId === 'barabar'
                             ? prakar.cells
@@ -756,7 +1194,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                           onPlayTaalCells(selectedTaal, nextCells, lbl);
                         }
                       }}
-                      className={`text-left rounded-xl p-2.5 transition-all ${scriptClass}`}
+                      className={`text-left rounded-xl p-2.5 transition-all cursor-pointer ${scriptClass}`}
                       style={{
                         backgroundColor: isSel
                           ? 'var(--accent-sam-soft)'
@@ -766,13 +1204,29 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                         }`,
                       }}
                     >
-                      <div
-                        className="text-xs font-bold"
-                        style={{
-                          color: isSel ? 'var(--accent-sam)' : 'var(--text-primary)',
-                        }}
-                      >
-                        {prakar.names[script]}
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div
+                          className="text-xs font-bold leading-snug"
+                          style={{
+                            color: isSel ? 'var(--accent-sam)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {prakar.names[script]}
+                        </div>
+                        {prakar.source === 'custom' && onDeleteCustomPrakar && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteCustomPrakar(prakar.id);
+                            }}
+                            className="p-0.5 rounded opacity-70 hover:opacity-100 shrink-0"
+                            style={{ color: 'var(--accent-sam)' }}
+                            title="Delete Custom Form"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                       <div
                         className="text-[11px] mt-0.5 line-clamp-1"
@@ -780,7 +1234,226 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                       >
                         {prakar.descriptions[script]}
                       </div>
-                    </button>
+                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                        <span
+                          className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--accent-tali)',
+                          }}
+                        >
+                          {meta.lockLayaRange && <Lock className="w-2.5 h-2.5" />}
+                          <span>
+                            {layaBandLabel(meta.layaBand)} · {meta.bpmRange.min}–{meta.bpmRange.max}
+                          </span>
+                        </span>
+                        {prakar.source && (
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              color: 'var(--text-muted)',
+                            }}
+                          >
+                            {prakar.source === 'guru'
+                              ? 'Guru Notes'
+                              : prakar.source === 'custom'
+                                ? 'Custom'
+                                : 'Classical'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 1b: Radel-Style Per-Taal Endings (Tihai / Chakradar / Sam Cadence) */}
+          {rightPaneTab === 'endings' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                  Select your preferred Sam Ending — then tap{' '}
+                  <strong>{t.endWithTihaiBtn}</strong> anytime while playing to land squarely on Beat 1 (Sam).
+                </p>
+                {onSaveCustomEnding && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomEndingOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--accent-tali-soft)',
+                      color: 'var(--accent-tali)',
+                      border: '1px solid var(--accent-tali)',
+                    }}
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{t.addCustomEndingBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {customEndingOpen && (
+                <div
+                  className="rounded-xl p-3 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1.5px solid var(--accent-tali)',
+                  }}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={customEndingName}
+                      onChange={(e) => setCustomEndingName(e.target.value)}
+                      placeholder="Ending Name (e.g. Fast Bhajan Sam Tihai)"
+                      className="rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    />
+                    <select
+                      value={customEndingKind}
+                      onChange={(e) =>
+                        setCustomEndingKind(e.target.value as 'tihai' | 'chakradar' | 'cadence')
+                      }
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <option value="tihai">Tihai</option>
+                      <option value="chakradar">Chakradar</option>
+                      <option value="cadence">Soft Sam Cadence</option>
+                    </select>
+                  </div>
+                  <input
+                    type="text"
+                    value={customEndingBols}
+                    onChange={(e) => setCustomEndingBols(e.target.value)}
+                    placeholder="Bols (last stroke = Sam, e.g. DhaDha TiTa Dha DhaDha TiTa Dha DhaDha TiTa Dha)"
+                    className="w-full rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateCustomEnding}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+                    style={{ backgroundColor: 'var(--accent-sam)' }}
+                  >
+                    Save Custom Ending
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {endingsForTaal.map((ending) => {
+                  const isSel = activeEnding?.id === ending.id;
+                  const cueInfo = computeEndingTriggerStep(
+                    0,
+                    selectedTaal.matras,
+                    ending.cells.length
+                  );
+                  return (
+                    <div
+                      key={ending.id}
+                      onClick={() => onSelectEndingId && onSelectEndingId(ending.id)}
+                      className={`rounded-xl p-3 space-y-2 cursor-pointer transition-all ${scriptClass}`}
+                      style={{
+                        backgroundColor: isSel
+                          ? 'var(--accent-sam-soft)'
+                          : 'var(--bg-elevated)',
+                        border: `1.5px solid ${
+                          isSel ? 'var(--accent-sam)' : 'var(--border-subtle)'
+                        }`,
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div
+                          className="text-xs font-bold leading-snug"
+                          style={{
+                            color: isSel ? 'var(--accent-sam)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {ending.names[script]}
+                        </div>
+                        {ending.source === 'custom' && onDeleteCustomEnding && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteCustomEnding(ending.id);
+                            }}
+                            className="p-0.5 rounded opacity-70 hover:opacity-100 shrink-0"
+                            style={{ color: 'var(--accent-sam)' }}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {ending.descriptions[script]}
+                      </p>
+                      <div
+                        className={`text-[11px] font-semibold px-2 py-1 rounded-lg ${scriptClass}`}
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {ending.cells
+                          .map((c) => c.map((tok) => renderBol(tok, script)).join(''))
+                          .join(' · ')}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                        <span className="text-[10px] font-bold" style={{ color: 'var(--accent-tali)' }}>
+                          Cues at Matra {formatNumberInScript(cueInfo.neededStartMatra, script)} → Sam
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {onAuditionEnding && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onAuditionEnding(ending);
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10.5px] font-bold"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              ▶ {t.auditionEndingBtn}
+                            </button>
+                          )}
+                          {isPlayingThisTaal && onRequestEndWithTihai && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (onSelectEndingId) onSelectEndingId(ending.id);
+                                onRequestEndWithTihai(ending);
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10.5px] font-bold text-white"
+                              style={{ backgroundColor: 'var(--accent-sam)' }}
+                            >
+                              {t.endWithTihaiBtn}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

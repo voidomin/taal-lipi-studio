@@ -206,6 +206,25 @@ export interface StudioTranslations {
   legendDayan: string;
   legendBayan: string;
   legendClosed: string;
+
+  // V7 Taal Forms, Laya Guardrails, Endings & Custom Builders
+  layaAll: string;
+  layaVilambit: string;
+  layaMadhya: string;
+  layaDrut: string;
+  layaAtiDrut: string;
+  layaBhajanLaggi: string;
+  tabEndings: string;
+  endWithTihaiBtn: string;
+  cancelEndingBtn: string;
+  endingCueCountdown: (beats: number) => string;
+  endingPlayingBanner: string;
+  keepTanpuraOnEnd: string;
+  layaLockedBadge: string;
+  unlockLayaBtn: string;
+  addCustomFormBtn: string;
+  addCustomEndingBtn: string;
+  auditionEndingBtn: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -414,6 +433,24 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     legendDayan: 'Dayan (Na/Tin)',
     legendBayan: 'Bayan (Ge/Ga)',
     legendClosed: 'Closed (Ti/Te/Ke)',
+
+    layaAll: 'All Forms',
+    layaVilambit: 'Vilambit',
+    layaMadhya: 'Madhya',
+    layaDrut: 'Drut',
+    layaAtiDrut: 'Ati-Drut (300+)',
+    layaBhajanLaggi: 'Bhajan / Laggi',
+    tabEndings: 'Endings (Tihai → Sam)',
+    endWithTihaiBtn: 'End w/ Tihai → Sam',
+    cancelEndingBtn: 'Cancel End',
+    endingCueCountdown: (beats) => `Tihai in ${beats}…`,
+    endingPlayingBanner: 'Resolving to Sam…',
+    keepTanpuraOnEnd: 'Keep Tanpura after Sam',
+    layaLockedBadge: 'Laya Lock',
+    unlockLayaBtn: 'Unlock BPM',
+    addCustomFormBtn: '+ Custom Form',
+    addCustomEndingBtn: '+ Custom Ending',
+    auditionEndingBtn: 'Preview Ending',
   },
 
   kn: {
@@ -621,6 +658,24 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     legendDayan: 'ದಾಯನ್ (ನಾ/ತಿನ್)',
     legendBayan: 'ಬಾಯನ್ (ಗೆ/ಗ)',
     legendClosed: 'ಮುಚ್ಚಿದ ಏಟು (ತಿ/ತೆ/ಕೆ)',
+
+    layaAll: 'ಎಲ್ಲಾ ಪ್ರಕಾರಗಳು',
+    layaVilambit: 'ವಿಲಂಬಿತ್',
+    layaMadhya: 'ಮಧ್ಯ',
+    layaDrut: 'ದ್ರುತ್',
+    layaAtiDrut: 'ಅತಿ-ದ್ರುತ್ (300+)',
+    layaBhajanLaggi: 'ಭಜನ್ / ಲಗ್ಗಿ',
+    tabEndings: 'ಮುಕ್ತಾಯ (ತಿಹಾಯಿ → ಸಮ್)',
+    endWithTihaiBtn: 'ತಿಹಾಯಿ ಮುಕ್ತಾಯ → ಸಮ್',
+    cancelEndingBtn: 'ರದ್ದುಗೊಳಿಸಿ',
+    endingCueCountdown: (beats) => `${beats} ಮಾತ್ರೆಯಲ್ಲಿ ತಿಹಾಯಿ…`,
+    endingPlayingBanner: 'ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯ…',
+    keepTanpuraOnEnd: 'ಸಮ್ ನಂತರ ತಾನ್‌ಪುರ ಉಳಿಸಿ',
+    layaLockedBadge: 'ಲಯ ಮಿತಿ',
+    unlockLayaBtn: 'BPM ಅನ್‌ಲಾಕ್',
+    addCustomFormBtn: '+ ಹೊಸ ಪ್ರಕಾರ',
+    addCustomEndingBtn: '+ ಹೊಸ ಮುಕ್ತಾಯ',
+    auditionEndingBtn: 'ಮುಕ್ತಾಯ ಕೇಳಿ',
   },
 
   hi: {
@@ -828,6 +883,24 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     legendDayan: 'दायाँ (ना/तिन)',
     legendBayan: 'बायाँ (गे/ग)',
     legendClosed: 'बंद बोल (ति/ते/के)',
+
+    layaAll: 'सभी प्रकार',
+    layaVilambit: 'विलंबित',
+    layaMadhya: 'मध्य',
+    layaDrut: 'द्रुत',
+    layaAtiDrut: 'अति-द्रुत (300+)',
+    layaBhajanLaggi: 'भजन / लग्गी',
+    tabEndings: 'समापन (तिहाई → सम)',
+    endWithTihaiBtn: 'तिहाई समापन → सम',
+    cancelEndingBtn: 'रद्द करें',
+    endingCueCountdown: (beats) => `${beats} मात्रा में तिहाई…`,
+    endingPlayingBanner: 'सम पर समाप्ति…',
+    keepTanpuraOnEnd: 'सम के बाद तानपुरा चालू रखें',
+    layaLockedBadge: 'लय सीमा',
+    unlockLayaBtn: 'BPM अनलॉक',
+    addCustomFormBtn: '+ नया प्रकार',
+    addCustomEndingBtn: '+ नया समापन',
+    auditionEndingBtn: 'समापन सुनें',
   },
 };
 

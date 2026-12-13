@@ -23,7 +23,13 @@ import {
   decodeCompositionFromShareParam,
   encodeCompositionToShareUrl,
 } from './core/share/bandishShareUrl';
-import { ComposedKaydaPreset } from './core/taals/prakarsAndRepertoire';
+import {
+  ComposedKaydaPreset,
+  getPrakarLayaMeta,
+  THEKA_ENDINGS,
+  ThekaEnding,
+  ThekaPrakar,
+} from './core/taals/prakarsAndRepertoire';
 import {
   getAllTaals,
   getTaalNameInScript,
@@ -193,6 +199,9 @@ export const App: React.FC = () => {
   );
 
   const customTaals = useLiveQuery(() => db.customTaals.toArray(), []);
+  const customPrakars = useLiveQuery(() => db.customPrakars.toArray(), []) ?? [];
+  const customEndings = useLiveQuery(() => db.customEndings.toArray(), []) ?? [];
+  const [selectedEndingByTaal, setSelectedEndingByTaal] = useState<Record<string, string>>({});
   const allTaals = useMemo(() => getAllTaals(customTaals ?? []), [customTaals]);
 
   const selectedTaal: TaalDefinition =
@@ -200,9 +209,70 @@ export const App: React.FC = () => {
     allTaals.find((x) => x.id === selectedTaalId) ??
     TAALS[0];
 
+  const activeDefaultEnding: ThekaEnding | undefined = useMemo(() => {
+    const forTaal = [
+      ...customEndings.filter((e) => e.taalId === selectedTaal.id),
+      ...THEKA_ENDINGS.filter((e) => e.taalId === selectedTaal.id),
+    ];
+    const selId = selectedEndingByTaal[selectedTaal.id];
+    return forTaal.find((e) => e.id === selId) ?? forTaal[0];
+  }, [customEndings, selectedTaal.id, selectedEndingByTaal]);
+
+  const handleSelectPrakarLaya = useCallback(
+    (prakar: ThekaPrakar | null) => {
+      if (!prakar) {
+        riyaazEngine.setLayaLock(null);
+        return;
+      }
+      const meta = getPrakarLayaMeta(prakar, selectedTaal);
+      if (meta.lockLayaRange) {
+        const bandLabel =
+          meta.layaBand === 'vilambit' ? t.layaVilambit : t.layaLockedBadge;
+        riyaazEngine.setLayaLock(
+          {
+            min: meta.bpmRange.min,
+            max: meta.bpmRange.max,
+            label: bandLabel,
+          },
+          meta.bpmRange.recommended
+        );
+      } else {
+        riyaazEngine.setLayaLock(null, meta.bpmRange.recommended);
+      }
+    },
+    [selectedTaal, t.layaVilambit, t.layaLockedBadge]
+  );
+
+  const handleUnlockLaya = useCallback(() => {
+    riyaazEngine.setLayaLock(null);
+    showToast(`✓ ${t.unlockLayaBtn}`);
+  }, [showToast, t.unlockLayaBtn]);
+
+  const handleRequestEndWithTihai = useCallback(
+    (ending: ThekaEnding, keepTanpura = role === 'vocal') => {
+      if (!playbackState.isPlaying) {
+        showToast('Start playback first, then tap End w/ Tihai → Sam');
+        return;
+      }
+      riyaazEngine.requestEndWithTihai(
+        ending.cells,
+        ending.names[script],
+        keepTanpura
+      );
+      showToast(`⏳ ${ending.names[script]} → Sam`);
+    },
+    [playbackState.isPlaying, role, script, showToast]
+  );
+
   useEffect(() => {
     riyaazEngine.configureTaal(selectedTaal, null);
   }, [selectedTaal]);
+
+  useEffect(() => {
+    if (workspace === 'bandish_studio') {
+      riyaazEngine.setLayaLock(null);
+    }
+  }, [workspace]);
 
   const allCompositions = useLiveQuery(
     () => db.compositions.orderBy('updatedAt').reverse().toArray(),
@@ -879,6 +949,7 @@ export const App: React.FC = () => {
             playbackState={playbackState}
             onSelectTaal={(newTaal) => {
               riyaazEngine.stop();
+              riyaazEngine.setLayaLock(null);
               riyaazEngine.setLoopRange(null);
               setSelectedTaalId(newTaal.id);
               const firstInTaal = allCompositions?.find((c) => c.taalId === newTaal.id);
@@ -904,6 +975,18 @@ export const App: React.FC = () => {
             onSetSwarmandalMode={(m) => riyaazEngine.setSwarmandalMode(m)}
             onStrumSwarmandal={() => riyaazEngine.strumSwarmandalNow()}
             onSetManjeera={(en) => riyaazEngine.setManjeeraEnabled(en)}
+            customPrakars={customPrakars}
+            customEndings={customEndings}
+            onSelectPrakarLaya={handleSelectPrakarLaya}
+            onUnlockLaya={handleUnlockLaya}
+            selectedEndingId={activeDefaultEnding?.id}
+            onSelectEndingId={(eid) =>
+              setSelectedEndingByTaal((prev) => ({ ...prev, [selectedTaal.id]: eid }))
+            }
+            onRequestEndWithTihai={(ed, keepTanpura) =>
+              handleRequestEndWithTihai(ed, keepTanpura)
+            }
+            onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
           />
         )}
 
@@ -915,6 +998,7 @@ export const App: React.FC = () => {
             playbackState={playbackState}
             onSelectTaal={(newTaal) => {
               riyaazEngine.stop();
+              riyaazEngine.setLayaLock(null);
               riyaazEngine.setLoopRange(null);
               setSelectedTaalId(newTaal.id);
               const firstInTaal = allCompositions?.find((c) => c.taalId === newTaal.id);
@@ -953,6 +1037,34 @@ export const App: React.FC = () => {
             onSetLehraTimbre={(timbre) => riyaazEngine.setLehraTimbre(timbre)}
             onSetLehraRaga={(raga) => riyaazEngine.setLehraRaga(raga)}
             onOpenBandishStudio={() => void handleOpenBandishStudio()}
+            customPrakars={customPrakars}
+            customEndings={customEndings}
+            onSaveCustomPrakar={(pr) => {
+              void compositionRepo.saveCustomPrakar(pr);
+              showToast(`✓ Saved custom form: ${pr.names[script]}`);
+            }}
+            onDeleteCustomPrakar={(id) => void compositionRepo.deleteCustomPrakar(id)}
+            onSaveCustomEnding={(ed) => {
+              void compositionRepo.saveCustomEnding(ed);
+              showToast(`✓ Saved custom ending: ${ed.names[script]}`);
+            }}
+            onDeleteCustomEnding={(id) => void compositionRepo.deleteCustomEnding(id)}
+            onSelectPrakarLaya={handleSelectPrakarLaya}
+            onUnlockLaya={handleUnlockLaya}
+            selectedEndingId={activeDefaultEnding?.id}
+            onSelectEndingId={(eid) =>
+              setSelectedEndingByTaal((prev) => ({ ...prev, [selectedTaal.id]: eid }))
+            }
+            onRequestEndWithTihai={(ed) => handleRequestEndWithTihai(ed, false)}
+            onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
+            onAuditionEnding={(ed) =>
+              riyaazEngine.playSectionNow(
+                selectedTaal,
+                ed.cells,
+                ed.id,
+                `${ed.names[script]} (Sam Ending)`
+              )
+            }
           />
         )}
 
@@ -1147,6 +1259,13 @@ export const App: React.FC = () => {
           setCoachSubTab('strokes');
           setWorkspace('tools_hub');
         }}
+        onUnlockLaya={handleUnlockLaya}
+        onTriggerDefaultEnding={
+          activeDefaultEnding
+            ? () => handleRequestEndWithTihai(activeDefaultEnding, role === 'vocal')
+            : undefined
+        }
+        onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
       />
     </div>
   );

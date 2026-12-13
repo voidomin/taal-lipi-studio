@@ -1,5 +1,9 @@
 import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
-import { THEKA_PRAKARS } from '../core/taals/prakarsAndRepertoire';
+import {
+  computeEndingTriggerStep,
+  getPrakarLayaMeta,
+  THEKA_PRAKARS,
+} from '../core/taals/prakarsAndRepertoire';
 import { AngMarker, getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { compositionRepo, db } from '../db/repository';
 import { CompositionSection, TablaComposition } from '../db/schema';
@@ -45,6 +49,21 @@ export interface SoloQueueItem {
   cells: string[][];
 }
 
+export interface LayaLockConstraint {
+  min: number;
+  max: number;
+  label: string;
+}
+
+export interface PendingEndingState {
+  active: boolean;
+  label: string;
+  phase: 'queued' | 'playing_ending';
+  beatsUntilStart: number;
+  beatsRemainingTotal: number;
+  keepTanpura: boolean;
+}
+
 export interface PlaybackState {
   isPlaying: boolean;
   isCountingIn: boolean;
@@ -87,6 +106,8 @@ export interface PlaybackState {
   speedTrainer: SpeedTrainerConfig;
   gapTrainer: GapTrainerConfig;
   inGapCycle: boolean;
+  layaLock: LayaLockConstraint | null;
+  pendingEnding: PendingEndingState | null;
 }
 
 type StateListener = (state: PlaybackState) => void;
@@ -141,6 +162,16 @@ export class RiyaazAudioEngine {
   private runStartedAtMs = 0;
   private runMaxBpm = 0;
 
+  private activeEnding: {
+    cells: string[][];
+    label: string;
+    keepTanpura: boolean;
+    triggerStep: number | null;
+    cursor: number;
+    stopScheduled: boolean;
+  } | null = null;
+  private endingStopTimer: number | null = null;
+
   private state: PlaybackState = {
     isPlaying: false,
     isCountingIn: false,
@@ -192,6 +223,8 @@ export class RiyaazAudioEngine {
       muteAvartans: 2,
     },
     inGapCycle: false,
+    layaLock: null,
+    pendingEnding: null,
   };
 
   constructor() {
@@ -204,7 +237,7 @@ export class RiyaazAudioEngine {
       const raw = localStorage.getItem(STUDIO_PREFS_STORAGE_KEY);
       if (!raw) return;
       const p = JSON.parse(raw) as Partial<PlaybackState>;
-      if (typeof p.bpm === 'number') this.state.bpm = Math.max(20, Math.min(360, Math.round(p.bpm)));
+      if (typeof p.bpm === 'number') this.state.bpm = Math.max(12, Math.min(420, Math.round(p.bpm)));
       if (typeof p.pitch === 'string') this.state.pitch = p.pitch;
       if (typeof p.fineTuneCents === 'number') {
         this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(p.fineTuneCents)));
@@ -826,11 +859,75 @@ export class RiyaazAudioEngine {
   }
 
   public setBpm(bpm: number) {
-    this.state.bpm = Math.max(20, Math.min(360, Math.round(bpm)));
+    const lock = this.state.layaLock;
+    const minBpm = lock ? Math.max(12, lock.min) : 12;
+    const maxBpm = lock ? Math.min(420, lock.max) : 420;
+    this.state.bpm = Math.max(minBpm, Math.min(maxBpm, Math.round(bpm)));
     if (this.state.isPlaying) {
       this.runMaxBpm = Math.max(this.runMaxBpm, this.state.bpm);
     }
     this.emit();
+  }
+
+  public setLayaLock(lock: LayaLockConstraint | null, recommendedBpm?: number) {
+    this.state.layaLock = lock ? { ...lock } : null;
+    if (typeof recommendedBpm === 'number') {
+      const minBpm = lock ? Math.max(12, lock.min) : 12;
+      const maxBpm = lock ? Math.min(420, lock.max) : 420;
+      this.state.bpm = Math.max(minBpm, Math.min(maxBpm, Math.round(recommendedBpm)));
+    } else if (lock) {
+      this.state.bpm = Math.max(
+        Math.max(12, lock.min),
+        Math.min(Math.min(420, lock.max), this.state.bpm)
+      );
+    }
+    this.emit();
+  }
+
+  public requestEndWithTihai(
+    endingCells: string[][],
+    label: string,
+    keepTanpura = true
+  ) {
+    if (!this.state.isPlaying || !this.taal || endingCells.length === 0) return;
+    if (this.endingStopTimer !== null) {
+      clearTimeout(this.endingStopTimer);
+      this.endingStopTimer = null;
+    }
+    const { triggerStep, waitBeats } = computeEndingTriggerStep(
+      this.scheduledMatraIdx,
+      this.taal.matras,
+      endingCells.length
+    );
+    this.activeEnding = {
+      cells: endingCells.map((c) => [...c]),
+      label,
+      keepTanpura,
+      triggerStep,
+      cursor: 0,
+      stopScheduled: false,
+    };
+    this.state.pendingEnding = {
+      active: true,
+      label,
+      phase: waitBeats === 0 ? 'playing_ending' : 'queued',
+      beatsUntilStart: waitBeats,
+      beatsRemainingTotal: waitBeats + endingCells.length,
+      keepTanpura,
+    };
+    this.emit();
+  }
+
+  public cancelEndWithTihai() {
+    this.activeEnding = null;
+    if (this.endingStopTimer !== null) {
+      clearTimeout(this.endingStopTimer);
+      this.endingStopTimer = null;
+    }
+    if (this.state.pendingEnding) {
+      this.state.pendingEnding = null;
+      this.emit();
+    }
   }
 
   public setDayanVolume(vol: number) {
@@ -1033,6 +1130,12 @@ export class RiyaazAudioEngine {
     this.lastBayanOpenTime = -10;
     this.runStartedAtMs = Date.now();
     this.runMaxBpm = this.state.bpm;
+    this.activeEnding = null;
+    this.state.pendingEnding = null;
+    if (this.endingStopTimer !== null) {
+      clearTimeout(this.endingStopTimer);
+      this.endingStopTimer = null;
+    }
     this.nextMatraTime = this.ctx.currentTime + 0.05;
 
     this.schedulerTimer = window.setInterval(() => this.schedulerTick(), 22);
@@ -1054,6 +1157,12 @@ export class RiyaazAudioEngine {
     this.state.countInBeat = 0;
     this.state.currentMatra = 0;
     this.state.currentSubBeat = 0;
+    this.activeEnding = null;
+    this.state.pendingEnding = null;
+    if (this.endingStopTimer !== null) {
+      clearTimeout(this.endingStopTimer);
+      this.endingStopTimer = null;
+    }
 
     if (this.schedulerTimer !== null) {
       clearInterval(this.schedulerTimer);
@@ -1110,6 +1219,8 @@ export class RiyaazAudioEngine {
         continue;
       }
 
+      if (this.activeEnding?.stopScheduled) break;
+
       const taalLen = this.taal.matras;
       let bolTokens: string[] = ['avagraha'];
       let matraInTaal = (this.scheduledMatraIdx % taalLen) + 1;
@@ -1118,7 +1229,34 @@ export class RiyaazAudioEngine {
 
       const avartan = Math.floor(this.scheduledMatraIdx / taalLen) + 1;
 
-      if (this.state.mode === 'solo_sequence') {
+      const ending = this.activeEnding;
+      const inActiveEndingNow =
+        Boolean(ending) &&
+        ending!.triggerStep !== null &&
+        this.scheduledMatraIdx >= ending!.triggerStep;
+
+      if (inActiveEndingNow && ending) {
+        bolTokens = ending.cells[ending.cursor] ?? ['dha'];
+        activeLbl = ending.label;
+        const isFinalSamStroke = ending.cursor === ending.cells.length - 1;
+        ending.cursor += 1;
+        if (isFinalSamStroke) {
+          ending.stopScheduled = true;
+          const keepTanpuraOnFinish = ending.keepTanpura;
+          const holdSec = Math.max(0.55, Math.min(1.6, matraDuration * 0.95));
+          const stopDelayMs = Math.max(
+            20,
+            (this.nextMatraTime + holdSec - this.ctx.currentTime) * 1000
+          );
+          this.endingStopTimer = window.setTimeout(() => {
+            const hadTanpura = this.state.tanpuraOn;
+            this.stop();
+            if (!keepTanpuraOnFinish && hadTanpura) {
+              this.toggleTanpura();
+            }
+          }, stopDelayMs);
+        }
+      } else if (this.state.mode === 'solo_sequence') {
         const item = this.soloQueue[this.soloQueueIdx];
         if (!item) break;
         bolTokens = item.cells[this.soloCellCursor] ?? ['avagraha'];
@@ -1137,14 +1275,22 @@ export class RiyaazAudioEngine {
             ? this.sectionCells
             : this.thekaOverrideCells ?? this.taal.theka;
 
-        // "Living Accompanist" Auto-Prakar Fill on every Nth cycle (e.g. every 4 or 8 Avartans)!
+        // "Living Accompanist" Auto-Prakar Fill on every Nth cycle (filtered safely by active BPM!)
         if (
           this.state.mode === 'theka' &&
           this.state.autoPrakarCycleEvery > 0 &&
           avartan % this.state.autoPrakarCycleEvery === 0 &&
           !this.state.loopRange
         ) {
-          const prakars = THEKA_PRAKARS.filter((p) => p.taalId === this.taal!.id);
+          const allForTaal = THEKA_PRAKARS.filter((p) => p.taalId === this.taal!.id);
+          const layaMatched = allForTaal.filter((p) => {
+            const meta = getPrakarLayaMeta(p, this.taal!);
+            return (
+              this.state.bpm >= meta.bpmRange.min - 15 &&
+              this.state.bpm <= meta.bpmRange.max + 20
+            );
+          });
+          const prakars = layaMatched.length > 1 ? layaMatched : allForTaal;
           if (prakars.length > 1) {
             const fillIdx =
               1 +
@@ -1176,23 +1322,29 @@ export class RiyaazAudioEngine {
       const muteCyc = Math.max(1, this.state.gapTrainer.muteAvartans);
       const spanCyc = playCyc + muteCyc;
       const isGapMuteNow =
+        !inActiveEndingNow &&
         this.state.gapTrainer.enabled &&
         (avartan - 1) % spanCyc >= playCyc;
 
       if (
         matraInTaal === 1 &&
         this.scheduledMatraIdx > 0 &&
-        this.state.speedTrainer.enabled
+        this.state.speedTrainer.enabled &&
+        !this.activeEnding
       ) {
         this.completedAvartansInRun += 1;
+        const capBpm = Math.min(
+          this.state.speedTrainer.targetBpm,
+          this.state.layaLock ? this.state.layaLock.max : 420
+        );
         if (
           this.completedAvartansInRun %
             Math.max(1, this.state.speedTrainer.everyAvartans) ===
             0 &&
-          this.state.bpm < this.state.speedTrainer.targetBpm
+          this.state.bpm < capBpm
         ) {
           this.state.bpm = Math.min(
-            this.state.speedTrainer.targetBpm,
+            capBpm,
             this.state.bpm + this.state.speedTrainer.stepBpm
           );
           this.runMaxBpm = Math.max(this.runMaxBpm, this.state.bpm);
@@ -1218,6 +1370,23 @@ export class RiyaazAudioEngine {
         isGapMuteNow
       );
 
+      const capEnding = this.activeEnding;
+      const capStepIdx = this.scheduledMatraIdx;
+      const capPendingSnapshot: PendingEndingState | null =
+        capEnding && capEnding.triggerStep !== null
+          ? {
+              active: true,
+              label: capEnding.label,
+              phase: capStepIdx >= capEnding.triggerStep ? 'playing_ending' : 'queued',
+              beatsUntilStart: Math.max(0, capEnding.triggerStep - capStepIdx),
+              beatsRemainingTotal: Math.max(
+                0,
+                capEnding.triggerStep + capEnding.cells.length - capStepIdx
+              ),
+              keepTanpura: capEnding.keepTanpura,
+            }
+          : null;
+
       // Sub-beat Karaoke UI highlights!
       const safeSubCount = Math.max(1, bolTokens.length);
       const subDurSec = matraDuration / safeSubCount;
@@ -1241,6 +1410,9 @@ export class RiyaazAudioEngine {
           this.state.activeSectionId = capSecId;
           this.state.activeLabel = capLbl;
           this.state.inGapCycle = capGap;
+          if (this.activeEnding) {
+            this.state.pendingEnding = capPendingSnapshot;
+          }
           this.emit();
         }, delayMs);
         this.uiTimers.push(tid);
@@ -1351,15 +1523,18 @@ export class RiyaazAudioEngine {
         this.triggerBolSequence(t, subDuration, rawTok, accent);
       }
 
-      if (this.state.padhantEnabled && this.state.padhantVolume > 0.01) {
+      // Clarity Guard at Ati-Drut (260–420 BPM): speak beat-head clearly instead of overlapping sub-syllables
+      const allowPadhantHere = this.state.bpm < 260 || idx === 0;
+      if (allowPadhantHere && this.state.padhantEnabled && this.state.padhantVolume > 0.01) {
+        const speedAtten = this.state.bpm >= 260 ? 0.72 : 1.0;
         this.padhant.schedulePadhantBol(
           this.ctx!,
           this.dryBus!,
           t,
-          subDuration,
+          Math.max(subDuration, 0.14),
           rawTok,
           this.state.padhantVoice,
-          this.state.padhantVolume * accent
+          this.state.padhantVolume * accent * speedAtten
         );
       }
     });
@@ -1674,10 +1849,13 @@ export class RiyaazAudioEngine {
   ) {
     if (!this.ctx || !this.dryBus || !this.convolver || gainVal <= 0.003) return;
 
+    const isAtiDrut = this.state.bpm >= 240;
+    const chokeTc = isAtiDrut ? 0.005 : 0.012;
+
     if (chokeGroup === 'dayan_closed' && this.activeOpenDayanGain) {
       try {
         this.activeOpenDayanGain.gain.cancelScheduledValues(time);
-        this.activeOpenDayanGain.gain.setTargetAtTime(0.0001, time, 0.012);
+        this.activeOpenDayanGain.gain.setTargetAtTime(0.0001, time, chokeTc);
       } catch {
         // Ignore
       }
@@ -1685,7 +1863,7 @@ export class RiyaazAudioEngine {
     } else if (chokeGroup === 'bayan_closed' && this.activeOpenBayanGain) {
       try {
         this.activeOpenBayanGain.gain.cancelScheduledValues(time);
-        this.activeOpenBayanGain.gain.setTargetAtTime(0.0001, time, 0.015);
+        this.activeOpenBayanGain.gain.setTargetAtTime(0.0001, time, isAtiDrut ? 0.006 : 0.015);
       } catch {
         // Ignore
       }
@@ -1703,16 +1881,16 @@ export class RiyaazAudioEngine {
       src.buffer = picked.buffer;
       src.detune.setValueAtTime(picked.detuneCents, time);
 
-      // Phrase-Aware Bayan Meend / Gumak!
-      // When two open Bayan hits occur within 0.65s (e.g. Dha-Dha or Ge-Ge),
-      // glide wrist pressure upward (+140 cents) and back down like a real Ustad!
-      if (chokeGroup === 'bayan_open') {
+      // Phrase-Aware Bayan Meend / Gumak (disabled above 220 BPM so fast strokes stay punchy)
+      if (chokeGroup === 'bayan_open' && this.state.bpm < 220) {
         const dt = time - this.lastBayanOpenTime;
         if (dt > 0.04 && dt < 0.65) {
           src.detune.setValueAtTime(picked.detuneCents - 35, time);
           src.detune.linearRampToValueAtTime(picked.detuneCents + 145, time + 0.14);
           src.detune.exponentialRampToValueAtTime(0.01, time + 0.42);
         }
+        this.lastBayanOpenTime = time;
+      } else if (chokeGroup === 'bayan_open') {
         this.lastBayanOpenTime = time;
       }
     } else {
@@ -1740,6 +1918,17 @@ export class RiyaazAudioEngine {
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(Math.min(1.3, gainVal), time);
+
+    // Ati-Drut Anti-Mud Tail Shaping (240–420 BPM): gently damp bass/open ring before the next fast beat
+    if (isAtiDrut && (chokeGroup === 'bayan_open' || chokeGroup === 'dayan_open')) {
+      const beatSec = 60 / Math.max(240, this.state.bpm);
+      const sustainEnd = time + Math.max(0.075, beatSec * 1.05);
+      try {
+        g.gain.setTargetAtTime(0.0001, sustainEnd, chokeGroup === 'bayan_open' ? 0.028 : 0.032);
+      } catch {
+        // Ignore
+      }
+    }
 
     if (chokeGroup === 'dayan_open') {
       this.activeOpenDayanGain = g;

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Bell,
+  Flag,
+  Lock,
   Mic,
   MicOff,
   Music2,
@@ -9,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Square,
+  Unlock,
   Volume2,
 } from 'lucide-react';
 import { PlaybackState } from '../../audio/riyaazEngine';
@@ -27,14 +30,18 @@ import {
   vocalPitchMonitor,
   VocalPitchReading,
 } from '../../audio/vocalPitchMonitor';
-import { UI_STRINGS } from '../../core/i18n/i18n';
+import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import {
   LEHRA_RAGA_LIST,
   LehraRagaId,
 } from '../../core/lehras/lehraCompositions';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import {
+  getPrakarLayaMeta,
+  LayaBand,
+  THEKA_ENDINGS,
   THEKA_PRAKARS,
+  ThekaEnding,
   ThekaPrakar,
 } from '../../core/taals/prakarsAndRepertoire';
 import { getTaalNameInScript, TaalDefinition } from '../../core/taals/taals';
@@ -60,6 +67,14 @@ interface VocalRiyaazStageProps {
   onSetSwarmandalMode: (mode: SwarmandalMode) => void;
   onStrumSwarmandal: () => void;
   onSetManjeera: (enabled: boolean) => void;
+  customPrakars?: ThekaPrakar[];
+  customEndings?: ThekaEnding[];
+  onSelectPrakarLaya?: (prakar: ThekaPrakar | null) => void;
+  onUnlockLaya?: () => void;
+  selectedEndingId?: string;
+  onSelectEndingId?: (id: string) => void;
+  onRequestEndWithTihai?: (ending: ThekaEnding, keepTanpura: boolean) => void;
+  onCancelEnding?: () => void;
 }
 
 const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
@@ -97,15 +112,45 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   onSetSwarmandalMode,
   onStrumSwarmandal,
   onSetManjeera,
+  customPrakars = [],
+  customEndings = [],
+  onSelectPrakarLaya,
+  onUnlockLaya,
+  selectedEndingId,
+  onSelectEndingId,
+  onRequestEndWithTihai,
+  onCancelEnding,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
+  const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
+  const [keepTanpuraOnEnd, setKeepTanpuraOnEnd] = useState<boolean>(true);
+
   const prakars = useMemo(
-    () => THEKA_PRAKARS.filter((p) => p.taalId === selectedTaal.id),
-    [selectedTaal.id]
+    () => [
+      ...customPrakars.filter((p) => p.taalId === selectedTaal.id),
+      ...THEKA_PRAKARS.filter((p) => p.taalId === selectedTaal.id),
+    ],
+    [customPrakars, selectedTaal.id]
   );
+
+  const filteredPrakars = useMemo(() => {
+    if (layaFilter === 'all') return prakars;
+    return prakars.filter(
+      (p) => getPrakarLayaMeta(p, selectedTaal).layaBand === layaFilter
+    );
+  }, [prakars, layaFilter, selectedTaal]);
+
+  const endings = useMemo(
+    () => [
+      ...customEndings.filter((e) => e.taalId === selectedTaal.id),
+      ...THEKA_ENDINGS.filter((e) => e.taalId === selectedTaal.id),
+    ],
+    [customEndings, selectedTaal.id]
+  );
+
   const [selectedPrakarId, setSelectedPrakarId] = useState<string>(
     prakars[0]?.id ?? 'default'
   );
@@ -116,6 +161,9 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
   const activePrakar: ThekaPrakar | null =
     prakars.find((p) => p.id === selectedPrakarId) ?? prakars[0] ?? null;
+
+  const activeEnding: ThekaEnding | null =
+    endings.find((e) => e.id === selectedEndingId) ?? endings[0] ?? null;
 
   const activeCells: string[][] = activePrakar
     ? activePrakar.cells
@@ -149,6 +197,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
   const handleSelectPrakar = (prakar: ThekaPrakar) => {
     setSelectedPrakarId(prakar.id);
+    if (onSelectPrakarLaya) onSelectPrakarLaya(prakar);
     const label = `${getTaalNameInScript(selectedTaal, script)} · ${prakar.names[script]}`;
     if (playbackState.isPlaying) {
       onUpdateTaalCellsLive(prakar.cells, label);
@@ -271,6 +320,40 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               </>
             )}
           </button>
+
+          {activeEnding && onRequestEndWithTihai && (
+            <button
+              type="button"
+              disabled={!playbackState.isPlaying}
+              onClick={() => {
+                if (playbackState.pendingEnding?.active && onCancelEnding) {
+                  onCancelEnding();
+                } else {
+                  onRequestEndWithTihai(activeEnding, keepTanpuraOnEnd);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all disabled:opacity-40 ${scriptClass}`}
+              style={{
+                backgroundColor: playbackState.pendingEnding?.active
+                  ? '#b45309'
+                  : 'var(--bg-surface)',
+                color: playbackState.pendingEnding?.active
+                  ? '#ffffff'
+                  : 'var(--accent-sam)',
+                border: '1.5px solid var(--accent-sam)',
+              }}
+              title={activeEnding.names[script]}
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>
+                {playbackState.pendingEnding?.active
+                  ? playbackState.pendingEnding.phase === 'playing_ending'
+                    ? t.endingPlayingBanner
+                    : `${t.endingCueCountdown(playbackState.pendingEnding.beatsUntilStart)} (${t.cancelEndingBtn})`
+                  : t.endWithTihaiBtn}
+              </span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -326,21 +409,87 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             />
           </div>
 
-          {/* Prakar (Accompaniment Variation) Pills */}
+          {/* Laya Band Filter + Prakar (Accompaniment Variation) Pills + Sam Ending Selector */}
           {prakars.length > 0 && (
-            <div className="w-full space-y-1.5">
+            <div className="w-full space-y-2.5">
+              {playbackState.layaLock && (
+                <div
+                  className="rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                  style={{
+                    backgroundColor: 'var(--accent-tali-soft)',
+                    border: '1px solid var(--accent-tali)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1 font-bold" style={{ color: 'var(--accent-tali)' }}>
+                    <Lock className="w-3 h-3" />
+                    {playbackState.layaLock.label} ({playbackState.layaLock.min}–{playbackState.layaLock.max} BPM)
+                  </span>
+                  {onUnlockLaya && (
+                    <button
+                      type="button"
+                      onClick={onUnlockLaya}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/30 font-bold text-[10px]"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <Unlock className="w-2.5 h-2.5" />
+                      {t.unlockLayaBtn}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: 'all', label: t.layaAll },
+                    { id: 'vilambit', label: t.layaVilambit },
+                    { id: 'madhya', label: t.layaMadhya },
+                    { id: 'drut', label: t.layaDrut },
+                    { id: 'ati_drut', label: t.layaAtiDrut },
+                    { id: 'bhajan_laggi', label: t.layaBhajanLaggi },
+                  ] as const
+                ).map((pill) => {
+                  const cnt =
+                    pill.id === 'all'
+                      ? prakars.length
+                      : prakars.filter(
+                          (p) => getPrakarLayaMeta(p, selectedTaal).layaBand === pill.id
+                        ).length;
+                  if (pill.id !== 'all' && cnt === 0) return null;
+                  const active = layaFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setLayaFilter(pill.id)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--accent-tali)'
+                          : 'var(--bg-surface)',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {pill.label} ({formatNumberInScript(cnt, script)})
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                 Theka / Prakar Style
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {prakars.map((pr) => {
+              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                {filteredPrakars.map((pr) => {
                   const active = pr.id === activePrakar?.id;
+                  const meta = getPrakarLayaMeta(pr, selectedTaal);
                   return (
                     <button
                       key={pr.id}
                       type="button"
                       onClick={() => handleSelectPrakar(pr)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${scriptClass}`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all inline-flex items-center gap-1 ${scriptClass}`}
                       style={{
                         backgroundColor: active
                           ? 'var(--accent-sam)'
@@ -348,12 +497,52 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                         color: active ? '#fff' : 'var(--text-secondary)',
                         border: '1px solid var(--border-subtle)',
                       }}
+                      title={`${meta.bpmRange.min}–${meta.bpmRange.max} BPM`}
                     >
-                      {pr.names[script]}
+                      {meta.lockLayaRange && <Lock className="w-2.5 h-2.5 opacity-80" />}
+                      <span>{pr.names[script]}</span>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Ending Style Picker & Shruti Box Keep-Tanpura Toggle */}
+              {endings.length > 0 && (
+                <div
+                  className="pt-2 space-y-1.5"
+                  style={{ borderTop: '1px dashed var(--border-subtle)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      {t.tabEndings}
+                    </span>
+                    <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
+                      <input
+                        type="checkbox"
+                        checked={keepTanpuraOnEnd}
+                        onChange={(e) => setKeepTanpuraOnEnd(e.target.checked)}
+                      />
+                      <span>{t.keepTanpuraOnEnd}</span>
+                    </label>
+                  </div>
+                  <select
+                    value={activeEnding?.id ?? ''}
+                    onChange={(e) => onSelectEndingId && onSelectEndingId(e.target.value)}
+                    className={`w-full rounded-lg px-2.5 py-1.5 text-[11px] font-semibold outline-none ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {endings.map((ed) => (
+                      <option key={ed.id} value={ed.id}>
+                        {ed.names[script]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           )}
         </section>

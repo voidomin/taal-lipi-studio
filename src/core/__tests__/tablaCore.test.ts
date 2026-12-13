@@ -16,7 +16,7 @@ import {
   resolveLehraForTaal,
 } from '../lehras/lehraCompositions';
 import { generateSmartPaltasFromKayda } from '../palta/paltaGenerator';
-import { getBolMeta } from '../scripts/bolDictionary';
+import { computeMatraSubSlots, getBolMeta } from '../scripts/bolDictionary';
 import {
   normalizeBolToken,
   parseBulkBolLine,
@@ -31,6 +31,9 @@ import { buildLayakariDemoCells, LAYAKARI_SPECS } from '../taals/layakari';
 import {
   COMPOSED_KAYDA_PRESETS,
   COMPOSED_TIHAIS,
+  computeEndingTriggerStep,
+  getPrakarLayaMeta,
+  THEKA_ENDINGS,
   THEKA_PRAKARS,
 } from '../taals/prakarsAndRepertoire';
 import { getAllTaals, getTaalMatraMap, TAAL_BY_ID, TAALS } from '../taals/taals';
@@ -368,5 +371,60 @@ describe('Tihai, 3×3 Chakradar, Kamaali Chakradar, Share URLs & Riyaaz Streak',
         },
       ])
     ).toBe(1);
+  });
+});
+
+describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', () => {
+  it('ensures all 15 Taals have Laya-tagged Prakars, valid matra counts, and Sam-resolving Endings', () => {
+    expect(THEKA_PRAKARS.length).toBeGreaterThanOrEqual(115);
+
+    for (const taal of TAALS) {
+      const prakars = THEKA_PRAKARS.filter((p) => p.taalId === taal.id);
+      expect(prakars.length).toBeGreaterThanOrEqual(5);
+      for (const p of prakars) {
+        expect(p.cells).toHaveLength(taal.matras);
+        const meta = getPrakarLayaMeta(p, taal);
+        expect(meta.bpmRange.min).toBeGreaterThanOrEqual(12);
+        expect(meta.bpmRange.max).toBeLessThanOrEqual(420);
+        expect(meta.bpmRange.recommended).toBeGreaterThanOrEqual(meta.bpmRange.min);
+        expect(meta.bpmRange.recommended).toBeLessThanOrEqual(meta.bpmRange.max);
+      }
+
+      const endings = THEKA_ENDINGS.filter((e) => e.taalId === taal.id);
+      expect(endings.length).toBeGreaterThanOrEqual(2);
+      for (const ending of endings) {
+        expect(ending.cells.length).toBeGreaterThanOrEqual(2);
+        const lastCell = ending.cells[ending.cells.length - 1];
+        expect(lastCell[lastCell.length - 1]).toBe('dha');
+
+        // Verify trigger alignment lands final Sam stroke squarely on Matra 1 from EVERY cursor beat
+        for (let cur = 0; cur < taal.matras * 2; cur++) {
+          const cue = computeEndingTriggerStep(cur, taal.matras, ending.cells.length);
+          const finalStep = cue.triggerStep + ending.cells.length - 1;
+          expect(finalStep % taal.matras).toBe(0);
+          expect(cue.triggerStep).toBeGreaterThanOrEqual(cur);
+        }
+      }
+    }
+  });
+
+  it('locks Vilambit Ektaal safely and supports 420 BPM Ati-Drut & 1:3 tirakitataka sub-slots', () => {
+    const ektaal = TAAL_BY_ID['ektaal'];
+    const vilEktaal = THEKA_PRAKARS.find((p) => p.id === 'ektaal-ati-vilambit-khayal')!;
+    const atiDrutTeentaal = THEKA_PRAKARS.find((p) => p.id === 'teentaal-ati-drut-400')!;
+
+    const vilMeta = getPrakarLayaMeta(vilEktaal, ektaal);
+    expect(vilMeta.layaBand).toBe('vilambit');
+    expect(vilMeta.lockLayaRange).toBe(true);
+    expect(vilMeta.bpmRange.max).toBeLessThanOrEqual(40);
+
+    const atiMeta = getPrakarLayaMeta(atiDrutTeentaal, TAAL_BY_ID['teentaal']);
+    expect(atiMeta.layaBand).toBe('ati_drut');
+    expect(atiMeta.bpmRange.max).toBe(420);
+
+    const relaSlots = computeMatraSubSlots(['dha', 'tirakitataka'], 1.0);
+    expect(relaSlots[0].durationSec).toBeCloseTo(0.25, 5);
+    expect(relaSlots[1].durationSec).toBeCloseTo(0.75, 5);
+    expect(relaSlots[1].offsetSec).toBeCloseTo(0.25, 5);
   });
 });

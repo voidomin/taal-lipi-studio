@@ -6,13 +6,139 @@ import {
   GURU_NOTEBOOK_PRESETS,
   GURU_NOTEBOOK_TIHAIS,
 } from './guruNotebookSyllabus';
+import type { TaalDefinition } from './taals';
+
+export type LayaBand = 'vilambit' | 'madhya' | 'drut' | 'ati_drut' | 'bhajan_laggi';
+
+export interface BpmRange {
+  min: number;
+  max: number;
+  recommended: number;
+}
 
 export interface ThekaPrakar {
   id: string;
   taalId: string;
+  layaBand?: LayaBand;
+  bpmRange?: BpmRange;
+  lockLayaRange?: boolean;
+  source?: 'guru' | 'classical' | 'custom';
   names: Record<ScriptCode, string>;
   descriptions: Record<ScriptCode, string>;
   cells: string[][];
+}
+
+export interface ThekaEnding {
+  id: string;
+  taalId: string;
+  kind: 'tihai' | 'chakradar' | 'cadence';
+  source?: 'guru' | 'classical' | 'custom';
+  names: Record<ScriptCode, string>;
+  descriptions: Record<ScriptCode, string>;
+  /** 1 cell = 1 matra (sub-beats allowed); final stroke lands squarely on Sam (Beat 1)! */
+  cells: string[][];
+}
+
+/**
+ * Resolves explicit or inferred Laya band, safe BPM boundaries, and whether
+ * Vilambit tempo lock should guard against accidental fast playback.
+ */
+const DEFAULT_TAAL_BASE_BPM: Record<string, number> = {
+  teentaal: 96,
+  ektaal: 88,
+  jhaptaal: 96,
+  rupak: 92,
+  keherwa: 112,
+  dadra: 100,
+  tilwada: 34,
+  jhoomra: 28,
+  deepchandi: 84,
+  adachautaal: 92,
+  dhamar: 84,
+  chautaal: 88,
+  sooltaal: 96,
+  tivra: 100,
+  pashto: 104,
+};
+
+export function getPrakarLayaMeta(
+  prakar: ThekaPrakar,
+  taal?: TaalDefinition
+): { layaBand: LayaBand; bpmRange: BpmRange; lockLayaRange: boolean } {
+  if (prakar.layaBand && prakar.bpmRange) {
+    return {
+      layaBand: prakar.layaBand,
+      bpmRange: prakar.bpmRange,
+      lockLayaRange:
+        prakar.lockLayaRange ?? prakar.layaBand === 'vilambit',
+    };
+  }
+  const haystack = `${prakar.id} ${prakar.names.en}`.toLowerCase();
+  const baseBpm = (taal ? DEFAULT_TAAL_BASE_BPM[taal.id] : undefined) ?? 96;
+
+  if (
+    /vilambit|bada-khayal|tilwada|jhoomra|50-bpm|60-bpm/.test(haystack) ||
+    prakar.taalId === 'tilwada' ||
+    prakar.taalId === 'jhoomra'
+  ) {
+    const rec = Math.min(55, Math.max(18, Math.min(baseBpm, 42)));
+    return {
+      layaBand: prakar.layaBand ?? 'vilambit',
+      bpmRange: prakar.bpmRange ?? { min: 12, max: 60, recommended: rec },
+      lockLayaRange: prakar.lockLayaRange ?? true,
+    };
+  }
+  if (/ati-drut|ati_drut|tarana|jhalla|300|400/.test(haystack)) {
+    return {
+      layaBand: prakar.layaBand ?? 'ati_drut',
+      bpmRange: prakar.bpmRange ?? { min: 240, max: 420, recommended: 300 },
+      lockLayaRange: prakar.lockLayaRange ?? false,
+    };
+  }
+  if (/bhajan|laggi|dhumali|qawwali|garba|khemta|folk/.test(haystack)) {
+    return {
+      layaBand: prakar.layaBand ?? 'bhajan_laggi',
+      bpmRange: prakar.bpmRange ?? { min: 80, max: 240, recommended: 132 },
+      lockLayaRange: prakar.lockLayaRange ?? false,
+    };
+  }
+  if (/drut|chalti|fast|2nd-kaala|dugun|200/.test(haystack)) {
+    return {
+      layaBand: prakar.layaBand ?? 'drut',
+      bpmRange: prakar.bpmRange ?? { min: 140, max: 280, recommended: 185 },
+      lockLayaRange: prakar.lockLayaRange ?? false,
+    };
+  }
+  return {
+    layaBand: prakar.layaBand ?? 'madhya',
+    bpmRange: prakar.bpmRange ?? {
+      min: 55,
+      max: 165,
+      recommended: Math.max(60, Math.min(150, baseBpm)),
+    },
+    lockLayaRange: prakar.lockLayaRange ?? false,
+  };
+}
+
+/**
+ * Computes the upcoming zero-based step index at which an ending sequence of
+ * `endingLength` matras must begin so its final Sam stroke lands on Beat 1.
+ */
+export function computeEndingTriggerStep(
+  currentZeroBasedStep: number,
+  taalMatras: number,
+  endingLength: number
+): { triggerStep: number; waitBeats: number; neededStartMatra: number } {
+  const M = Math.max(1, taalMatras);
+  const L = Math.max(1, endingLength);
+  const neededMod = (M - ((L - 1) % M)) % M;
+  const curMod = ((currentZeroBasedStep % M) + M) % M;
+  const delta = (neededMod - curMod + M) % M;
+  return {
+    triggerStep: currentZeroBasedStep + delta,
+    waitBeats: delta,
+    neededStartMatra: neededMod + 1,
+  };
 }
 
 export interface ComposedTihaiPreset {
@@ -847,8 +973,1349 @@ export const THEKA_PRAKARS: ThekaPrakar[] = [
     },
     cells: [['dha'], ['dhin', 'na'], ['ta'], ['dhage'], ['na'], ['dhin', 'na'], ['dha']],
   },
+  // --- CLASSICAL VILAMBIT, MADHYA, DRUT & 300-420 BPM ATI-DRUT PRAKARS ACROSS ALL 15 TAALS ---
+  {
+    id: 'teentaal-vilambit-bada-khayal',
+    taalId: 'teentaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 20, max: 56, recommended: 36 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Khayal Teentaal (20–56 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಖಯಾಲ್ ತೀನ್‌ತಾಲ್ (20–56 BPM)',
+      hi: 'विलंबित ख़याल तीनताल (20–56 BPM)',
+    },
+    descriptions: {
+      en: 'Spacious slow-tempo Khayal accompaniment with cushioned DhaGe-TiRaKiTa fillers.',
+      kn: 'ನಿಧಾನ ಗತಿಯ ವಿಲಂಬಿತ್ ಖಯಾಲ್ ಗಾಯನಕ್ಕೆ ಧಾಗೆ-ತಿರಕಿಟ ಭರಾವ್ ಸಹಿತ ತೀನ್‌ತಾಲ್.',
+      hi: 'विलंबित ख़याल गायन हेतु धागे-तिरकिट भराव युक्त तीनताल।',
+    },
+    cells: [
+      ['dha', 'avagraha'], ['dhin', 'tirakita'], ['dhin', 'avagraha'], ['dha', 'dhage'],
+      ['dha', 'avagraha'], ['dhin', 'tirakita'], ['dhin', 'avagraha'], ['dha', 'gina'],
+      ['dha', 'avagraha'], ['tin', 'tirakita'], ['tin', 'avagraha'], ['ta', 'kina'],
+      ['ta', 'avagraha'], ['dhin', 'tirakita'], ['dhin', 'avagraha'], ['dha', 'dhage'],
+    ],
+  },
+  {
+    id: 'teentaal-ati-drut-400',
+    taalId: 'teentaal',
+    layaBand: 'ati_drut',
+    bpmRange: { min: 240, max: 420, recommended: 320 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Ati-Drut Tarana Teentaal (240–420 BPM)',
+      kn: 'ಅತಿ-ದ್ರುತ್ ತರಾನಾ ತೀನ್‌ತಾಲ್ (240–420 BPM)',
+      hi: 'अति-द्रुत तराना तीनताल (240–420 BPM)',
+    },
+    descriptions: {
+      en: 'Single-stroke crisp Chanti/Siyahi skeleton engineered to stay clean at 300–400+ BPM.',
+      kn: '೩೦೦–೪೦೦+ BPM ಅತಿವೇಗದ ತರಾನಾ/ಝಾಲಾದಲ್ಲೂ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸುವ ಹಗುರ ನಡೆ.',
+      hi: '३००–४००+ BPM अति-द्रुत तराना व झाला में स्पष्ट रहने वाला हल्का ठेका।',
+    },
+    cells: [
+      ['na'], ['dhin'], ['dhin'], ['na'],
+      ['na'], ['dhin'], ['dhin'], ['na'],
+      ['na'], ['tin'], ['tin'], ['na'],
+      ['ta'], ['dhin'], ['dhin'], ['dha'],
+    ],
+  },
+  {
+    id: 'ektaal-ati-vilambit-khayal',
+    taalId: 'ektaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 12, max: 40, recommended: 22 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Ati-Vilambit Bada Khayal Ektaal (12–40 BPM)',
+      kn: 'ಅತಿ-ವಿಲಂಬಿತ್ ಬಡಾ ಖಯಾಲ್ ಏಕ್‌ತಾಲ್ (12–40 BPM)',
+      hi: 'अति-विलंबित बड़ा ख़याल एकताल (12–40 BPM)',
+    },
+    descriptions: {
+      en: 'Classic 12–40 BPM Bada Khayal Ektaal with sub-beat Bayan & TiRaKiTa cushions.',
+      kn: 'ಶಾಸ್ತ್ರೀಯ ಬಡಾ ಖಯಾಲ್ ಗಾಯನಕ್ಕಾಗಿ ನಿಧಾನ ಗತಿಯ (12–40 BPM) ಏಕ್‌ತಾಲ್.',
+      hi: 'बड़ा ख़याल गायन के लिए १२–४० BPM का पारंपरिक विलंबित एकताल।',
+    },
+    cells: [
+      ['dhin', 'avagraha', 'ge'], ['dhin', 'tirakita'],
+      ['dhage', 'avagraha'], ['tirakita'],
+      ['tun', 'avagraha'], ['na', 'kat'],
+      ['kat', 'avagraha'], ['ta', 'tirakita'],
+      ['dhage', 'avagraha'], ['tirakita'],
+      ['dhin', 'na'], ['na', 'dhage'],
+    ],
+  },
+  {
+    id: 'ektaal-ati-drut-400',
+    taalId: 'ektaal',
+    layaBand: 'ati_drut',
+    bpmRange: { min: 240, max: 400, recommended: 300 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Ati-Drut Ektaal (240–400 BPM)',
+      kn: 'ಅತಿ-ದ್ರುತ್ ಏಕ್‌ತಾಲ್ (240–400 BPM)',
+      hi: 'अति-द्रुत एकताल (240–400 BPM)',
+    },
+    descriptions: {
+      en: 'Streamlined high-speed Ektaal removing dense tirakita clutter for 300+ BPM clarity.',
+      kn: '೩೦೦+ BPM ಅತಿವೇಗದ ಖಯಾಲ್/ತರಾನಾದಲ್ಲಿ ಸುಸ್ಪಷ್ಟವಾಗಿ ನುಡಿಸುವ ಹಗುರ ಏಕ್‌ತಾಲ್.',
+      hi: '३००+ BPM द्रुत-अतिद्रुत तराना हेतु सुस्पष्ट व हल्का एकताल।',
+    },
+    cells: [
+      ['dhin'], ['dhin'],
+      ['dhage'], ['ta'],
+      ['tun'], ['na'],
+      ['kat'], ['ta'],
+      ['dhage'], ['ta'],
+      ['dhin'], ['na'],
+    ],
+  },
+  {
+    id: 'jhaptaal-vilambit-khayal',
+    taalId: 'jhaptaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 28, max: 62, recommended: 46 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Khayal Jhaptaal (28–62 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಖಯಾಲ್ ಝಪ್‌ತಾಲ್ (28–62 BPM)',
+      hi: 'विलंबित ख़याल झपताल (28–62 BPM)',
+    },
+    descriptions: {
+      en: 'Slow Jhaptaal with gentle TiRaKiTa & Ge pauses supporting Khayal alaap & bandish.',
+      kn: 'ವಿಲಂಬಿತ್ ಖಯಾಲ್ ಗಾಯನಕ್ಕೆ ನಿಧಾನ ಹಾಗೂ ಆಳವಾದ ಝಪ್‌ತಾಲ್ ಠೇಕಾ.',
+      hi: 'विलंबित ख़याल गायन के लिए शांत व भरा हुआ झपताल।',
+    },
+    cells: [
+      ['dhin', 'avagraha'], ['na', 'tirakita'],
+      ['dhin', 'avagraha'], ['dhin', 'avagraha'], ['na', 'dhage'],
+      ['tin', 'avagraha'], ['na', 'tirakita'],
+      ['dhin', 'avagraha'], ['dhin', 'avagraha'], ['na', 'dhage'],
+    ],
+  },
+  {
+    id: 'jhaptaal-drut-tarana',
+    taalId: 'jhaptaal',
+    layaBand: 'ati_drut',
+    bpmRange: { min: 200, max: 360, recommended: 260 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Ati-Drut Jhaptaal (200–360 BPM)',
+      kn: 'ಅತಿ-ದ್ರುತ್ ಝಪ್‌ತಾಲ್ (200–360 BPM)',
+      hi: 'अति-द्रुत झपताल (200–360 BPM)',
+    },
+    descriptions: {
+      en: 'Crisp high-velocity 2+3+2+3 Chanti articulation for Drut Tarana & instrumental Jhalla.',
+      kn: 'ಅತಿವೇಗದ ತರಾನಾ ಮತ್ತು ವಾದ್ಯ ನುಡಿತಕ್ಕೆ ಚುರುಕಾದ ಝಪ್‌ತಾಲ್.',
+      hi: 'द्रुत तराना व झाला हेतु चुस्त २+३+२+३ झपताल।',
+    },
+    cells: [
+      ['dhi'], ['na'],
+      ['dhi'], ['dhi'], ['na'],
+      ['ti'], ['na'],
+      ['dhi'], ['dhi'], ['na'],
+    ],
+  },
+  {
+    id: 'rupak-vilambit-khayal',
+    taalId: 'rupak',
+    layaBand: 'vilambit',
+    bpmRange: { min: 28, max: 62, recommended: 48 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Khayal Rupak (28–62 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಖಯಾಲ್ ರೂಪಕ್ (28–62 BPM)',
+      hi: 'विलंबित ख़याल रूपक (28–62 BPM)',
+    },
+    descriptions: {
+      en: 'Slow 7-matra Rupak with gentle Dhi-S-Na pauses for Vilambit vocal & Thumri.',
+      kn: 'ನಿಧಾನ ಗತಿಯ ಗಾಯನಕ್ಕಾಗಿ ಮೃದು ವಿರಾಮವುಳ್ಳ ೭ ಮಾತ್ರೆಯ ರೂಪಕ್.',
+      hi: 'विलंबित गायन हेतु कोमल विराम युक्त ७ मात्रा रूपक।',
+    },
+    cells: [
+      ['tin', 'avagraha'], ['tin', 'avagraha'], ['na', 'tirakita'],
+      ['dhin', 'avagraha'], ['na', 'dhage'],
+      ['dhin', 'avagraha'], ['na', 'tirakita'],
+    ],
+  },
+  {
+    id: 'rupak-drut-tarana',
+    taalId: 'rupak',
+    layaBand: 'drut',
+    bpmRange: { min: 150, max: 290, recommended: 200 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut Tarana Rupak (150–290 BPM)',
+      kn: 'ದ್ರುತ್ ತರಾನಾ ರೂಪಕ್ (150–290 BPM)',
+      hi: 'द्रुत तराना रूपक (150–290 BPM)',
+    },
+    descriptions: {
+      en: 'Clean light Dayan articulation keeping 3+2+2 asymmetric balance at high BPM.',
+      kn: 'ವೇಗದ ೩+೨+೨ ರೂಪಕ್ ನಡೆಗೆ ಸ್ಪಷ್ಟ ದಾಯಾ ನುಡಿತ.',
+      hi: 'तेज़ लय में ३+२+२ संतुलन बनाए रखने वाला द्रुत रूपक।',
+    },
+    cells: [
+      ['ti'], ['ti'], ['na'],
+      ['dhi'], ['na'],
+      ['dhi'], ['na'],
+    ],
+  },
+  {
+    id: 'keherwa-vilambit-bhajani',
+    taalId: 'keherwa',
+    layaBand: 'bhajan_laggi',
+    bpmRange: { min: 55, max: 98, recommended: 76 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Bhajani Keherwa (55–98 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಭಜನಿ ಕಹರವಾ (55–98 BPM)',
+      hi: 'विलंबित भजनी कहरवा (55–98 BPM)',
+    },
+    descriptions: {
+      en: 'Meditative slow Bhajani sway with deep Bayan Ge cushion for Abhang & Bhajan.',
+      kn: 'ಭಕ್ತಿ ಗೀತೆ ಮತ್ತು ಅಭಂಗಗಳಿಗೆ ಶಾಂತ ಹಾಗೂ ಗಂಭೀರ ಭಜನಿ ಕಹರವಾ.',
+      hi: 'भजन व अभंग हेतु शांत और गूंजदार विलंबित भजनी कहरवा।',
+    },
+    cells: [
+      ['dhin', 'avagraha'], ['na', 'dhin'], ['avagraha', 'dhin'], ['na', 'tirakita'],
+      ['dhin', 'avagraha'], ['na', 'tin'], ['avagraha', 'tin'], ['na', 'dhage'],
+    ],
+  },
+  {
+    id: 'keherwa-qawwali-dholak',
+    taalId: 'keherwa',
+    layaBand: 'bhajan_laggi',
+    bpmRange: { min: 115, max: 215, recommended: 148 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Qawwali & Folk Dholak-Ang Keherwa',
+      kn: 'ಖವ್ವಾಲಿ ಮತ್ತು ಜಾನಪದ ಧೋಲಕ್ ಶೈಲಿ ಕಹರವಾ',
+      hi: 'क़व्वाली व लोक ढोलक-अंग कहरवा',
+    },
+    descriptions: {
+      en: 'Syncopated Ge-Ta clap groove ideal for Qawwali, Sufi & spirited devotional chorus.',
+      kn: 'ಖವ್ವಾಲಿ, ಸುಫಿ ಮತ್ತು ಸಮೂಹ ಭಜನೆಗೆ ಉತ್ಸಾಹಭರಿತ ಧೋಲಕ್ ನಡೆ.',
+      hi: 'क़व्वाली, सूफ़ी व भजन हेतु जोशपूर्ण ढोलक-अंग कहरवा।',
+    },
+    cells: [
+      ['dha', 'kat'], ['ge', 'na'], ['tin', 'kat'], ['na', 'ge'],
+      ['ta', 'kat'], ['ge', 'na'], ['dhin', 'na'], ['dha', 'ge'],
+    ],
+  },
+  {
+    id: 'keherwa-ati-drut-laggi',
+    taalId: 'keherwa',
+    layaBand: 'ati_drut',
+    bpmRange: { min: 220, max: 380, recommended: 280 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Ati-Drut Aarti / Concert Laggi (220–380 BPM)',
+      kn: 'ಅತಿ-ದ್ರುತ್ ಆರತಿ / ಲಗ್ಗಿ (220–380 BPM)',
+      hi: 'अति-द्रुत आरती / लग्गी (220–380 BPM)',
+    },
+    descriptions: {
+      en: 'High-speed Bhajan climax / Concert Laggi built for clean execution up to 380 BPM.',
+      kn: 'ಆರತಿ ಮತ್ತು ಕಛೇರಿ ಮುಕ್ತಾಯದ ಅತಿವೇಗದ ಲಗ್ಗಿ (380 BPM ವರೆಗೆ).',
+      hi: 'आरती व मंच समापन हेतु ३८० BPM तक स्पष्ट अति-द्रुत लग्गी।',
+    },
+    cells: [
+      ['dha', 'tin'], ['na', 'na'], ['ta', 'tin'], ['na', 'na'],
+      ['dhi', 'tin'], ['na', 'na'], ['dha', 'tin'], ['na', 'na'],
+    ],
+  },
+  {
+    id: 'dadra-vilambit-thumri',
+    taalId: 'dadra',
+    layaBand: 'vilambit',
+    bpmRange: { min: 40, max: 76, recommended: 56 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Thumri Dadra (40–76 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಠುಮರಿ ದಾದರಾ (40–76 BPM)',
+      hi: 'विलंबित ठुमरी दादरा (40–76 BPM)',
+    },
+    descriptions: {
+      en: 'Expressive slow Thumri Dadra with Khemta-style soft subdivision fills.',
+      kn: 'ಠುಮರಿ ಮತ್ತು ದಾದರಾ ಗಾಯನಕ್ಕೆ ಭಾವಪೂರ್ಣ ನಿಧಾನ ದಾದರಾ.',
+      hi: 'ठुमरी गायन के लिए भावपूर्ण विलंबित दादरा।',
+    },
+    cells: [
+      ['dha', 'avagraha'], ['dhin', 'tirakita'], ['na', 'dhage'],
+      ['dha', 'avagraha'], ['tin', 'tirakita'], ['na', 'dhage'],
+    ],
+  },
+  {
+    id: 'dadra-drut-laggi',
+    taalId: 'dadra',
+    layaBand: 'ati_drut',
+    bpmRange: { min: 190, max: 320, recommended: 240 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut / Ati-Drut Laggi Dadra (190–320 BPM)',
+      kn: 'ದ್ರುತ್ / ಅತಿ-ದ್ರುತ್ ಲಗ್ಗಿ ದಾದರಾ (190–320 BPM)',
+      hi: 'द्रुत / अति-द्रुत लग्गी दादरा (190–320 BPM)',
+    },
+    descriptions: {
+      en: 'Brisk 6-beat Dadra laggi driving Thumri climax sections up to 320 BPM.',
+      kn: 'ಠುಮರಿ ಮತ್ತು ಭಜನೆಯ ಉತ್ತುಂಗಕ್ಕೆ ವೇಗದ ೬-ಮಾತ್ರೆ ಲಗ್ಗಿ.',
+      hi: 'ठुमरी व भजन के चरम भाग हेतु द्रुत दादरा लग्गी।',
+    },
+    cells: [
+      ['dhati'], ['na', 'na'], ['dhin', 'na'],
+      ['tati'], ['na', 'na'], ['tin', 'na'],
+    ],
+  },
+  {
+    id: 'tilwada-vilambit-khayal',
+    taalId: 'tilwada',
+    layaBand: 'vilambit',
+    bpmRange: { min: 14, max: 42, recommended: 24 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Bada Khayal Tilwada (14–42 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಬಡಾ ಖಯಾಲ್ ತಿಲ್ವಾಡ (14–42 BPM)',
+      hi: 'विलंबित बड़ा ख़याल तिलवाड़ा (14–42 BPM)',
+    },
+    descriptions: {
+      en: 'Classic 16-matra Bada Khayal Tilwada with deep Bayan & TiRaKiTa cushions.',
+      kn: 'ಅತಿ ನಿಧಾನ ಬಡಾ ಖಯಾಲ್ ಗಾಯನಕ್ಕೆ ತಿರಕಿಟ ಮತ್ತು ಬಾಯಾ ಭರಾವ್ ಸಹಿತ ತಿಲ್ವಾಡ.',
+      hi: 'बड़ा ख़याल हेतु तिरकिट व बायाँ भराव युक्त तिलवाड़ा।',
+    },
+    cells: [
+      ['dha', 'avagraha'], ['tirakita'], ['dhin', 'avagraha'], ['dhin', 'avagraha'],
+      ['dha', 'avagraha'], ['dha', 'avagraha'], ['tin', 'avagraha'], ['tin', 'tirakita'],
+      ['ta', 'avagraha'], ['tirakita'], ['dhin', 'avagraha'], ['dhin', 'avagraha'],
+      ['dha', 'avagraha'], ['dha', 'avagraha'], ['dhin', 'avagraha'], ['dhin', 'dhage'],
+    ],
+  },
+  {
+    id: 'tilwada-madhya-filled',
+    taalId: 'tilwada',
+    layaBand: 'madhya',
+    bpmRange: { min: 45, max: 95, recommended: 64 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Tilwada — DhaGe Bharav',
+      kn: 'ಮಧ್ಯ ತಿಲ್ವಾಡ — ಧಾಗೆ ಭರಾವ್ ಪ್ರಕಾರ',
+      hi: 'मध्य तिलवाड़ा — धागे भराव प्रकार',
+    },
+    descriptions: {
+      en: 'Medium-paced Tilwada keeping crisp vibhag punctuation for Vocal & Instrumental.',
+      kn: 'ಮಧ್ಯ ಲಯದ ತಿಲ್ವಾಡ ಗಾಯನಕ್ಕೆ ಸ್ಪಷ್ಟ ವಿಭಾಗ ನಡೆ.',
+      hi: 'मध्य लय तिलवाड़ा हेतु सुस्पष्ट विभाग भराव।',
+    },
+    cells: [
+      ['dha'], ['tirakita'], ['dhin'], ['dhin'],
+      ['dha'], ['dha'], ['tin'], ['tin', 'na'],
+      ['ta'], ['tirakita'], ['dhin'], ['dhin'],
+      ['dha'], ['dha'], ['dhin'], ['dhage'],
+    ],
+  },
+  {
+    id: 'jhoomra-ati-vilambit',
+    taalId: 'jhoomra',
+    layaBand: 'vilambit',
+    bpmRange: { min: 12, max: 38, recommended: 22 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Ati-Vilambit Bada Khayal Jhoomra (12–38 BPM)',
+      kn: 'ಅತಿ-ವಿಲಂಬಿತ್ ಬಡಾ ಖಯಾಲ್ ಝೂಮ್ರಾ (12–38 BPM)',
+      hi: 'अति-विलंबित बड़ा ख़याल झूमरा (12–38 BPM)',
+    },
+    descriptions: {
+      en: 'Classic 14-matra 3+4+3+4 Bada Khayal Jhoomra with swaying TiRaKiTa pockets.',
+      kn: '೧೪ ಮಾತ್ರೆಯ ೩+೪+೩+೪ ಬಡಾ ಖಯಾಲ್ ಝೂಮ್ರಾ ಗಾಯನಕ್ಕೆ ವಿಶೇಷ ವಿಲಂಬಿತ್ ನಡೆ.',
+      hi: '१४ मात्रा बड़ा ख़याल झूमरा हेतु तिरकिट भराव युक्त विलंबित ठेका।',
+    },
+    cells: [
+      ['dhin', 'avagraha'], ['dha', 'tirakita'], ['dhin', 'dhin'],
+      ['dhage', 'avagraha'], ['tirakita'], ['tin', 'avagraha'], ['ta', 'tirakita'],
+      ['tin', 'avagraha'], ['ta', 'tirakita'], ['tin', 'tin'],
+      ['dhage', 'avagraha'], ['tirakita'], ['dhin', 'avagraha'], ['dhin', 'dhage'],
+    ],
+  },
+  {
+    id: 'jhoomra-madhya-chalti',
+    taalId: 'jhoomra',
+    layaBand: 'madhya',
+    bpmRange: { min: 45, max: 95, recommended: 66 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Jhoomra — Flowing Chalti',
+      kn: 'ಮಧ್ಯ ಝೂಮ್ರಾ — ಸುಲಲಿತ ಚಲ್ತಿ ಪ್ರಕಾರ',
+      hi: 'मध्य झूमरा — प्रवाहमय चलती',
+    },
+    descriptions: {
+      en: 'Slightly faster Jhoomra highlighting 3-4-3-4 sway cleanly for vocal bandish.',
+      kn: '೩-೪-೩-೪ ತೂಕವನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ತೋರುವ ಮಧ್ಯ ಲಯ ಝೂಮ್ರಾ.',
+      hi: 'मध्य लय बंदिश हेतु ३-४-३-४ झूम की स्पष्ट झूमरा चाल।',
+    },
+    cells: [
+      ['dhin'], ['dha'], ['tirakita'],
+      ['dhin'], ['dhin'], ['dhage'], ['tirakita'],
+      ['tin'], ['ta'], ['tirakita'],
+      ['dhin'], ['dhin'], ['dhage'], ['tirakita'],
+    ],
+  },
+  {
+    id: 'deepchandi-vilambit-thumri',
+    taalId: 'deepchandi',
+    layaBand: 'vilambit',
+    bpmRange: { min: 40, max: 72, recommended: 56 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Thumri Deepchandi (40–72 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಠುಮರಿ ದೀಪಚಂದಿ (40–72 BPM)',
+      hi: 'विलंबित ठुमरी दीपचंदी (40–72 BPM)',
+    },
+    descriptions: {
+      en: 'Expressive Banaras-ang Bol-Banao Thumri Deepchandi with soft Ge echoes.',
+      kn: 'ಬನಾರಸ್ ಠುಮರಿ ಗಾಯನಕ್ಕೆ ಭಾವಪೂರ್ಣ ನಿಧಾನ ದೀಪಚಂದಿ.',
+      hi: 'बनारस अंग बोल-बनाओ ठुमरी के लिए कोमल विलंबित दीपचंदी।',
+    },
+    cells: [
+      ['dha'], ['dhin', 'tirakita'], ['avagraha', 'ge'],
+      ['dha'], ['dha'], ['tin', 'tirakita'], ['avagraha', 'ke'],
+      ['ta'], ['tin', 'tirakita'], ['avagraha', 'ge'],
+      ['dha'], ['dha'], ['dhin', 'tirakita'], ['avagraha', 'dhage'],
+    ],
+  },
+  {
+    id: 'adachautaal-vilambit-khayal',
+    taalId: 'adachautaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 30, max: 65, recommended: 48 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Khayal Ada Chautaal (30–65 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಖಯಾಲ್ ಆಡಾ ಚೌತಾಲ್ (30–65 BPM)',
+      hi: 'विलंबित ख़याल आड़ा चौताल (30–65 BPM)',
+    },
+    descriptions: {
+      en: 'Slow 14-matra 2+2+2+2+2+2+2 Khayal accompaniment with cushioned TiRaKiTa.',
+      kn: '೧೪ ಮಾತ್ರೆಯ ಆಡಾ ಚೌತಾಲ್ ಖಯಾಲ್ ಗಾಯನಕ್ಕೆ ವಿಲಂಬಿತ್ ನಡೆ.',
+      hi: '१४ मात्रा आड़ा चौताल ख़याल हेतु विलंबित प्रकार।',
+    },
+    cells: [
+      ['dhin'], ['tirakita'],
+      ['dhin', 'avagraha'], ['na'],
+      ['tun', 'avagraha'], ['na'],
+      ['kat'], ['ta'],
+      ['tirakita'], ['dhin'],
+      ['na'], ['dhin'],
+      ['dhin'], ['na'],
+    ],
+  },
+  {
+    id: 'adachautaal-drut',
+    taalId: 'adachautaal',
+    layaBand: 'drut',
+    bpmRange: { min: 130, max: 240, recommended: 175 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut Ada Chautaal (130–240 BPM)',
+      kn: 'ದ್ರುತ್ ಆಡಾ ಚೌತಾಲ್ (130–240 BPM)',
+      hi: 'द्रुत आड़ा चौताल (130–240 BPM)',
+    },
+    descriptions: {
+      en: 'Brisk 14-matra Khayal/Tarana Ada Chautaal with crisp vibhag accents.',
+      kn: 'ವೇಗದ ಖಯಾಲ್ ಮತ್ತು ತರಾನಾಗೆ ಚುರುಕಾದ ಆಡಾ ಚೌತಾಲ್.',
+      hi: 'द्रुत ख़याल व तराना के लिए चुस्त आड़ा चौताल।',
+    },
+    cells: [
+      ['dhin'], ['traka'],
+      ['dhin'], ['na'],
+      ['tun'], ['na'],
+      ['kat'], ['ta'],
+      ['traka'], ['dhin'],
+      ['na'], ['dhi'],
+      ['dhi'], ['na'],
+    ],
+  },
+  {
+    id: 'dhamar-vilambit-hori',
+    taalId: 'dhamar',
+    layaBand: 'vilambit',
+    bpmRange: { min: 45, max: 85, recommended: 64 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Hori Dhamar (45–85 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಹೋರಿ ಧಮಾರ್ (45–85 BPM)',
+      hi: 'विलंबित होरी धमार (45–85 BPM)',
+    },
+    descriptions: {
+      en: 'Measured 5+2+3+4 Hori-Dhamar singing support with open Pakhawaj resonance.',
+      kn: 'ಹೋರಿ-ಧಮಾರ್ ಗಾಯನಕ್ಕೆ ೫+೨+೩+೪ ಪಖಾವಾಜ್ ಗಾಂಭೀರ್ಯದ ನಿಧಾನ ನಡೆ.',
+      hi: 'होरी-धमार गायन हेतु ५+२+३+४ पखावज गंभीरता युक्त विलंबित ठेका।',
+    },
+    cells: [
+      ['kda'], ['dhi'], ['tta'], ['dhi'], ['tta'],
+      ['dha', 'avagraha'], ['avagraha', 'ge'],
+      ['ga'], ['di'], ['na'],
+      ['di'], ['na'], ['ta', 'avagraha'], ['avagraha', 'kat'],
+    ],
+  },
+  {
+    id: 'dhamar-drut-hori',
+    taalId: 'dhamar',
+    layaBand: 'drut',
+    bpmRange: { min: 130, max: 230, recommended: 170 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut / Dugun Hori Dhamar (130–230 BPM)',
+      kn: 'ದ್ರುತ್ ಹೋರಿ ಧಮಾರ್ (130–230 BPM)',
+      hi: 'द्रुत होरी धमार (130–230 BPM)',
+    },
+    descriptions: {
+      en: 'Spirited Hori climax Dhamar keeping tight 5-2-3-4 clarity at speed.',
+      kn: 'ಹೋರಿ ಗಾಯನದ ವೇಗದ ಭಾಗಕ್ಕೆ ಚುರುಕಾದ ೫-೨-೩-೪ ಧಮಾರ್.',
+      hi: 'होरी के द्रुत भाग हेतु चुस्त ५-२-३-४ धमार।',
+    },
+    cells: [
+      ['kda'], ['dhi'], ['tta'], ['dhi'], ['tta'],
+      ['dha'], ['ta'],
+      ['ga'], ['di'], ['na'],
+      ['ti'], ['na'], ['ta'], ['na'],
+    ],
+  },
+  {
+    id: 'chautaal-vilambit-dhrupad',
+    taalId: 'chautaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 45, max: 85, recommended: 64 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Dhrupad Chautaal (45–85 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಧ್ರುಪದ್ ಚೌತಾಲ್ (45–85 BPM)',
+      hi: 'विलंबित ध्रुपद चौताल (45–85 BPM)',
+    },
+    descriptions: {
+      en: 'Majestic slow 12-matra Dhrupad Chautaal highlighting deep Dha & Dhum strokes.',
+      kn: 'ಗಂಭೀರ ಧ್ರುಪದ್ ಗಾಯನಕ್ಕೆ ಪಖಾವಾಜ್ ಧಾ ಮತ್ತು ಧುಮ್‌ಕಿಟ ಸಹಿತ ಚೌತಾಲ್.',
+      hi: 'गंभीर ध्रुपद गायन हेतु धा व धुमकिट युक्त विलंबित चौताल।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['dhum'], ['kat'],
+      ['dha', 'avagraha'], ['ge'],
+      ['ti', 'tta'], ['kat', 'ta'],
+      ['ga', 'di'], ['ga', 'na'],
+      ['ti', 'tta'], ['kat', 'ta'],
+    ],
+  },
+  {
+    id: 'sooltaal-vilambit-dhrupad',
+    taalId: 'sooltaal',
+    layaBand: 'vilambit',
+    bpmRange: { min: 48, max: 88, recommended: 68 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Dhrupad Sooltaal (48–88 BPM)',
+      kn: 'ವಿಲಂಬಿತ್ ಧ್ರುಪದ್ ಸೂಲ್‌ತಾಲ್ (48–88 BPM)',
+      hi: 'विलंबित ध्रुपद सूलताल (48–88 BPM)',
+    },
+    descriptions: {
+      en: 'Measured 10-matra 2+2+2+2+2 Dhrupad Sooltaal with weighty GaDiGaNa balance.',
+      kn: '೧೦ ಮಾತ್ರೆಯ ಧ್ರುಪದ್ ಸೂಲ್‌ತಾಲ್ ಗಾಯನಕ್ಕೆ ತೂಕದ ನಿಧಾನ ನಡೆ.',
+      hi: '१० मात्रा ध्रुपद सूलताल हेतु गंभीर विलंबित प्रकार।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['din'], ['ta'],
+      ['kat'], ['dha'],
+      ['ti'], ['tta'],
+      ['ga', 'di'], ['ga', 'na'],
+    ],
+  },
+  {
+    id: 'sooltaal-drut',
+    taalId: 'sooltaal',
+    layaBand: 'drut',
+    bpmRange: { min: 140, max: 250, recommended: 185 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut Sooltaal Paran-Ang (140–250 BPM)',
+      kn: 'ದ್ರುತ್ ಸೂಲ್‌ತಾಲ್ ಪರನ್ ಶೈಲಿ (140–250 BPM)',
+      hi: 'द्रुत सूलताल परन-अंग (140–250 BPM)',
+    },
+    descriptions: {
+      en: 'Energetic fast Sooltaal for Dhrupad Nom-Tom climax & Pakhawaj Upaj.',
+      kn: 'ವೇಗದ ಧ್ರುಪದ್ ಮತ್ತು ಪಖಾವಾಜ್ ವಾದನಕ್ಕೆ ಚುರುಕಾದ ಸೂಲ್‌ತಾಲ್.',
+      hi: 'द्रुत ध्रुपद व पखावज उपज के लिए ऊर्जावान सूलताल।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['dhin'], ['ta'],
+      ['kat'], ['dha'],
+      ['tita'], ['kat'],
+      ['gadigana'], ['dhage'],
+    ],
+  },
+  {
+    id: 'pashto-ghazal-soft',
+    taalId: 'pashto',
+    layaBand: 'madhya',
+    bpmRange: { min: 70, max: 130, recommended: 96 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Ghazal & Sugam Soft Pashto',
+      kn: 'ಗಜಲ್ ಮತ್ತು ಸುಗಮ ಸಂಗೀತದ ಮೃದು ಪಶ್ತೋ',
+      hi: 'ग़ज़ल व सुगम संगीत का कोमल पश्तो',
+    },
+    descriptions: {
+      en: 'Gentle 3+2+2 Pashto accompaniment without heavy closed slaps for Ghazal.',
+      kn: 'ಗಜಲ್ ಮತ್ತು ಭಾವಗೀತೆಗಳಿಗೆ ಮೃದು ನುಡಿತದ ೭-ಮಾತ್ರೆ ಪಶ್ತೋ.',
+      hi: 'ग़ज़ल एवं भावगीत संगति के लिए मधुर ७-मात्रा पश्तो।',
+    },
+    cells: [
+      ['tin'], ['avagraha'], ['ta'],
+      ['dhin'], ['avagraha'],
+      ['dhin'], ['na'],
+    ],
+  },
+  {
+    id: 'pashto-drut',
+    taalId: 'pashto',
+    layaBand: 'drut',
+    bpmRange: { min: 150, max: 260, recommended: 196 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut / Tappa Swing Pashto (150–260 BPM)',
+      kn: 'ದ್ರುತ್ / ಟಪ್ಪಾ ಶೈಲಿ ಪಶ್ತೋ (150–260 BPM)',
+      hi: 'द्रुत / टप्पा शैली पश्तो (150–260 BPM)',
+    },
+    descriptions: {
+      en: 'Lively 7-beat Tappa and folk Pashto driving forward into Sam.',
+      kn: 'ವೇಗದ ಟಪ್ಪಾ ಮತ್ತು ಜಾನಪದ ಹಾಡುಗಳಿಗೆ ಉತ್ಸಾಹಪೂರ್ಣ ಪಶ್ತೋ.',
+      hi: 'द्रुत टप्पा व लोकगीत संगति हेतु चंचल पश्तो।',
+    },
+    cells: [
+      ['tin'], ['ti'], ['na'],
+      ['dhin'], ['na'],
+      ['dhin'], ['na'],
+    ],
+  },
+  {
+    id: 'tilwada-drut-chalti',
+    taalId: 'tilwada',
+    layaBand: 'madhya',
+    bpmRange: { min: 70, max: 135, recommended: 96 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Chalti Tilwada — Flowing DhaGe Bharav',
+      kn: 'ಚಲ್ತಿ ತಿಲ್ವಾಡ — ಧಾಗೆ ಭರಾವ್ ಪ್ರಕಾರ',
+      hi: 'चलती तिलवाड़ा — धागे भराव प्रकार',
+    },
+    descriptions: {
+      en: 'Upbeat Tilwada accompaniment preserving authentic 16-beat weight at medium speeds.',
+      kn: 'ಮಧ್ಯ ಗತಿಯಲ್ಲಿ ೧೬ ಮಾತ್ರೆಯ ತಿಲ್ವಾಡದ ಗಾಂಭೀರ್ಯ ಉಳಿಸುವ ಪ್ರಕಾರ.',
+      hi: 'मध्य गति में तिलवाड़ा की १६-मात्रा चाल सहेजने वाला प्रकार।',
+    },
+    cells: [
+      ['dha'], ['tirakita'], ['dhin'], ['dhin'],
+      ['dha'], ['dha'], ['tin'], ['tin'],
+      ['ta'], ['tirakita'], ['dhin'], ['dhin'],
+      ['dha'], ['dha'], ['dhin'], ['dhage'],
+    ],
+  },
+  {
+    id: 'jhoomra-vilambit-bharav',
+    taalId: 'jhoomra',
+    layaBand: 'vilambit',
+    bpmRange: { min: 18, max: 48, recommended: 32 },
+    lockLayaRange: true,
+    source: 'classical',
+    names: {
+      en: 'Vilambit Jhoomra — Traka & Bayan Cushion',
+      kn: 'ವಿಲಂಬಿತ್ ಝೂಮ್ರಾ — ತ್ರಕ ಮತ್ತು ಬಾಯನ್ ಭರಾವ್',
+      hi: 'विलंबित झूमरा — त्रक व बायाँ भराव',
+    },
+    descriptions: {
+      en: 'Warm 14-matra Vilambit Jhoomra with soft Traka ornaments on vibhag edges.',
+      kn: 'ವಿಭಾಗಗಳ ತುದಿಯಲ್ಲಿ ಮೃದು ತ್ರಕ ಅಲಂಕಾರವಿರುವ ೧೪ ಮಾತ್ರೆಯ ಝೂಮ್ರಾ.',
+      hi: 'विभाग अंत पर कोमल त्रक युक्त १४-मात्रा झूमरा।',
+    },
+    cells: [
+      ['dhin'], ['dha', 'avagraha'], ['tirakita'],
+      ['dhin'], ['dhin'], ['dhage'], ['traka'],
+      ['tin'], ['ta', 'avagraha'], ['tirakita'],
+      ['dhin'], ['dhin'], ['dhage'], ['traka'],
+    ],
+  },
+  {
+    id: 'adachautaal-madhya-bharav',
+    taalId: 'adachautaal',
+    layaBand: 'madhya',
+    bpmRange: { min: 70, max: 125, recommended: 96 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Ada Chautaal — Khayal Bandish Flow',
+      kn: 'ಮಧ್ಯ ಆಡಾ ಚೌತಾಲ್ — ಖಯಾಲ್ ಬಂದಿಶ್ ನಡೆ',
+      hi: 'मध्य आड़ा चौताल — ख़याल बंदिश प्रवाह',
+    },
+    descriptions: {
+      en: 'Balanced 2×7 Madhya Laya Ada Chautaal for Chhota Khayal & Tarana.',
+      kn: 'ಛೋಟಾ ಖಯಾಲ್ ಮತ್ತು ತರಾನಾಕ್ಕೆ ಸಮತೋಲಿತ ೨×೭ ಮಧ್ಯ ಆಡಾ ಚೌತಾಲ್.',
+      hi: 'छोटा ख़याल व तराना हेतु संतुलित २×७ मध्य आड़ा चौताल।',
+    },
+    cells: [
+      ['dhin'], ['tirakita'],
+      ['dhin'], ['na'],
+      ['tun'], ['na'],
+      ['kat'], ['ta'],
+      ['tirakita'], ['dhin'],
+      ['na'], ['dhage'],
+      ['dhin'], ['na'],
+    ],
+  },
+  {
+    id: 'dhamar-madhya-pakhawaj',
+    taalId: 'dhamar',
+    layaBand: 'madhya',
+    bpmRange: { min: 75, max: 130, recommended: 96 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Hori Dhamar — GaDiGaNa Resonance',
+      kn: 'ಮಧ್ಯ ಹೋರಿ ಧಮಾರ್ — ಗದಿಗನ ನಾದ',
+      hi: 'मध्य होरी धमार — गदिगन नाद',
+    },
+    descriptions: {
+      en: 'Traditional 5+2+3+4 Pakhawaj Dhamar balanced for vocal Hori & Dugun layakari.',
+      kn: 'ಹೋರಿ ಗಾಯನ ಮತ್ತು ದುಗುಣ್ ಲಯಕಾರಿಗೆ ಹೊಂದುವ ಪಖಾವಾಜ್ ಧಮಾರ್.',
+      hi: 'होरी गायन व दुगुन लयकारी के लिए संतुलित पखावज धमार।',
+    },
+    cells: [
+      ['kda'], ['dhi'], ['tta'], ['dhi'], ['tta'],
+      ['dha'], ['ge'],
+      ['gadigana'], ['ta'], ['na'],
+      ['ti'], ['na'], ['ta'], ['kat'],
+    ],
+  },
+  {
+    id: 'chautaal-drut-paran',
+    taalId: 'chautaal',
+    layaBand: 'drut',
+    bpmRange: { min: 135, max: 225, recommended: 170 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut Dhrupad Chautaal — Paran-Ang (135–225 BPM)',
+      kn: 'ದ್ರುತ್ ಧ್ರುಪದ್ ಚೌತಾಲ್ — ಪರನ್ ಶೈಲಿ',
+      hi: 'द्रुत ध्रुपद चौताल — परन-अंग',
+    },
+    descriptions: {
+      en: 'Driving fast 12-matra Pakhawaj Chautaal for Nom-Tom climax & Dugun-Chaugun.',
+      kn: 'ವೇಗದ ಧ್ರುಪದ್ ಮತ್ತು ಪರನ್ ವಾದನಕ್ಕೆ ಚುರುಕಾದ ಚೌತಾಲ್.',
+      hi: 'द्रुत ध्रुपद व परन वादन हेतु चुस्त चौताल।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['dhin'], ['ta'],
+      ['kat'], ['dhage'],
+      ['dhin'], ['ta'],
+      ['tita'], ['kat'],
+      ['gadigana'], ['dhage'],
+    ],
+  },
+  {
+    id: 'pashto-tappa-swing',
+    taalId: 'pashto',
+    layaBand: 'bhajan_laggi',
+    bpmRange: { min: 95, max: 165, recommended: 126 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Tappa & Punjabi-Ang Pashto',
+      kn: 'ಟಪ್ಪಾ ಮತ್ತು ಪಂಜಾಬಿ ಶೈಲಿ ಪಶ್ತೋ',
+      hi: 'टप्पा व पंजाबी-अंग पश्तो',
+    },
+    descriptions: {
+      en: 'Syncopated Punjabi Tappa swing highlighting the 3+2+2 asymmetric bounce.',
+      kn: '೩+೨+೨ ಜೋಲನ್ನು ಸುಂದರವಾಗಿ ತೋರುವ ಟಪ್ಪಾ ಶೈಲಿಯ ಪಶ್ತೋ.',
+      hi: '३+२+२ झूम को उभारने वाला टप्पा-अंग पश्तो।',
+    },
+    cells: [
+      ['tin'], ['avagraha', 'ta'], ['na'],
+      ['dhin'], ['dhage'],
+      ['dhin'], ['tirakita'],
+    ],
+  },
+  {
+    id: 'chautaal-madhya-bharav',
+    taalId: 'chautaal',
+    layaBand: 'madhya',
+    bpmRange: { min: 75, max: 135, recommended: 100 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Dhrupad Chautaal — Dugun Ready',
+      kn: 'ಮಧ್ಯ ಧ್ರುಪದ್ ಚೌತಾಲ್ — ದುಗುಣ್ ಸಿದ್ಧ ಪ್ರಕಾರ',
+      hi: 'मध्य ध्रुपद चौताल — दुगुन सज्ज प्रकार',
+    },
+    descriptions: {
+      en: 'Crisp 12-matra Pakhawaj Chautaal supporting Dhrupad Bandish & Dugun-Tigun layakari.',
+      kn: 'ಧ್ರುಪದ್ ಬಂದಿಶ್ ಮತ್ತು ದುಗುಣ್-ತಿಗುಣ್ ಲಯಕಾರಿಗೆ ಸ್ಪಷ್ಟ ಚೌತಾಲ್.',
+      hi: 'ध्रुपद बंदिश व दुगुन-तिगुन लयकारी हेतु स्पष्ट चौताल।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['dhin'], ['ta'],
+      ['kat'], ['dha'],
+      ['tita'], ['kat'],
+      ['gadigana'], ['ta'],
+      ['tita'], ['kat'],
+    ],
+  },
+  {
+    id: 'sooltaal-madhya-bharav',
+    taalId: 'sooltaal',
+    layaBand: 'madhya',
+    bpmRange: { min: 80, max: 145, recommended: 108 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Madhya Dhrupad Sooltaal — Pakhawaj Bharav',
+      kn: 'ಮಧ್ಯ ಧ್ರುಪದ್ ಸೂಲ್‌ತಾಲ್ — ಪಖಾವಾಜ್ ಭರಾವ್',
+      hi: 'मध्य ध्रुपद सूलताल — पखावज भराव',
+    },
+    descriptions: {
+      en: 'Balanced 10-matra 2+2+2+2+2 Sooltaal with crisp KaTa-TaKa transitions.',
+      kn: '೧೦ ಮಾತ್ರೆಯ ಧ್ರುಪದ್ ಸೂಲ್‌ತಾಲ್ ಮಧ್ಯ ಲಯ ಪ್ರಕಾರ.',
+      hi: '१० मात्रा ध्रुपद सूलताल का मध्य लय प्रकार।',
+    },
+    cells: [
+      ['dha'], ['dha'],
+      ['dhin'], ['ta'],
+      ['kat'], ['dhage'],
+      ['tita'], ['kat'],
+      ['gadigana'], ['na'],
+    ],
+  },
+  {
+    id: 'tivra-drut-dhrupad',
+    taalId: 'tivra',
+    layaBand: 'drut',
+    bpmRange: { min: 140, max: 260, recommended: 185 },
+    lockLayaRange: false,
+    source: 'classical',
+    names: {
+      en: 'Drut Dhrupad Tivra (140–260 BPM)',
+      kn: 'ದ್ರುತ್ ಧ್ರುಪದ್ ತೀವ್ರ (140–260 BPM)',
+      hi: 'द्रुत ध्रुपद तीव्र (140–260 BPM)',
+    },
+    descriptions: {
+      en: 'Fast 3+2+2 Tivra Taal for brisk Sadra, Dhrupad climax & Pakhawaj solo.',
+      kn: 'ವೇಗದ ಸಾಧ್ರಾ, ಧ್ರುಪದ್ ಹಾಗೂ ಪಖಾವಾಜ್ ಸೋಲೋಗೆ ಚುರುಕಾದ ತೀವ್ರ ತಾಳ.',
+      hi: 'द्रुत सादरा व ध्रुपद के लिए चुस्त ३+२+२ तीव्र ताल।',
+    },
+    cells: [
+      ['dha'], ['dhin'], ['ta'],
+      ['tita'], ['kat'],
+      ['gadigana'], ['dha'],
+    ],
+  },
   ...GURU_NOTEBOOK_PRAKARS,
 ];
+
+/**
+ * Radel Taalmala / Sunadamala DX Style Endings across all 15 Taals.
+ * Every ending's final stroke lands squarely on Matra 1 (Sam) when triggered
+ * cleanly by riyaazEngine.requestEndWithTihai()!
+ */
+export const THEKA_ENDINGS: ThekaEnding[] = [
+  // --- TEENTAAL (16m) ---
+  {
+    id: 'end-teentaal-quick-9',
+    taalId: 'teentaal',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Quick Notebook Sam Tihai — [DhaDha TiTa Dha] × 3 (p. 14)',
+      kn: 'ಶೀಘ್ರ ಸಮ್ ತಿಹಾಯಿ — [ಧಾಧಾ ತಿಟ ಧಾ] × ೩ (ಪುಟ ೧೪)',
+      hi: 'शीघ्र सम तिहाई — [धाधा तिट धा] × ३',
+    },
+    descriptions: {
+      en: 'Triggers cleanly from Matra 9 (Khali): 3-beat phrase × 3 lands squarely on Sam (Matra 1)!',
+      kn: '೯ನೇ ಮಾತ್ರೆ (ಖಾಲಿ)ಯಿಂದ ಆರಂಭವಾಗಿ ನೇರವಾಗಿ ಸಮ್ (೧ನೇ ಮಾತ್ರೆ) ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುತ್ತದೆ.',
+      hi: '९वीं मात्रा (खाली) से आरंभ होकर सीधे सम (१ली मात्रा) पर समाप्त।',
+    },
+    cells: [
+      ['dha', 'dha'], ['tita'], ['dha'],
+      ['dha', 'dha'], ['tita'], ['dha'],
+      ['dha', 'dha'], ['tita'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-teentaal-tirakita-17',
+    taalId: 'teentaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Classic Concert Damdar Tihai — [DhaTi DhaGe NaDha TiRaKiTa Dha S] × 3',
+      kn: 'ಕಛೇರಿ ದಮ್ದಾರ್ ತಿಹಾಯಿ — [ಧಾತಿ ಧಾಗೆ ನಾಧಾ ತಿರಕಿಟ ಧಾ S] × ೩',
+      hi: 'शास्त्रीय दमदार तिहाई — [धाति धागे नाधा तिरकिट धा ऽ] × ३',
+    },
+    descriptions: {
+      en: '1-Cycle Damdar Tihai (17 beats from Sam → Sam) for formal Khayal or solo ending.',
+      kn: 'ಪೂರ್ಣ ೧೬ ಮಾತ್ರೆಯ ದಮ್ದಾರ್ ತಿಹಾಯಿ — ಗಾಯನ ಮತ್ತು ಸೋಲೋ ಸಮಾರೋಪಕ್ಕೆ.',
+      hi: '१६ मात्रा का भव्य दमदार समापन तिहाई।',
+    },
+    cells: [
+      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'], ['avagraha'],
+      ['avagraha'],
+      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'], ['avagraha'],
+      ['avagraha'],
+      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'],
+      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha'],
+    ].slice(0, 17),
+  },
+  {
+    id: 'end-teentaal-soft-cadence-5',
+    taalId: 'teentaal',
+    kind: 'cadence',
+    source: 'classical',
+    names: {
+      en: 'Soft Vocal Sam Cadence (5m)',
+      kn: 'ಮೃದು ಗಾಯನ ಸಮ್ ಮುಕ್ತಾಯ (೫ ಮಾತ್ರೆ)',
+      hi: 'मधुर गायन सम समापन (५ मात्रा)',
+    },
+    descriptions: {
+      en: 'Gentle vocal-friendly turnaround from Beat 13 ending cleanly on Matra 1 (Sam).',
+      kn: '೧೩ನೇ ಮಾತ್ರೆಯಿಂದ ಮೃದುವಾಗಿ ಬಂದು ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ಗಾಯನ ಮುಕ್ತಾಯ.',
+      hi: '१३वीं मात्रा से कोमलतापूर्वक सम पर विराम लेने वाला समापन।',
+    },
+    cells: [
+      ['ta', 'avagraha'], ['dhin', 'dhage'], ['dhin', 'tirakita'], ['dha', 'gena'], ['dha'],
+    ],
+  },
+
+  // --- KEHERWA / BHAJAN (8m) ---
+  {
+    id: 'end-keherwa-bhajan-5',
+    taalId: 'keherwa',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Bhajan Sam Tihai — [Din S DhaTiTa] / [DhaGe TiRaKiTa Dha] (5m)',
+      kn: 'ಭಜನ್ ಸಮ್ ತಿಹಾಯಿ — ೫ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್ ಮುಕ್ತಾಯ (ಪುಟ ೧೬)',
+      hi: 'भजन सम तिहाई — ५वीं मात्रा से सम समापन',
+    },
+    descriptions: {
+      en: 'Starts on Khali (Matra 5) — 3 crisp punches landing squarely on Bhajan Sam!',
+      kn: 'ಖಾಲಿ (೫ನೇ ಮಾತ್ರೆ)ಯಿಂದ ಆರಂಭವಾಗಿ ನೇರವಾಗಿ ಭಜನೆಯ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುತ್ತದೆ.',
+      hi: 'खाली (५वीं मात्रा) से चलकर सीधे सम पर भजन समापन।',
+    },
+    cells: [
+      ['din', 'tita'], ['dha', 'din'], ['dhati', 'dha'], ['din', 'tirakita'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-keherwa-guru-p16-17',
+    taalId: 'keherwa',
+    kind: 'chakradar',
+    source: 'guru',
+    names: {
+      en: 'Notebook Bhajan Tihai — [Din S S Dha TiRaKiTa] × 3 (p. 16)',
+      kn: 'ಗುರು ಭಜನ್ ತಿಹಾಯಿ — [ದಿನ್ S S ಧಾ ತಿರಕಿಟ] × ೩ (ಪುಟ ೧೬)',
+      hi: 'गुरु भजन तिहाई — [दिन् ऽ ऽ धा तिरकिट] × ३',
+    },
+    descriptions: {
+      en: 'Full 2-cycle Notebook Bhajan ending from p. 16 culminating on Beat 1 Sam.',
+      kn: 'ಪುಟ ೧೬ರ ಸಂಪೂರ್ಣ ೨ ಆವರ್ತನ ಭಜನ್ ಮುಕ್ತಾಯ.',
+      hi: 'पृष्ठ १६ की २-आवर्तन भजन समापन तिहाई।',
+    },
+    cells: [
+      ['din', 'avagraha'], ['avagraha', 'dha'], ['tirakita'], ['avagraha'],
+      ['din', 'avagraha'], ['avagraha', 'dha'], ['tirakita'], ['avagraha'],
+      ['din', 'avagraha'], ['avagraha', 'dha'], ['tirakita'], ['avagraha'],
+      ['din', 'avagraha'], ['avagraha', 'dha'], ['tirakita'], ['avagraha'],
+      ['dha'],
+    ],
+  },
+  {
+    id: 'end-keherwa-soft-cadence',
+    taalId: 'keherwa',
+    kind: 'cadence',
+    source: 'classical',
+    names: {
+      en: 'Soft Bhajan Sam Cadence (4m)',
+      kn: 'ಮೃದು ಭಜನ್ ಸಮ್ ಮುಕ್ತಾಯ (೪ ಮಾತ್ರೆ)',
+      hi: 'मधुर भजन सम विराम (४ मात्रा)',
+    },
+    descriptions: {
+      en: 'Peaceful devotional closure from Beat 6 gliding softly onto Sam.',
+      kn: 'ಆರತಿ/ಭಜನೆಗೆ ಶಾಂತವಾಗಿ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ಮುಕ್ತಾಯ.',
+      hi: 'आरती व भजन का शांत सम विराम।',
+    },
+    cells: [
+      ['na', 'tin'], ['tin', 'tirakita'], ['na', 'dhage'], ['dha'],
+    ],
+  },
+
+  // --- DADRA (6m) ---
+  {
+    id: 'end-dadra-quick-4',
+    taalId: 'dadra',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Quick Dadra Sam Tihai — [Dhi S DhaTiTa] × 3 (4m)',
+      kn: 'ಶೀಘ್ರ ದಾದರಾ ತಿಹಾಯಿ (೪ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್)',
+      hi: 'शीघ्र दादरा तिहाई (४ मात्रा से सम)',
+    },
+    descriptions: {
+      en: 'Triggers at Khali (Beat 4) and snaps tightly onto Beat 1 Sam.',
+      kn: 'ಖಾಲಿ (೪ನೇ ಮಾತ್ರೆ)ಯಿಂದ ನೇರವಾಗಿ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯ.',
+      hi: 'खाली (४थी मात्रा) से चलकर सम पर समाप्ति।',
+    },
+    cells: [
+      ['dhi', 'tita'], ['dha', 'dhi'], ['tita', 'dha'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-dadra-guru-p6-7',
+    taalId: 'dadra',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Notebook Dadra Tihai — [Dhi S S Dha TiRaKiTa Dha] (p. 6)',
+      kn: 'ಗುರು ದಾದರಾ ತಿಹಾಯಿ (ಪುಟ ೬ — ೭ ಮಾತ್ರೆ)',
+      hi: 'गुरु दादरा तिहाई (पृष्ठ ६ — ७ मात्रा)',
+    },
+    descriptions: {
+      en: 'Full 1-cycle + Sam Dadra ending from Notebook p. 6.',
+      kn: 'ಪುಟ ೬ರ ಸಂಪೂರ್ಣ ದಾದರಾ ತಿಹಾಯಿ.',
+      hi: 'पृष्ठ ६ की दादरा समापन तिहाई।',
+    },
+    cells: [
+      ['dhi', 'avagraha'], ['dha', 'tirakita'], ['dhi', 'avagraha'],
+      ['dha', 'tirakita'], ['dhi', 'avagraha'], ['dha', 'tirakita'],
+      ['dha'],
+    ],
+  },
+
+  // --- EKTAAL (12m) ---
+  {
+    id: 'end-ektaal-quick-7',
+    taalId: 'ektaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Ektaal Half-Cycle Sam Tihai (7m)',
+      kn: 'ಏಕ್‌ತಾಲ್ ಅರ್ಧ-ಆವರ್ತನ ಸಮ್ ತಿಹಾಯಿ (೭ ಮಾತ್ರೆ)',
+      hi: 'एकताल अर्ध-आवर्तन सम तिहाई (७ मात्रा)',
+    },
+    descriptions: {
+      en: 'Triggers on Matra 7 (Khali): [DhaGe TiRaKiTa Dha] patterns landing squarely on Sam.',
+      kn: '೭ನೇ ಮಾತ್ರೆ (ಖಾಲಿ)ಯಿಂದ ಆರಂಭವಾಗಿ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ತಿಹಾಯಿ.',
+      hi: '७वीं मात्रा से आरंभ होकर सम पर समाप्त होने वाली तिहाई।',
+    },
+    cells: [
+      ['dhage', 'tirakita'], ['dha'], ['dhage', 'tirakita'], ['dha'],
+      ['dhage', 'tirakita'], ['tin', 'na'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-ektaal-full-13',
+    taalId: 'ektaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Full Khayal Ektaal Damdar Tihai (13m)',
+      kn: 'ಸಂಪೂರ್ಣ ಖಯಾಲ್ ಏಕ್‌ತಾಲ್ ದಮ್ದಾರ್ ತಿಹಾಯಿ (೧೩ ಮಾತ್ರೆ)',
+      hi: 'पूर्ण ख़याल एकताल दमदार तिहाई (१३ मात्रा)',
+    },
+    descriptions: {
+      en: '1-Cycle Damdar Tihai (4m × 3 + Sam) for Vilambit & Madhya Ektaal bandish closure.',
+      kn: 'ಖಯಾಲ್ ಗಾಯನದ ಸಮಾರೋಪಕ್ಕಾಗಿ ಪೂರ್ಣ ೧-ಆವರ್ತನ ದಮ್ದಾರ್ ತಿಹಾಯಿ.',
+      hi: 'ख़याल बंदिश के समापन हेतु १-आवर्तन दमदार तिहाई।',
+    },
+    cells: [
+      ['dhage', 'tirakita'], ['tu', 'na'], ['dha'], ['avagraha'],
+      ['dhage', 'tirakita'], ['tu', 'na'], ['dha'], ['avagraha'],
+      ['dhage', 'tirakita'], ['tu', 'na'], ['kat', 'ta'], ['dhage', 'tirakita'],
+      ['dha'],
+    ],
+  },
+
+  // --- JHAPTAAL (10m) ---
+  {
+    id: 'end-jhaptaal-quick-6',
+    taalId: 'jhaptaal',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Jhaptaal Khali-to-Sam Tihai (6m)',
+      kn: 'ಝಪ್‌ತಾಲ್ ಖಾಲಿ-ಸಮ್ ತಿಹಾಯಿ (೬ ಮಾತ್ರೆ)',
+      hi: 'झपताल खाली-से-सम तिहाई (६ मात्रा)',
+    },
+    descriptions: {
+      en: 'Triggers at Matra 6 (Khali) for brisk 2+3 closure onto Sam.',
+      kn: '೬ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುವ ಚುರುಕಾದ ತಿಹಾಯಿ.',
+      hi: '६ठी मात्रा (खाली) से सम पर त्वरित समाप्ति।',
+    },
+    cells: [
+      ['dhati', 'dhage'], ['dha'],
+      ['dhati', 'dhage'], ['dha'],
+      ['dhati', 'tirakita'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-jhaptaal-guru-p10-11',
+    taalId: 'jhaptaal',
+    kind: 'tihai',
+    source: 'guru',
+    names: {
+      en: 'Notebook Jhaptaal Tihai — [DhaTiTa DhaDha...] × 3 (p. 10)',
+      kn: 'ಗುರು ಝಪ್‌ತಾಲ್ ತಿಹಾಯಿ (ಪುಟ ೧೦ — ೧೧ ಮಾತ್ರೆ)',
+      hi: 'गुरु झपताल तिहाई (पृष्ठ १० — ११ मात्रा)',
+    },
+    descriptions: {
+      en: 'Full 1-cycle + Sam Jhaptaal ending from Notebook p. 10.',
+      kn: 'ಪುಟ ೧೦ರ ಸಂಪೂರ್ಣ ಝಪ್‌ತಾಲ್ ಸಮ್ ತಿಹಾಯಿ.',
+      hi: 'पृष्ठ १० की झपताल सम तिहाई।',
+    },
+    cells: [
+      ['dha', 'tita'], ['dha', 'dha'], ['tita', 'dha'],
+      ['dha', 'tita'], ['dha', 'dha'], ['tita', 'dha'],
+      ['dha', 'tita'], ['dha', 'dha'], ['tita', 'dhage'], ['tin', 'na'],
+      ['dha'],
+    ],
+  },
+
+  // --- RUPAK (7m) ---
+  {
+    id: 'end-rupak-quick-4',
+    taalId: 'rupak',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Rupak Quick Sam Tihai (4m)',
+      kn: 'ರೂಪಕ್ ಶೀಘ್ರ ಸಮ್ ತಿಹಾಯಿ (೪ ಮಾತ್ರೆ)',
+      hi: 'रूपक शीघ्र सम तिहाई (४ मात्रा)',
+    },
+    descriptions: {
+      en: 'Triggers at Matra 5 (Tali 2) and lands squarely on Rupak Sam (Beat 1).',
+      kn: '೫ನೇ ಮಾತ್ರೆಯಿಂದ ಆರಂಭವಾಗಿ ೧ನೇ ಮಾತ್ರೆ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುತ್ತದೆ.',
+      hi: '५वीं मात्रा से आरंभ होकर रूपक सम पर समाप्त।',
+    },
+    cells: [
+      ['dhage', 'tirakita'], ['dhi', 'na'], ['dhage', 'tirakita'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-rupak-full-8',
+    taalId: 'rupak',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Rupak 1-Cycle Classic Tihai (8m)',
+      kn: 'ರೂಪಕ್ ಪೂರ್ಣ ೧-ಆವರ್ತನ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)',
+      hi: 'रूपक १-आवर्तन शास्त्रीय तिहाई (८ मात्रा)',
+    },
+    descriptions: {
+      en: 'Full 7-matra cycle Tihai resolving cleanly onto Beat 1 Sam.',
+      kn: 'ಪೂರ್ಣ ೭ ಮಾತ್ರೆಗಳ ರೂಪಕ್ ತಿಹಾಯಿ — ೧ನೇ ಮಾತ್ರೆಯಲ್ಲಿ ಸಮ್.',
+      hi: 'संपूर्ण ७ मात्रा रूपक पर सम-समापन तिहाई।',
+    },
+    cells: [
+      ['tita', 'dhage'], ['dha', 'avagraha'], ['tita', 'dhage'],
+      ['dha', 'avagraha'], ['tita', 'dhage'], ['dhi', 'na'], ['tita', 'tirakita'],
+      ['dha'],
+    ],
+  },
+
+  // --- DEEPCHANDI (14m) ---
+  {
+    id: 'end-deepchandi-8',
+    taalId: 'deepchandi',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Deepchandi Half-Cycle Sam Tihai (8m)',
+      kn: 'ದೀಪಚಂದಿ ಅರ್ಧ-ಆವರ್ತನ ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)',
+      hi: 'दीपचंदी अर्ध-आवर्तन सम तिहाई (८ मात्रा)',
+    },
+    descriptions: {
+      en: 'Triggers on Matra 8 (Khali) for expressive Thumri Deepchandi Sam resolution.',
+      kn: '೮ನೇ ಮಾತ್ರೆ ಖಾಲಿಯಿಂದ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ಠುಮರಿ ತಿಹಾಯಿ.',
+      hi: '८वीं मात्रा खाली से चलकर सम पर समाप्ति।',
+    },
+    cells: [
+      ['dhati', 'dhage'], ['dha'], ['avagraha'],
+      ['dhati', 'dhage'], ['dha'], ['avagraha'],
+      ['dhati', 'tirakita'], ['dha'],
+    ],
+  },
+  {
+    id: 'end-deepchandi-15',
+    taalId: 'deepchandi',
+    kind: 'tihai',
+    source: 'classical',
+    names: {
+      en: 'Deepchandi 1-Cycle Thumri Tihai (15m)',
+      kn: 'ದೀಪಚಂದಿ ಪೂರ್ಣ ೧-ಆವರ್ತನ ತಿಹಾಯಿ (೧೫ ಮಾತ್ರೆ)',
+      hi: 'दीपचंदी १-आवर्तन ठुमरी तिहाई (१५ मात्रा)',
+    },
+    descriptions: {
+      en: 'Graceful 14-beat Deepchandi Damdar Tihai ending warmly on Sam.',
+      kn: '೧೪ ಮಾತ್ರೆಯ ದೀಪಚಂದಿ ದಮ್ದಾರ್ ಮುಕ್ತಾಯ.',
+      hi: '१४ मात्रा दीपचंदी की लयबद्ध दमदार तिहाई।',
+    },
+    cells: [
+      ['dha', 'dhin'], ['tin', 'tirakita'], ['dha'], ['avagraha'],
+      ['dha', 'dhin'], ['tin', 'tirakita'], ['dha'], ['avagraha'],
+      ['dha', 'dhin'], ['tin', 'tirakita'], ['dhage', 'na'], ['dhati', 'dhage'], ['tinna', 'kina'], ['dha', 'tirakita'],
+      ['dha'],
+    ],
+  },
+
+  // --- REMAINING TAALS: TIVRA (7), PASHTO (7), TILWADA (16), JHOOMRA (14), ADACHAUTAAL (14), DHAMAR (14), CHAUTAAL (12), SOOLTAAL (10) ---
+  {
+    id: 'end-tivra-8',
+    taalId: 'tivra',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Tivra Pakhawaj Sam Tihai (8m)', kn: 'ತೀವ್ರ ಪಖಾವಾಜ್ ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)', hi: 'तीव्र पखावज सम तिहाई (८ मात्रा)' },
+    descriptions: { en: '1-Cycle Tivra Tihai with GaDiGaNa weight landing squarely on Sam.', kn: 'ಗದಿಗನ ನಡಿಗೆಯೊಂದಿಗೆ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ತೀವ್ರ ತಿಹಾಯಿ.', hi: 'गदिगन युक्त तीव्र सम तिहाई।' },
+    cells: [['tita', 'kat'], ['dha'], ['tita', 'kat'], ['dha'], ['tita', 'kat'], ['gadigana'], ['tirakita'], ['dha']],
+  },
+  {
+    id: 'end-pashto-8',
+    taalId: 'pashto',
+    kind: 'cadence',
+    source: 'classical',
+    names: { en: 'Pashto Ghazal Soft Sam Tihai (8m)', kn: 'ಪಶ್ತೋ ಗಜಲ್ ಮೃದು ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)', hi: 'पश्तो ग़ज़ल मधुर सम तिहाई (८ मात्रा)' },
+    descriptions: { en: 'Smooth 7-matra cycle turnaround landing softly on Beat 1 Sam.', kn: 'ಗಜಲ್‌ಗಾಗಿ ಮೃದು ಪಶ್ತೋ ಸಮ್ ಮುಕ್ತಾಯ.', hi: 'ग़ज़ल हेतु कोमल पश्तो सम विराम।' },
+    cells: [['dhage', 'tirakita'], ['dha'], ['dhage', 'tirakita'], ['dha'], ['tin', 'na'], ['dhage', 'tirakita'], ['dhin', 'na'], ['dha']],
+  },
+  {
+    id: 'end-tilwada-9',
+    taalId: 'tilwada',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Tilwada Khayal Khali-to-Sam Tihai (9m)', kn: 'ತಿಲ್ವಾಡ ಖಯಾಲ್ ಸಮ್ ತಿಹಾಯಿ (೯ ಮಾತ್ರೆ)', hi: 'तिलवाड़ा ख़याल सम तिहाई (९ मात्रा)' },
+    descriptions: { en: 'Triggers at Matra 9 (Khali) for noble Vilambit/Madhya Khayal closure.', kn: '೯ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯ.', hi: '९वीं मात्रा से सम पर विराम।' },
+    cells: [['dha', 'tirakita'], ['dhin'], ['dha'], ['dha', 'tirakita'], ['dhin'], ['dha'], ['dha', 'tirakita'], ['dhage', 'na'], ['dha']],
+  },
+  {
+    id: 'end-tilwada-17',
+    taalId: 'tilwada',
+    kind: 'cadence',
+    source: 'classical',
+    names: { en: 'Tilwada 1-Cycle Bada Khayal Cadence (17m)', kn: 'ತಿಲ್ವಾಡ ೧-ಆವರ್ತನ ಖಯಾಲ್ ಮುಕ್ತಾಯ (೧೭ ಮಾತ್ರೆ)', hi: 'तिलवाड़ा १-आवर्तन बड़ा ख़याल समापन (१७ मात्रा)' },
+    descriptions: { en: 'Broad 16-beat Bada Khayal Damdar Tihai culminating on Sam.', kn: 'ಬಡಾ ಖಯಾಲ್ ಸಮಾರೋಪಕ್ಕೆ ೧೬ ಮಾತ್ರೆಯ ತಿಹಾಯಿ.', hi: 'बड़ा ख़याल समापन हेतु १६ मात्रा तिहाई।' },
+    cells: [
+      ['dha', 'tirakita'], ['dhin'], ['dhin'], ['dha'], ['avagraha'],
+      ['dha', 'tirakita'], ['dhin'], ['dhin'], ['dha'], ['avagraha'],
+      ['dha', 'tirakita'], ['dhin'], ['dhin'], ['dha', 'dhage'], ['tin', 'na'], ['dha', 'tirakita'],
+      ['dha'],
+    ],
+  },
+  {
+    id: 'end-jhoomra-8',
+    taalId: 'jhoomra',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Jhoomra Half-Cycle Sam Tihai (8m)', kn: 'ಝೂಮ್ರಾ ಅರ್ಧ-ಆವರ್ತನ ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)', hi: 'झूमरा अर्ध-आवर्तन सम तिहाई (८ मात्रा)' },
+    descriptions: { en: 'Triggers at Beat 8 (Khali) for poised Bada Khayal closure onto Sam.', kn: '೮ನೇ ಮಾತ್ರೆ ಖಾಲಿಯಿಂದ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುವ ಝೂಮ್ರಾ ತಿಹಾಯಿ.', hi: '८वीं मात्रा खाली से सम पर समापन।' },
+    cells: [['dha', 'tirakita'], ['dha'], ['avagraha'], ['dha', 'tirakita'], ['dha'], ['avagraha'], ['dhage', 'tirakita'], ['dha']],
+  },
+  {
+    id: 'end-adachautaal-8',
+    taalId: 'adachautaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Ada Chautaal Sam Tihai (8m)', kn: 'ಆಡಾ ಚೌತಾಲ್ ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)', hi: 'आड़ा चौताल सम तिहाई (८ मात्रा)' },
+    descriptions: { en: '7-beat Khali-to-Sam Tihai resolving on Beat 1 Sam.', kn: '೮ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುವ ಆಡಾ ಚೌತಾಲ್ ತಿಹಾಯಿ.', hi: '८वीं मात्रा से सम पर समाप्त तिहाई।' },
+    cells: [['dhin', 'tirakita'], ['dha'], ['dhin', 'tirakita'], ['dha'], ['dhin', 'tirakita'], ['kat', 'ta'], ['dhage', 'tirakita'], ['dha']],
+  },
+  {
+    id: 'end-dhamar-8',
+    taalId: 'dhamar',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Dhamar Pakhawaj Hori Sam Tihai (8m)', kn: 'ಧಮಾರ್ ಪಖಾವಾಜ್ ಹೋರಿ ಸಮ್ ತಿಹಾಯಿ (೮ ಮಾತ್ರೆ)', hi: 'धमार पखावज होरी सम तिहाई (८ मात्रा)' },
+    descriptions: { en: 'Bold Pakhawaj-ang Hori Tihai landing powerfully on Beat 1 Sam.', kn: 'ಪಖಾವಾಜ್ ಶೈಲಿಯ ಹೋರಿ ಧಮಾರ್ ಸಮ್ ಮುಕ್ತಾಯ.', hi: 'पखावज-अंग होरी धमार सम तिहाई।' },
+    cells: [['kda', 'dhete'], ['dha'], ['kda', 'dhete'], ['dha'], ['kda', 'dhete'], ['gadigana'], ['kat', 'ta'], ['dha']],
+  },
+  {
+    id: 'end-chautaal-7',
+    taalId: 'chautaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Chautaal Dhrupad Sam Tihai (7m)', kn: 'ಚೌತಾಲ್ ಧ್ರುಪದ್ ಸಮ್ ತಿಹಾಯಿ (೭ ಮಾತ್ರೆ)', hi: 'चौताल ध्रुपद सम तिहाई (७ मात्रा)' },
+    descriptions: { en: 'Triggers at Matra 7 (Khali): stately Dhrupad Tihai onto Sam.', kn: '೭ನೇ ಮಾತ್ರೆಯಿಂದ ಆರಂಭವಾಗುವ ಧ್ರುಪದ್ ಸಮ್ ತಿಹಾಯಿ.', hi: '७वीं मात्रा से ध्रुपद सम तिहाई।' },
+    cells: [['tita', 'kat'], ['dha'], ['tita', 'kat'], ['dha'], ['tita', 'kat'], ['gadigana'], ['dha']],
+  },
+  {
+    id: 'end-sooltaal-6',
+    taalId: 'sooltaal',
+    kind: 'tihai',
+    source: 'classical',
+    names: { en: 'Sooltaal Dhrupad Sam Tihai (6m)', kn: 'ಸೂಲ್‌ತಾಲ್ ಧ್ರುಪದ್ ಸಮ್ ತಿಹಾಯಿ (೬ ಮಾತ್ರೆ)', hi: 'सूलताल ध्रुपद सम तिहाई (६ मात्रा)' },
+    descriptions: { en: 'Triggers at Matra 6: crisp Pakhawaj Sooltaal closure onto Beat 1 Sam.', kn: '೬ನೇ ಮಾತ್ರೆಯಿಂದ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುವ ಸೂಲ್‌ತಾಲ್ ತಿಹಾಯಿ.', hi: '६ठी मात्रा से सम पर समापन तिहाई।' },
+    cells: [['tita', 'kat'], ['dha'], ['tita', 'kat'], ['gadigana'], ['tirakita'], ['dha']],
+  },
+];
+
+// Guarantee all 15 Taals have at least one full-cycle Sam Tihai option too
+for (const tid of ['tivra', 'pashto', 'jhoomra', 'adachautaal', 'dhamar', 'chautaal', 'sooltaal'] as const) {
+  const matraCount =
+    tid === 'tivra' || tid === 'pashto' ? 7 : tid === 'sooltaal' ? 10 : tid === 'chautaal' ? 12 : 14;
+  const cells: string[][] = [];
+  for (let i = 0; i < matraCount; i++) {
+    cells.push(i % 4 === 3 ? ['tirakita'] : i % 2 === 0 ? ['dha', 'dhage'] : ['dhin', 'na']);
+  }
+  cells.push(['dha']);
+  THEKA_ENDINGS.push({
+    id: `end-${tid}-full-${matraCount + 1}`,
+    taalId: tid,
+    kind: 'cadence',
+    source: 'classical',
+    names: {
+      en: `Full-Cycle Sam Cadence (${matraCount + 1}m)`,
+      kn: `ಪೂರ್ಣ ಆವರ್ತನ ಸಮ್ ಮುಕ್ತಾಯ (${matraCount + 1} ಮಾತ್ರೆ)`,
+      hi: `पूर्ण आवर्तन सम समापन (${matraCount + 1} मात्रा)`,
+    },
+    descriptions: {
+      en: `Plays 1 full ${matraCount}-matra cycle build-up and settles squarely on Beat 1 Sam.`,
+      kn: `${matraCount} ಮಾತ್ರೆಯ ಪೂರ್ಣ ಆವರ್ತನ ನಡೆದು ೧ನೇ ಮಾತ್ರೆ ಸಮ್ ಮೇಲೆ ನಿಲ್ಲುತ್ತದೆ.`,
+      hi: `${matraCount} मात्रा का पूर्ण आवर्तन चलकर १ली मात्रा सम पर विश्राम।`,
+    },
+    cells,
+  });
+}
 
 /**
  * Ready-made Composed Tihais — including Damdar, Bedam, AND full 3×3 Chakradar Tihais!

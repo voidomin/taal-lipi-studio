@@ -3,8 +3,10 @@ import {
   Bell,
   BellOff,
   Drum,
+  Flag,
   Gauge,
   Hand,
+  Lock,
   Maximize2,
   Mic,
   Music2,
@@ -80,6 +82,9 @@ interface RiyaazBottomBarProps {
   onOpenStageMode: () => void;
   onOpenMicCoach: () => void;
   onOpenCustomStrokes?: () => void;
+  onUnlockLaya?: () => void;
+  onTriggerDefaultEnding?: () => void;
+  onCancelEnding?: () => void;
 }
 
 /**
@@ -130,6 +135,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   onOpenStageMode,
   onOpenMicCoach,
   onOpenCustomStrokes,
+  onUnlockLaya,
+  onTriggerDefaultEnding,
+  onCancelEnding,
 }) => {
   const tapTimesRef = useRef<number[]>([]);
   const footerRef = useRef<HTMLElement | null>(null);
@@ -813,19 +821,19 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 </button>
               </div>
 
-              {/* 0. Classical 6-Zone Laya Quick Jump (20–360 BPM) */}
+              {/* 0. Classical 6-Zone Laya Quick Jump (12–420 BPM) */}
               <div className="space-y-1.5">
                 <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  Classical Laya Tempo Zones (20–360 BPM)
+                  Classical Laya Tempo Zones (12–420 BPM)
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
-                    { label: 'Ati-Vilambit · 32', bpm: 32 },
-                    { label: 'Vilambit · 52', bpm: 52 },
+                    { label: 'Ati-Vilambit · 24', bpm: 24 },
+                    { label: 'Vilambit · 48', bpm: 48 },
                     { label: 'Madhya · 96', bpm: 96 },
-                    { label: 'M. Drut · 148', bpm: 148 },
-                    { label: 'Drut · 210', bpm: 210 },
-                    { label: 'Ati-Drut · 290', bpm: 290 },
+                    { label: 'Drut · 190', bpm: 190 },
+                    { label: 'Ati-Drut · 300', bpm: 300 },
+                    { label: 'Jhalla · 380', bpm: 380 },
                   ].map((z) => (
                     <button
                       key={z.bpm}
@@ -925,8 +933,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     </label>
                     <input
                       type="number"
-                      min={40}
-                      max={360}
+                      min={20}
+                      max={420}
                       step={5}
                       value={state.speedTrainer.targetBpm}
                       onChange={(e) =>
@@ -1067,6 +1075,45 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
             )}
           </button>
 
+          {state.isPlaying &&
+            state.mode === 'theka' &&
+            onTriggerDefaultEnding && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (state.pendingEnding?.active && onCancelEnding) {
+                    onCancelEnding();
+                  } else {
+                    onTriggerDefaultEnding();
+                  }
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition-all shrink-0 ${scriptClass}`}
+                style={{
+                  backgroundColor: state.pendingEnding?.active
+                    ? '#b45309'
+                    : 'var(--accent-tali-soft)',
+                  color: state.pendingEnding?.active
+                    ? '#ffffff'
+                    : 'var(--accent-tali)',
+                  border: '1px solid var(--accent-tali)',
+                }}
+                title={
+                  state.pendingEnding?.active
+                    ? t.cancelEndingBtn
+                    : t.endWithTihaiBtn
+                }
+              >
+                <Flag className="w-3 h-3" />
+                <span className="hidden sm:inline">
+                  {state.pendingEnding?.active
+                    ? state.pendingEnding.phase === 'playing_ending'
+                      ? t.endingPlayingBanner
+                      : t.endingCueCountdown(state.pendingEnding.beatsUntilStart)
+                    : 'End → Sam'}
+                </span>
+              </button>
+            )}
+
           {/* Quick "Lehra Only" Button on Mobile/Tablet where inline pills collapse */}
           <button
             type="button"
@@ -1134,8 +1181,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
           <input
             type="range"
-            min={20}
-            max={360}
+            min={state.layaLock ? Math.max(12, state.layaLock.min) : 12}
+            max={state.layaLock ? Math.min(420, state.layaLock.max) : 420}
             value={state.bpm}
             onChange={(e) => onSetBpm(Number(e.target.value))}
             className="hidden md:inline-block w-16 xl:w-20 accent-[var(--accent-sam)] cursor-pointer"
@@ -1144,10 +1191,31 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
           <span
             className={`text-xs font-bold min-w-[34px] text-center ${scriptClass}`}
             style={{ color: 'var(--text-primary)' }}
-            title={t.bpmUnit}
+            title={
+              state.layaLock
+                ? `${t.layaLockedBadge}: ${state.layaLock.min}–${state.layaLock.max} BPM`
+                : t.bpmUnit
+            }
           >
             {formatNumberInScript(state.bpm, script)}
           </span>
+
+          {state.layaLock && onUnlockLaya && (
+            <button
+              type="button"
+              onClick={onUnlockLaya}
+              className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+              style={{
+                backgroundColor: 'var(--accent-tali-soft)',
+                color: 'var(--accent-tali)',
+                border: '1px solid var(--accent-tali)',
+              }}
+              title={`${state.layaLock.label} (${state.layaLock.min}–${state.layaLock.max} BPM) — ${t.unlockLayaBtn}`}
+            >
+              <Lock className="w-2.5 h-2.5" />
+              <span>{state.layaLock.min}–{state.layaLock.max}</span>
+            </button>
+          )}
 
           <button
             type="button"

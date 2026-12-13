@@ -1,4 +1,5 @@
 import Dexie, { Table } from 'dexie';
+import { ThekaEnding, ThekaPrakar } from '../core/taals/prakarsAndRepertoire';
 import { TaalDefinition } from '../core/taals/taals';
 import { SEED_COMPOSITIONS } from './seedCompositions';
 import {
@@ -12,6 +13,8 @@ class RiyaazStudioDB extends Dexie {
   compositions!: Table<TablaComposition, string>;
   riyaazLogs!: Table<RiyaazSessionLog, string>;
   customTaals!: Table<TaalDefinition, string>;
+  customPrakars!: Table<ThekaPrakar, string>;
+  customEndings!: Table<ThekaEnding, string>;
   customStrokes!: Table<CustomStrokeRecord, string>;
   practiceTakes!: Table<PracticeAudioTake, string>;
 
@@ -24,6 +27,15 @@ class RiyaazStudioDB extends Dexie {
       compositions: 'id, instrument, type, taalId, gharana, isFavorite, updatedAt',
       riyaazLogs: 'id, dateKey, taalId, compositionId, maxBpm, createdAt',
       customTaals: 'id, matras',
+      customStrokes: 'category, updatedAt',
+      practiceTakes: 'id, taalId, createdAt',
+    });
+    this.version(3).stores({
+      compositions: 'id, instrument, type, taalId, gharana, isFavorite, updatedAt',
+      riyaazLogs: 'id, dateKey, taalId, compositionId, maxBpm, createdAt',
+      customTaals: 'id, matras',
+      customPrakars: 'id, taalId',
+      customEndings: 'id, taalId',
       customStrokes: 'category, updatedAt',
       practiceTakes: 'id, taalId, createdAt',
     });
@@ -175,6 +187,22 @@ export const compositionRepo = {
 
   async deleteCustomTaal(id: string): Promise<void> {
     await db.customTaals.delete(id);
+  },
+
+  async saveCustomPrakar(prakar: ThekaPrakar): Promise<void> {
+    await db.customPrakars.put({ ...prakar, source: 'custom' });
+  },
+
+  async deleteCustomPrakar(id: string): Promise<void> {
+    await db.customPrakars.delete(id);
+  },
+
+  async saveCustomEnding(ending: ThekaEnding): Promise<void> {
+    await db.customEndings.put({ ...ending, source: 'custom' });
+  },
+
+  async deleteCustomEnding(id: string): Promise<void> {
+    await db.customEndings.delete(id);
   },
 
   async logRiyaazSession(entry: Omit<RiyaazSessionLog, 'id' | 'dateKey' | 'createdAt'>): Promise<void> {
