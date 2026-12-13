@@ -28,6 +28,7 @@ import {
   encodeCompositionToShareUrl,
 } from '../share/bandishShareUrl';
 import { buildLayakariDemoCells, LAYAKARI_SPECS } from '../taals/layakari';
+import { BEGINNER_PRARAMBHIK_KAYDAS } from '../taals/beginnerPrarambhikSyllabus';
 import { NOTEBOOK_WARMUP_DRILLS } from '../taals/guruNotebookSyllabus';
 import {
   COMPOSED_KAYDA_PRESETS,
@@ -451,6 +452,40 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
       expect(UI_STRINGS[lang].shrutiBoxOnlyBtn.length).toBeGreaterThan(2);
       expect(UI_STRINGS[lang].audioProfileDry.length).toBeGreaterThan(2);
       expect(UI_STRINGS[lang].warmupDrillsHeading.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].filterBeginner.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].stageNextBeat.length).toBeGreaterThan(2);
+    }
+  });
+
+  it('validates slow Prarambhik Beginner Kaydas (48-60 BPM, 1x Barabar) and simple Smart Palta output', () => {
+    expect(BEGINNER_PRARAMBHIK_KAYDAS.length).toBe(8);
+    for (const preset of BEGINNER_PRARAMBHIK_KAYDAS) {
+      expect(preset.syllabusLevel).toBe('foundation');
+      expect(preset.defaultBpm).toBeGreaterThanOrEqual(48);
+      expect(preset.defaultBpm).toBeLessThanOrEqual(60);
+      expect(preset.paltas.length).toBeGreaterThanOrEqual(6);
+
+      const matras = TAAL_BY_ID[preset.taalId].matras;
+      expect(preset.kaydaSection.cells).toHaveLength(matras);
+      expect(preset.tihaiSection.cells.length % matras).toBe(1);
+
+      const allSections = [preset.kaydaSection, ...preset.paltas, preset.tihaiSection];
+      for (const sec of allSections) {
+        for (const cell of sec.cells) {
+          for (const tok of cell) {
+            expect(BOL_DICTIONARY.some((b) => b.id === tok)).toBe(true);
+          }
+        }
+      }
+    }
+
+    const firstSlow = BEGINNER_PRARAMBHIK_KAYDAS[0];
+    const generated = generateSmartPaltasFromKayda(firstSlow.kaydaSection, 'en', 1);
+    expect(generated.length).toBe(6);
+    for (const g of generated) {
+      expect(g.layaMultiplier).toBe(1);
+      const flat = g.cells.flat();
+      expect(flat).not.toContain('tirakita');
     }
   });
 });

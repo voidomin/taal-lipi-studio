@@ -89,7 +89,7 @@ export function generateSmartPaltasFromKayda(
       },
       buildBhari: () => {
         const first = bhariBody[0] ?? ['dha'];
-        const last = bhariBody[bhariBody.length - 1] ?? ['tirakita'];
+        const last = bhariBody[bhariBody.length - 1] ?? ['na'];
         const raw = [first, last, first, last, ...motifA];
         return [...fitLength(raw, bodyLen, bhariBody), ...bhariCadence];
       },

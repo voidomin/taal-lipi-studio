@@ -17,6 +17,7 @@ export const SEED_COMPOSITIONS: TablaComposition[] = COMPOSED_KAYDA_PRESETS.map(
       preset.type,
       preset.gharana.toLowerCase(),
       ...(preset.id.includes('guru-') ? ['guru-notebook'] : []),
+      ...(preset.id.includes('prarambhik-') ? ['prarambhik'] : []),
     ],
     notes: preset.descriptions.en,
     isFavorite: idx < 3,

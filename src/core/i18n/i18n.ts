@@ -235,6 +235,26 @@ export interface StudioTranslations {
   audioProfileDry: string;
   exportWithEndingWavBtn: string;
   warmupDrillsHeading: string;
+  stageCurrentBeat: string;
+  stageNextBeat: string;
+  stageCycleTrack: string;
+  stageTapTempo: string;
+  filterAllLevels: string;
+  filterBeginner: string;
+  filterIntermediate: string;
+  filterConcert: string;
+  filterFavoritesOnly: string;
+  filterAllSpeeds: string;
+  filterSlowBpm: string;
+  filterMediumBpm: string;
+  filterFastBpm: string;
+  filterAllLineages: string;
+  filterBeginnerSource: string;
+  filterGuruSource: string;
+  filterCustomSource: string;
+  resetFiltersBtn: string;
+  noMatchingCompsHint: string;
+  slowRiyazGuideHint: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -471,6 +491,26 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     audioProfileDry: 'Dry Earphones',
     exportWithEndingWavBtn: 'Export .WAV w/ Tihai Ending',
     warmupDrillsHeading: 'Guru Warm-Up Bol Drills (Prectic)',
+    stageCurrentBeat: 'Now',
+    stageNextBeat: 'Next Beat',
+    stageCycleTrack: 'Cycle Progress',
+    stageTapTempo: 'Tap',
+    filterAllLevels: 'All Levels',
+    filterBeginner: 'Beginner',
+    filterIntermediate: 'Intermediate',
+    filterConcert: 'Concert',
+    filterFavoritesOnly: '★ Favorites',
+    filterAllSpeeds: 'All BPM',
+    filterSlowBpm: 'Slow (≤75)',
+    filterMediumBpm: 'Med (76–130)',
+    filterFastBpm: 'Fast (130+)',
+    filterAllLineages: 'All Lineages',
+    filterBeginnerSource: 'Prarambhik (Simple)',
+    filterGuruSource: 'Guru Notebook',
+    filterCustomSource: 'My Custom',
+    resetFiltersBtn: 'Reset All Filters',
+    noMatchingCompsHint: 'No compositions match these filters.',
+    slowRiyazGuideHint: 'Slow Prarambhik Guide: Recite Padhant clearly aloud at 48–60 BPM (or 0.5× speed) before raising tempo.',
   },
 
   kn: {
@@ -706,6 +746,26 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     audioProfileDry: 'ಇಯರ್‌ಫೋನ್ (ಡ್ರೈ)',
     exportWithEndingWavBtn: 'ತಿಹಾಯಿ ಮುಕ್ತಾಯ .WAV',
     warmupDrillsHeading: 'ಗುರು ಕೈ-ಸಾಧನೆ ಬೋಲ್ ವ್ಯಾಯಾಮ',
+    stageCurrentBeat: 'ಈಗ',
+    stageNextBeat: 'ಮುಂದಿನ ಮಾತ್ರೆ',
+    stageCycleTrack: 'ಆವರ್ತನ ಗತಿ',
+    stageTapTempo: 'ಟ್ಯಾಪ್',
+    filterAllLevels: 'ಎಲ್ಲಾ ಹಂತಗಳು',
+    filterBeginner: 'ಪ್ರಾರಂಭಿಕ (ಸರಳ)',
+    filterIntermediate: 'ಮಧ್ಯಮ',
+    filterConcert: 'ಕನ್ಸರ್ಟ್',
+    filterFavoritesOnly: '★ ಮೆಚ್ಚಿನವು',
+    filterAllSpeeds: 'ಎಲ್ಲಾ ಗತಿ',
+    filterSlowBpm: 'ನಿಧಾನ (≤೭೫)',
+    filterMediumBpm: 'ಮಧ್ಯ (೭೬–೧೩೦)',
+    filterFastBpm: 'ವೇಗ (೧೩೦+)',
+    filterAllLineages: 'ಎಲ್ಲಾ ಘರಾನಾ',
+    filterBeginnerSource: 'ಸರಳ ಪ್ರಾರಂಭಿಕ',
+    filterGuruSource: 'ಗುರು ನೋಟ್‌ಬುಕ್',
+    filterCustomSource: 'ಸ್ವಂತ ರಚನೆಗಳು',
+    resetFiltersBtn: 'ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ',
+    noMatchingCompsHint: 'ಈ ಫಿಲ್ಟರ್‌ಗೆ ಹೊಂದುವ ರಚನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.',
+    slowRiyazGuideHint: 'ಸರಳ ಪ್ರಾರಂಭಿಕ ಸಲಹೆ: ಮೊದಲು ೪೮–೬೦ BPM (ಅಥವಾ 0.5× ವೇಗ) ದಲ್ಲಿ ಸ್ಪಷ್ಟವಾಗಿ ಪಢಂತ್ ಹೇಳಿ ಅಭ್ಯಾಸ ಮಾಡಿ.',
   },
 
   hi: {
@@ -941,6 +1001,26 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     audioProfileDry: 'ईयरफ़ोन (ड्राई)',
     exportWithEndingWavBtn: 'तिहाई समापन .WAV',
     warmupDrillsHeading: 'गुरु हस्त-साधना बोल अभ्यास',
+    stageCurrentBeat: 'वर्तमान',
+    stageNextBeat: 'अगली मात्रा',
+    stageCycleTrack: 'आवर्तन प्रगति',
+    stageTapTempo: 'टैप',
+    filterAllLevels: 'सभी स्तर',
+    filterBeginner: 'प्रारंभिक (सरल)',
+    filterIntermediate: 'मध्यम',
+    filterConcert: 'कंसर्ट',
+    filterFavoritesOnly: '★ पसंदीदा',
+    filterAllSpeeds: 'सभी गति',
+    filterSlowBpm: 'विलंबित (≤७५)',
+    filterMediumBpm: 'मध्य (७६–१३०)',
+    filterFastBpm: 'द्रुत (१३०+)',
+    filterAllLineages: 'सभी घराने / स्रोत',
+    filterBeginnerSource: 'सरल प्रारंभिक',
+    filterGuruSource: 'गुरु नोटबुक',
+    filterCustomSource: 'मेरी रचनाएँ',
+    resetFiltersBtn: 'फ़िल्टर रीसेट करें',
+    noMatchingCompsHint: 'इन फ़िल्टर से कोई रचना नहीं मिली।',
+    slowRiyazGuideHint: 'सरल प्रारंभिक सुझाव: गति बढ़ाने से पहले ४८–६० BPM (या 0.5× गति) में बोल पढ़ंत स्पष्ट बोलें।',
   },
 };
 

@@ -1,8 +1,19 @@
-import React, { useEffect } from 'react';
-import { Flag, Minimize2, Minus, Play, Plus, Sparkles, Square } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  Flag,
+  Lock,
+  Minimize2,
+  Minus,
+  Play,
+  Plus,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { PlaybackState } from '../../audio/riyaazEngine';
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
-import { ScriptCode } from '../../core/scripts/bolDictionary';
+import { getBolMeta, ScriptCode } from '../../core/scripts/bolDictionary';
 import { renderBol } from '../../core/scripts/transliterate';
 import { getTaalMatraMap, getTaalNameInScript, TaalDefinition } from '../../core/taals/taals';
 import { CircularTaalChakra } from '../chakra/CircularTaalChakra';
@@ -14,6 +25,7 @@ interface BaithakStageOverlayProps {
   state: PlaybackState;
   onTogglePlay: () => void;
   onSetBpm: (bpm: number) => void;
+  onToggleTanpura?: () => void;
   onTriggerDefaultEnding?: () => void;
   onCancelEnding?: () => void;
   onStrumSwarmandal?: () => void;
@@ -21,8 +33,9 @@ interface BaithakStageOverlayProps {
 }
 
 /**
- * Full-Screen "Baithak / Stage Mode" designed to be read clearly from 4–6 feet away
- * while sitting on the floor/carpet with physical Tabla!
+ * Full-Screen "Baithak / Stage Mode" — redesigned for unclipped proportions,
+ * full-cycle Vibhag awareness, Two-Tier Current/Next Beat Spotlight, and
+ * distraction-free hands-friendly controls from 4–6 feet away.
  */
 export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   taal,
@@ -31,6 +44,7 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   state,
   onTogglePlay,
   onSetBpm,
+  onToggleTanpura,
   onTriggerDefaultEnding,
   onCancelEnding,
   onStrumSwarmandal,
@@ -40,11 +54,33 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
-  const clampBpm = (next: number) => {
-    const min = state.layaLock ? state.layaLock.min : 12;
-    const max = state.layaLock ? state.layaLock.max : 420;
-    return Math.max(min, Math.min(max, next));
-  };
+  const tapTimesRef = useRef<number[]>([]);
+
+  const clampBpm = useCallback(
+    (next: number) => {
+      const min = state.layaLock ? state.layaLock.min : 12;
+      const max = state.layaLock ? state.layaLock.max : 420;
+      return Math.max(min, Math.min(max, next));
+    },
+    [state.layaLock]
+  );
+
+  const handleTapTempo = useCallback(() => {
+    const now = performance.now();
+    const recent = tapTimesRef.current.filter((ts) => now - ts < 2200);
+    recent.push(now);
+    tapTimesRef.current = recent.slice(-5);
+    if (recent.length >= 2) {
+      let totalMs = 0;
+      for (let i = 1; i < recent.length; i++) {
+        totalMs += recent[i] - recent[i - 1];
+      }
+      const avgMs = totalMs / (recent.length - 1);
+      if (avgMs > 120) {
+        onSetBpm(clampBpm(Math.round(60000 / avgMs)));
+      }
+    }
+  }, [clampBpm, onSetBpm]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,6 +102,9 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
       } else if (e.key.toLowerCase() === 's' && onStrumSwarmandal) {
         e.preventDefault();
         onStrumSwarmandal();
+      } else if (e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        handleTapTempo();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -73,8 +112,9 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   }, [
     onClose,
     onSetBpm,
+    clampBpm,
+    handleTapTempo,
     state.bpm,
-    state.layaLock,
     state.pendingEnding?.active,
     state.isPlaying,
     onCancelEnding,
@@ -82,83 +122,173 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
     onStrumSwarmandal,
   ]);
 
-  const matraMap = getTaalMatraMap(taal);
+  const matraMap = useMemo(() => getTaalMatraMap(taal), [taal]);
   const M = taal.matras;
-  const currentIdx = state.currentMatra > 0 ? (state.currentMatra - 1) % activeCells.length : 0;
-  const currentMeta =
-    state.currentMatra > 0 ? matraMap[(state.currentMatra - 1) % M] : matraMap[0];
+  const activeBeat =
+    state.currentMatra > 0 ? ((state.currentMatra - 1) % M) + 1 : 1;
+  const currentIdx = (activeBeat - 1) % Math.max(1, activeCells.length);
+  const nextIdx = (currentIdx + 1) % Math.max(1, activeCells.length);
+  const nextBeat = (activeBeat % M) + 1;
 
-  const isSamNow = state.isPlaying && !state.isCountingIn && state.currentMatra === 1;
+  const currentMeta = matraMap[activeBeat - 1] ?? matraMap[0];
+  const isSamNow = state.isPlaying && !state.isCountingIn && activeBeat === 1;
   const isKhaliNow =
     state.isPlaying && !state.isCountingIn && currentMeta?.marker?.kind === 'khali';
 
-  // Show 4-beat window starting at current vibhag start for easy lookahead reading!
-  const windowStart = Math.floor(currentIdx / 4) * 4;
-  const windowCells = activeCells.slice(windowStart, windowStart + 4);
+  const currentCell = activeCells[currentIdx] ?? ['dha'];
+  const nextCell = activeCells[nextIdx] ?? ['dha'];
+
+  const currentNikas = useMemo(() => {
+    const firstTok = currentCell[0];
+    return firstTok ? getBolMeta(firstTok)?.nikas : undefined;
+  }, [currentCell]);
+
+  // Group cycle beats by Vibhag for the full-cycle visual rail
+  const vibhagGroups = useMemo(() => {
+    const groups: Array<{
+      vibhagIdx: number;
+      markerSymbol: string;
+      markerKind: 'sam' | 'tali' | 'khali';
+      beats: number[];
+    }> = [];
+    let cursor = 1;
+    taal.vibhags.forEach((vb, vIdx) => {
+      const beats: number[] = [];
+      for (let i = 0; i < vb.beats; i++) {
+        beats.push(cursor++);
+      }
+      groups.push({
+        vibhagIdx: vIdx,
+        markerSymbol: vb.marker.symbol,
+        markerKind: vb.marker.kind,
+        beats,
+      });
+    });
+    return groups;
+  }, [taal.vibhags]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between p-6 sm:p-10 dark select-none transition-shadow duration-300"
+      className="fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-6 lg:p-8 dark select-none overflow-y-auto transition-shadow duration-300"
       style={{
-        backgroundColor: '#110F0D',
+        backgroundColor: '#120F0D',
         color: '#F5EFE6',
         boxShadow: isSamNow
-          ? 'inset 0 0 90px rgba(229, 90, 68, 0.42)'
+          ? 'inset 0 0 84px rgba(229, 90, 68, 0.36)'
           : isKhaliNow
-            ? 'inset 0 0 70px rgba(148, 168, 188, 0.25)'
+            ? 'inset 0 0 64px rgba(148, 168, 188, 0.22)'
             : 'none',
       }}
     >
-      {/* Top Stage Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h2 className={`font-classic text-3xl sm:text-4xl font-bold ${scriptClass}`}>
-              {getTaalNameInScript(taal, script)}
-            </h2>
-            {state.activeLabel && (
-              <span
-                className={`text-sm font-bold px-3 py-1 rounded-full ${scriptClass}`}
-                style={{ backgroundColor: 'rgba(229,90,68,0.2)', color: '#E55A44' }}
-              >
-                {state.activeLabel}
-              </span>
-            )}
+      {/* Top Concert Spotlight Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 max-w-6xl mx-auto w-full">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className={`font-classic text-2xl sm:text-3xl font-bold ${scriptClass}`}>
+            {getTaalNameInScript(taal, script)}
+          </h2>
+          {state.activeLabel && (
+            <span
+              className={`text-xs sm:text-sm font-bold px-3 py-1 rounded-full truncate max-w-[260px] sm:max-w-md ${scriptClass}`}
+              style={{
+                backgroundColor: 'rgba(229,90,68,0.18)',
+                color: '#F29D8E',
+                border: '1px solid rgba(229,90,68,0.35)',
+              }}
+            >
+              {state.activeLabel}
+            </span>
+          )}
+          <span
+            className="text-xs font-semibold px-2.5 py-1 rounded-full"
+            style={{
+              backgroundColor: '#211C18',
+              color: '#D5C7B6',
+              border: '1px solid #38302A',
+            }}
+          >
+            Sa: {state.pitch} · {state.concertRefHz} Hz
+          </span>
+          {state.layaLock && (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full"
+              style={{
+                backgroundColor: 'rgba(232,155,60,0.18)',
+                color: '#F3B45C',
+                border: '1px solid rgba(232,155,60,0.35)',
+              }}
+            >
+              <Lock className="w-3 h-3" />
+              {state.layaLock.label}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {onToggleTanpura && (
+            <button
+              type="button"
+              onClick={onToggleTanpura}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: state.tanpuraOn
+                  ? 'rgba(34, 197, 94, 0.2)'
+                  : '#211C18',
+                color: state.tanpuraOn ? '#86EFAC' : '#B9AA98',
+                border: `1px solid ${state.tanpuraOn ? 'rgba(34,197,94,0.45)' : '#38302A'}`,
+              }}
+            >
+              {state.tanpuraOn ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>Tanpura {state.tanpuraOn ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold"
+            style={{
+              backgroundColor: '#24201C',
+              color: '#F5EFE6',
+              border: '1px solid #3D362F',
+            }}
+          >
+            <Minimize2 className="w-4 h-4" />
+            <span>Esc</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Arena: Unclipped Centered Chakra + Two-Tier Spotlight + Full Cycle Vibhag Rail */}
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto py-4 max-w-6xl mx-auto w-full">
+        {/* Left: Clean Responsive Chakra (No scale-125 Overflow) */}
+        <div className="lg:col-span-5 flex justify-center items-center">
+          <div className="w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px]">
+            <CircularTaalChakra
+              taal={taal}
+              cells={activeCells}
+              script={script}
+              activeMatra={state.currentMatra}
+              avartanCount={state.avartanCount}
+              isPlaying={state.isPlaying}
+            />
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
-          style={{
-            backgroundColor: '#24201C',
-            color: '#F5EFE6',
-            border: '1px solid #3D362F',
-          }}
-        >
-          <Minimize2 className="w-4 h-4" />
-          <span>ESC</span>
-        </button>
-      </div>
-
-      {/* Center Stage: Giant Taal Chakra + Huge Distance-Readable Bols */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto max-w-6xl mx-auto w-full">
-        <div className="lg:col-span-5 flex justify-center scale-110 sm:scale-125">
-          <CircularTaalChakra
-            taal={taal}
-            cells={activeCells}
-            script={script}
-            activeMatra={state.currentMatra}
-            avartanCount={state.avartanCount}
-            isPlaying={state.isPlaying}
-          />
-        </div>
-
-        <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+        {/* Right: Beat Spotlight + Full Vibhag Cycle Rail */}
+        <div className="lg:col-span-7 space-y-4">
           {state.isCountingIn ? (
-            <div className="py-10">
-              <div className="text-sm uppercase tracking-widest text-[#E89B3C] font-bold mb-2">
+            <div
+              className="rounded-3xl p-8 text-center space-y-2"
+              style={{
+                backgroundColor: '#1B1714',
+                border: '1.5px solid #3A322B',
+              }}
+            >
+              <div className="text-xs sm:text-sm uppercase tracking-widest text-[#E89B3C] font-bold">
                 Get Ready — Pickup Into Sam
               </div>
               <div className="text-7xl sm:text-8xl font-extrabold text-[#E55A44] font-mono-beat">
@@ -167,133 +297,230 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
             </div>
           ) : (
             <>
-              {/* Huge Current Beat & Marker Banner */}
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4">
-                <div
-                  className={`px-5 py-2 rounded-2xl text-2xl sm:text-3xl font-extrabold ${scriptClass}`}
-                  style={{
-                    backgroundColor: isSamNow ? '#E55A44' : '#24201C',
-                    color: '#FFFFFF',
-                    border: '2px solid #3D362F',
-                  }}
-                >
-                  {t.matra}{' '}
-                  {formatNumberInScript(
-                    state.currentMatra > 0 ? state.currentMatra : 1,
-                    script
-                  )}{' '}
-                  / {formatNumberInScript(taal.matras, script)}
-                </div>
-
-                {currentMeta?.marker && (
-                  <div
-                    className={`px-4 py-2 rounded-2xl text-xl font-bold ${scriptClass}`}
+              {/* Telemetry Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`px-3.5 py-1.5 rounded-xl text-base sm:text-lg font-extrabold ${scriptClass}`}
                     style={{
-                      backgroundColor:
-                        currentMeta.marker.kind === 'sam'
-                          ? 'rgba(229,90,68,0.22)'
-                          : currentMeta.marker.kind === 'tali'
-                            ? 'rgba(232,155,60,0.22)'
-                            : 'rgba(148,168,188,0.2)',
-                      color:
-                        currentMeta.marker.kind === 'sam'
-                          ? '#E55A44'
-                          : currentMeta.marker.kind === 'tali'
-                            ? '#E89B3C'
-                            : '#94A8BC',
+                      backgroundColor: isSamNow ? '#E55A44' : '#24201C',
+                      color: '#FFFFFF',
+                      border: '1px solid #3D362F',
                     }}
                   >
-                    {currentMeta.marker.symbol}{' '}
-                    {currentMeta.marker.kind === 'sam'
-                      ? t.sam
-                      : currentMeta.marker.kind === 'tali'
-                        ? t.tali
-                        : t.khali}
-                  </div>
-                )}
+                    {t.matra} {formatNumberInScript(activeBeat, script)} /{' '}
+                    {formatNumberInScript(M, script)}
+                  </span>
 
-                <div className={`text-xl font-semibold text-[#C2B7A8] ${scriptClass}`}>
+                  {currentMeta?.marker && (
+                    <span
+                      className={`px-3.5 py-1.5 rounded-xl text-sm sm:text-base font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor:
+                          currentMeta.marker.kind === 'sam'
+                            ? 'rgba(229,90,68,0.22)'
+                            : currentMeta.marker.kind === 'tali'
+                              ? 'rgba(232,155,60,0.22)'
+                              : 'rgba(148,168,188,0.2)',
+                        color:
+                          currentMeta.marker.kind === 'sam'
+                            ? '#FF8A78'
+                            : currentMeta.marker.kind === 'tali'
+                              ? '#F6B85E'
+                              : '#B2C6DB',
+                      }}
+                    >
+                      {currentMeta.marker.symbol}{' '}
+                      {currentMeta.marker.kind === 'sam'
+                        ? t.sam
+                        : currentMeta.marker.kind === 'tali'
+                          ? t.tali
+                          : t.khali}
+                    </span>
+                  )}
+                </div>
+
+                <span
+                  className={`text-sm sm:text-base font-semibold text-[#C2B7A8] ${scriptClass}`}
+                >
                   {t.avartan} {formatNumberInScript(state.avartanCount, script)}
+                </span>
+              </div>
+
+              {/* Two-Tier Hero Spotlight: NOW Beat + NEXT Beat */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div
+                  className="sm:col-span-2 rounded-3xl p-5 sm:p-6 flex flex-col justify-between min-h-[146px] transition-colors"
+                  style={{
+                    backgroundColor: isSamNow
+                      ? 'rgba(229,90,68,0.24)'
+                      : 'rgba(229,90,68,0.12)',
+                    border: '2px solid #E55A44',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF9B8B]">
+                      {t.stageCurrentBeat} · {formatNumberInScript(activeBeat, script)}
+                    </span>
+                    {currentNikas && (
+                      <span
+                        className="text-[11px] font-mono-beat px-2 py-0.5 rounded-md"
+                        style={{
+                          backgroundColor: 'rgba(255,255,255,0.08)',
+                          color: '#DFD2C3',
+                        }}
+                      >
+                        {currentNikas}
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    className={`text-3xl sm:text-5xl font-extrabold tracking-tight my-2 flex flex-wrap items-center gap-1 ${scriptClass}`}
+                  >
+                    {currentCell.map((tok, sIdx) => (
+                      <span
+                        key={sIdx}
+                        className="px-2 py-0.5 rounded-xl"
+                        style={{
+                          backgroundColor:
+                            state.isPlaying && state.currentSubBeat === sIdx
+                              ? '#E55A44'
+                              : 'transparent',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {renderBol(tok, script)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between min-h-[120px] opacity-85"
+                  style={{
+                    backgroundColor: '#1B1714',
+                    border: '1.5px solid #352F29',
+                  }}
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#9A8E80]">
+                    {t.stageNextBeat} · {formatNumberInScript(nextBeat, script)}
+                  </span>
+                  <div
+                    className={`text-xl sm:text-2xl font-bold text-[#E6DACB] my-auto ${scriptClass}`}
+                  >
+                    {nextCell.map((tok) => renderBol(tok, script)).join(' ')}
+                  </div>
                 </div>
               </div>
 
-              {/* Giant 4-Beat Lookahead Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {windowCells.map((c, idx) => {
-                  const beatNum = ((windowStart + idx) % M) + 1;
-                  const active = state.isPlaying && state.currentMatra === beatNum;
-                  return (
+              {/* Full Cycle Vibhag Progress Rail */}
+              <div
+                className="rounded-2xl p-3 sm:p-3.5 space-y-2"
+                style={{
+                  backgroundColor: '#1A1613',
+                  border: '1px solid #322C26',
+                }}
+              >
+                <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#9A8E80]">
+                  <span>{t.stageCycleTrack}</span>
+                  <span>
+                    {taal.vibhags.map((v) => formatNumberInScript(v.beats, script)).join(' + ')}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {vibhagGroups.map((vg) => (
                     <div
-                      key={idx}
-                      className="rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[120px]"
+                      key={vg.vibhagIdx}
+                      className="flex flex-wrap items-center gap-1 pr-2 mr-1 last:mr-0 last:pr-0"
                       style={{
-                        backgroundColor: active ? 'rgba(229,90,68,0.22)' : '#1D1A17',
-                        border: `2.5px solid ${active ? '#E55A44' : '#352F29'}`,
+                        borderRight:
+                          vg.vibhagIdx < vibhagGroups.length - 1
+                            ? '1px solid #38302A'
+                            : 'none',
                       }}
                     >
-                      <span className="text-sm font-mono-beat text-[#877C6F]">
-                        {formatNumberInScript(beatNum, script)}
-                      </span>
-                      <div
-                        className={`text-2xl sm:text-3xl font-extrabold tracking-tight my-auto ${scriptClass}`}
+                      <span
+                        className="text-[10px] font-extrabold px-1.5 py-0.5 rounded"
+                        style={{
+                          color:
+                            vg.markerKind === 'sam'
+                              ? '#FF8A78'
+                              : vg.markerKind === 'khali'
+                                ? '#9AB0C4'
+                                : '#E89B3C',
+                        }}
                       >
-                        {c.map((tok, sIdx) => (
-                          <span
-                            key={sIdx}
-                            className="mx-0.5 px-1 rounded"
+                        {vg.markerSymbol}
+                      </span>
+
+                      {vg.beats.map((bNum) => {
+                        const isCur = state.isPlaying && activeBeat === bNum;
+                        const cell = activeCells[(bNum - 1) % Math.max(1, activeCells.length)] ?? ['dha'];
+                        return (
+                          <div
+                            key={bNum}
+                            className="px-2 py-1 rounded-lg text-center min-w-[34px] transition-all"
                             style={{
-                              backgroundColor:
-                                active && state.currentSubBeat === sIdx
+                              backgroundColor: isCur
+                                ? bNum === 1
                                   ? '#E55A44'
-                                  : 'transparent',
-                              color: '#FFFFFF',
+                                  : '#D9822B'
+                                : '#241F1B',
+                              color: isCur ? '#FFFFFF' : '#C8BAA8',
+                              border: `1px solid ${isCur ? '#FFFFFF44' : '#332C26'}`,
                             }}
                           >
-                            {renderBol(tok, script)}
-                          </span>
-                        ))}
-                      </div>
+                            <div className="text-[9px] font-mono-beat opacity-75">
+                              {formatNumberInScript(bNum, script)}
+                            </div>
+                            <div className={`text-[11px] font-bold leading-tight truncate max-w-[64px] ${scriptClass}`}>
+                              {cell.map((tok) => renderBol(tok, script)).join('')}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </>
           )}
         </div>
-      </div>
+      </main>
 
-      {/* Bottom Giant Hands-Friendly Controls */}
-      <div className="space-y-3 max-w-4xl mx-auto w-full">
+      {/* Grounded 3-Zone Concert Footer Dock */}
+      <footer className="space-y-2.5 max-w-6xl mx-auto w-full pt-2">
         {state.pendingEnding?.active && (
           <div
-            className="rounded-xl px-4 py-2 text-center text-sm font-extrabold tracking-wide animate-pulse"
-            style={{
-              backgroundColor: '#b45309',
-              color: '#ffffff',
-            }}
+            className="rounded-xl px-4 py-2 text-center text-xs sm:text-sm font-extrabold tracking-wide animate-pulse"
+            style={{ backgroundColor: '#b45309', color: '#ffffff' }}
           >
-            ⏳ {state.pendingEnding.phase === 'playing_ending'
+            ⏳{' '}
+            {state.pendingEnding.phase === 'playing_ending'
               ? `${state.pendingEnding.label} — ${t.endingPlayingBanner}`
               : `${state.pendingEnding.label} — ${t.endingCueCountdown(state.pendingEnding.beatsUntilStart)}`}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Primary Concert Transport */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onTogglePlay}
-              className={`inline-flex items-center gap-3 px-7 py-3.5 rounded-2xl text-lg font-extrabold text-white ${scriptClass}`}
+              className={`inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl text-base sm:text-lg font-extrabold text-white shadow-sm transition-transform active:scale-97 ${scriptClass}`}
               style={{ backgroundColor: state.isPlaying ? '#b91c1c' : '#E55A44' }}
             >
               {state.isPlaying ? (
                 <>
-                  <Square className="w-6 h-6 fill-current" />
+                  <Square className="w-5 h-5 fill-current" />
                   <span>{t.stopPlayback} (Space)</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-6 h-6 fill-current" />
+                  <Play className="w-5 h-5 fill-current" />
                   <span>{t.playTaalBtn} (Space)</span>
                 </>
               )}
@@ -308,12 +535,12 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
                     ? onCancelEnding()
                     : onTriggerDefaultEnding()
                 }
-                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold text-white disabled:opacity-35 ${scriptClass}`}
+                className={`inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold text-white disabled:opacity-35 ${scriptClass}`}
                 style={{
                   backgroundColor: state.pendingEnding?.active ? '#b45309' : '#1E6B7B',
                 }}
               >
-                <Flag className="w-5 h-5" />
+                <Flag className="w-4 h-4" />
                 <span>
                   {state.pendingEnding?.active
                     ? `${t.cancelEndingBtn} (E)`
@@ -326,7 +553,7 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
               <button
                 type="button"
                 onClick={onStrumSwarmandal}
-                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-2xl text-sm font-bold bg-[#24201C] text-[#F2B34D]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-bold bg-[#24201C] text-[#F2B34D] border border-[#38302A]"
                 title="Strum Swarmandal (S)"
               >
                 <Sparkles className="w-4 h-4" />
@@ -335,27 +562,42 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          {/* Tempo Stepper + Tap Tempo */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onSetBpm(clampBpm(state.bpm - 5))}
-              className="p-3.5 rounded-2xl bg-[#24201C] text-white"
+              className="p-3 rounded-2xl bg-[#24201C] text-white border border-[#38302A]"
+              aria-label="-5 BPM"
             >
-              <Minus className="w-5 h-5" />
+              <Minus className="w-4 h-4" />
             </button>
-            <div className={`text-2xl sm:text-3xl font-extrabold min-w-[130px] text-center ${scriptClass}`}>
+            <div className={`text-xl sm:text-2xl font-extrabold min-w-[115px] text-center ${scriptClass}`}>
               {formatNumberInScript(state.bpm, script)} BPM
             </div>
             <button
               type="button"
               onClick={() => onSetBpm(clampBpm(state.bpm + 5))}
-              className="p-3.5 rounded-2xl bg-[#24201C] text-white"
+              className="p-3 rounded-2xl bg-[#24201C] text-white border border-[#38302A]"
+              aria-label="+5 BPM"
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleTapTempo}
+              className={`px-3.5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider bg-[#24201C] text-[#E89B3C] border border-[#38302A] active:scale-95 ${scriptClass}`}
+              title="Tap Tempo (T)"
+            >
+              {t.stageTapTempo} (T)
             </button>
           </div>
         </div>
-      </div>
+
+        <div className="text-[11px] text-[#8E8173] text-center">
+          Space: Play/Stop · E: Tihai→Sam · S: Strum · T: Tap Tempo · ↑/↓: ±5 BPM · Esc: Exit
+        </div>
+      </footer>
     </div>
   );
 };

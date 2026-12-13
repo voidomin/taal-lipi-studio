@@ -1,5 +1,6 @@
 import { ScriptCode } from '../scripts/bolDictionary';
 import { CompositionSection, Gharana, SyllabusLevel, TablaCompositionType } from '../../db/schema';
+import { BEGINNER_PRARAMBHIK_KAYDAS } from './beginnerPrarambhikSyllabus';
 import { V6_FOUNDATION_AND_GHARANA_PRESETS } from './foundationAndGharanaPresets';
 import {
   GURU_NOTEBOOK_PRAKARS,
@@ -2527,6 +2528,7 @@ export const COMPOSED_TIHAIS: ComposedTihaiPreset[] = [
  * - Plus Peshkar, Relas, and Chakradars!
  */
 export const COMPOSED_KAYDA_PRESETS: ComposedKaydaPreset[] = [
+  ...BEGINNER_PRARAMBHIK_KAYDAS,
   {
     id: 'preset-delhi-dhatete-teentaal',
     taalId: 'teentaal',

@@ -22,6 +22,7 @@ import {
   Share2,
   Sparkles,
   Square,
+  Star,
   Trash2,
   Type,
   Wand2,
@@ -58,7 +59,7 @@ import {
   TaalDefinition,
 } from '../../core/taals/taals';
 import { LayaSubdivision } from '../../core/tihai/tihaiCalculator';
-import { DeletedCompositionEntry } from '../../db/repository';
+import { compositionRepo, DeletedCompositionEntry } from '../../db/repository';
 import {
   CompositionSection,
   GHARANAS,
@@ -77,6 +78,10 @@ type FormFilter =
   | 'tukda_chakradar'
   | 'paran_uthan'
   | 'laggi';
+
+type LevelFilter = 'all' | 'foundation' | 'intermediate' | 'concert' | 'favorites';
+type SpeedFilter = 'all' | 'slow' | 'medium' | 'fast';
+type LineageFilter = 'all' | 'prarambhik' | 'guru' | 'custom' | Gharana;
 
 interface UnifiedBandishStudioProps {
   taal: TaalDefinition;
@@ -150,6 +155,9 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [taalScope, setTaalScope] = useState<'current' | 'all'>('current');
   const [formFilter, setFormFilter] = useState<FormFilter>('all');
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+  const [speedFilter, setSpeedFilter] = useState<SpeedFilter>('all');
+  const [lineageFilter, setLineageFilter] = useState<LineageFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [newFormMenuOpen, setNewFormMenuOpen] = useState<boolean>(false);
   const [syllabusDrawerOpen, setSyllabusDrawerOpen] = useState<boolean>(false);
@@ -412,6 +420,12 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
     return activeComposition.notes;
   }, [matchedCanonicalPreset, activeComposition.notes, script]);
 
+  const resolveCompLevel = (c: TablaComposition) => {
+    const rawId = c.id.replace(/^seed-v\d+-/, '');
+    const preset = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawId);
+    return c.syllabusLevel ?? preset?.syllabusLevel ?? (c.id.startsWith('seed-') ? 'intermediate' : undefined);
+  };
+
   const filteredCompositions = useMemo(() => {
     return allCompositions.filter((c) => {
       if (taalScope === 'current' && c.taalId !== taal.id) return false;
@@ -435,6 +449,40 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
       }
       if (formFilter === 'laggi' && c.type !== 'laggi') return false;
 
+      if (levelFilter === 'favorites' && !c.isFavorite) return false;
+      if (
+        levelFilter !== 'all' &&
+        levelFilter !== 'favorites' &&
+        resolveCompLevel(c) !== levelFilter
+      ) {
+        return false;
+      }
+
+      if (speedFilter === 'slow' && c.defaultBpm > 75) return false;
+      if (speedFilter === 'medium' && (c.defaultBpm <= 75 || c.defaultBpm > 130)) {
+        return false;
+      }
+      if (speedFilter === 'fast' && c.defaultBpm <= 130) return false;
+
+      if (lineageFilter === 'prarambhik' && !c.id.includes('prarambhik-') && !c.tags.includes('prarambhik')) {
+        return false;
+      }
+      if (lineageFilter === 'guru' && !c.id.includes('guru-') && !c.tags.includes('guru-notebook')) {
+        return false;
+      }
+      if (lineageFilter === 'custom' && c.id.startsWith('seed-')) {
+        return false;
+      }
+      if (
+        lineageFilter !== 'all' &&
+        lineageFilter !== 'prarambhik' &&
+        lineageFilter !== 'guru' &&
+        lineageFilter !== 'custom' &&
+        c.gharana !== lineageFilter
+      ) {
+        return false;
+      }
+
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const presetId = c.id.replace(/^seed-v\d+-/, '');
@@ -452,7 +500,31 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
       }
       return true;
     });
-  }, [allCompositions, taalScope, taal.id, formFilter, searchQuery]);
+  }, [
+    allCompositions,
+    taalScope,
+    taal.id,
+    formFilter,
+    levelFilter,
+    speedFilter,
+    lineageFilter,
+    searchQuery,
+  ]);
+
+  const hasActiveFilters =
+    formFilter !== 'all' ||
+    levelFilter !== 'all' ||
+    speedFilter !== 'all' ||
+    lineageFilter !== 'all' ||
+    searchQuery.trim().length > 0;
+
+  const resetAllFilters = () => {
+    setFormFilter('all');
+    setLevelFilter('all');
+    setSpeedFilter('all');
+    setLineageFilter('all');
+    setSearchQuery('');
+  };
 
   const groupedCompositions = useMemo(() => {
     const groups: Array<{
@@ -483,6 +555,10 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
         groups[1].items.push(comp);
       }
     }
+
+    // Order Foundation items slowest-first so Year-1 Prarambhik starters appear right at the top
+    groups[0].items.sort((a, b) => a.defaultBpm - b.defaultBpm);
+
     return groups.filter((g) => g.items.length > 0);
   }, [filteredCompositions]);
 
@@ -873,6 +949,111 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               })}
             </div>
 
+            {/* Difficulty & Favorites Filter Pills */}
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'all', label: t.filterAllLevels },
+                  { id: 'foundation', label: t.filterBeginner },
+                  { id: 'intermediate', label: t.filterIntermediate },
+                  { id: 'concert', label: t.filterConcert },
+                  { id: 'favorites', label: t.filterFavoritesOnly },
+                ] as Array<{ id: LevelFilter; label: string }>
+              ).map((lv) => {
+                const active = levelFilter === lv.id;
+                return (
+                  <button
+                    key={lv.id}
+                    type="button"
+                    onClick={() => setLevelFilter(lv.id)}
+                    className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
+                    style={{
+                      backgroundColor: active
+                        ? lv.id === 'foundation'
+                          ? '#15803d'
+                          : 'var(--accent-tali)'
+                        : 'var(--bg-elevated)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: `1px solid ${active ? 'transparent' : 'var(--border-subtle)'}`,
+                    }}
+                  >
+                    {lv.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tempo Speed Chips + Lineage/Source Dropdown */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: 'all', label: t.filterAllSpeeds },
+                    { id: 'slow', label: t.filterSlowBpm },
+                    { id: 'medium', label: t.filterMediumBpm },
+                    { id: 'fast', label: t.filterFastBpm },
+                  ] as Array<{ id: SpeedFilter; label: string }>
+                ).map((sp) => {
+                  const active = speedFilter === sp.id;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => setSpeedFilter(sp.id)}
+                      className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--accent-bayan)'
+                          : 'var(--bg-elevated)',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {sp.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label={t.filterAllLineages}
+                  value={lineageFilter}
+                  onChange={(e) => setLineageFilter(e.target.value as LineageFilter)}
+                  className={`flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold outline-none ${scriptClass}`}
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <option value="all">{t.filterAllLineages}</option>
+                  <option value="prarambhik">{t.filterBeginnerSource}</option>
+                  <option value="guru">{t.filterGuruSource}</option>
+                  <option value="custom">{t.filterCustomSource}</option>
+                  {GHARANAS.map((gh) => (
+                    <option key={gh} value={gh}>
+                      {GHARANA_LABELS[gh]?.[script] ?? gh}
+                    </option>
+                  ))}
+                </select>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold shrink-0 ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--accent-sam-soft)',
+                      color: 'var(--accent-sam)',
+                    }}
+                  >
+                    {t.resetFiltersBtn.split(' ')[0]}
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Search Input */}
             <div
               className="flex items-center gap-2 rounded-xl px-2.5 py-1.5"
@@ -894,6 +1075,30 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
 
             {/* Scrollable Composition List Grouped by Syllabus Level */}
             <div className="space-y-3 max-h-[460px] overflow-y-auto pr-0.5">
+              {groupedCompositions.length === 0 && (
+                <div
+                  className="rounded-xl p-4 text-center space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px dashed var(--border-subtle)',
+                  }}
+                >
+                  <p className={`text-xs font-medium ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                    {t.noMatchingCompsHint}
+                  </p>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${scriptClass}`}
+                      style={{ backgroundColor: 'var(--accent-sam)' }}
+                    >
+                      {t.resetFiltersBtn}
+                    </button>
+                  )}
+                </div>
+              )}
+
               {groupedCompositions.map((group) => (
                 <div key={group.key} className="space-y-1.5">
                   <div
@@ -913,6 +1118,13 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                         ? canonical.titles[script]
                         : comp.title;
                     const compTaalObj = TAAL_BY_ID[comp.taalId];
+                    const mainLaya = comp.sections[0]?.layaMultiplier ?? 2;
+                    const speedTone =
+                      comp.defaultBpm <= 75
+                        ? '#15803d'
+                        : comp.defaultBpm <= 130
+                          ? '#b45309'
+                          : 'var(--accent-sam)';
 
                     return (
                       <div
@@ -938,9 +1150,27 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                             {itemTitle}
                           </div>
                           <div
-                            className="text-[10.5px] mt-0.5 flex flex-wrap items-center gap-1"
+                            className="text-[10.5px] mt-1 flex flex-wrap items-center gap-1"
                             style={{ color: 'var(--text-muted)' }}
                           >
+                            <span
+                              className="px-1.5 py-0.2 rounded text-[9.5px] font-extrabold text-white"
+                              style={{ backgroundColor: speedTone }}
+                            >
+                              {formatNumberInScript(comp.defaultBpm, script)} BPM
+                            </span>
+                            {mainLaya === 1 && (
+                              <span
+                                className="px-1.5 py-0.2 rounded text-[9.5px] font-bold"
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  color: '#15803d',
+                                  border: '1px solid var(--border-subtle)',
+                                }}
+                              >
+                                1× Barabar
+                              </span>
+                            )}
                             {taalScope === 'all' && compTaalObj && (
                               <span>{getTaalNameInScript(compTaalObj, script)} ·</span>
                             )}
@@ -955,20 +1185,44 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                           </div>
                         </div>
 
-                        {allCompositions.length > 1 && (
+                        <div className="flex flex-col items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onDeleteComposition(comp.id);
+                              void compositionRepo.save({
+                                ...comp,
+                                isFavorite: !comp.isFavorite,
+                                updatedAt: comp.updatedAt,
+                              });
                             }}
-                            className="p-1 rounded opacity-0 group-hover:opacity-75 hover:!opacity-100 shrink-0"
-                            style={{ color: 'var(--text-muted)' }}
-                            title="Delete"
+                            className="p-1 rounded transition-transform active:scale-90"
+                            style={{
+                              color: comp.isFavorite ? '#d97706' : 'var(--text-muted)',
+                            }}
+                            aria-label="Toggle Favorite"
+                            title="Toggle Favorite"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Star
+                              className={`w-3.5 h-3.5 ${comp.isFavorite ? 'fill-current' : ''}`}
+                            />
                           </button>
-                        )}
+
+                          {allCompositions.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteComposition(comp.id);
+                              }}
+                              className="p-1 rounded opacity-0 group-hover:opacity-75 hover:!opacity-100"
+                              style={{ color: 'var(--text-muted)' }}
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -2016,6 +2270,20 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               </div>
             )}
           </div>
+
+          {(resolveCompLevel(activeComposition) === 'foundation' || activeComposition.defaultBpm <= 65) && (
+            <div
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2 no-print ${scriptClass}`}
+              style={{
+                backgroundColor: 'rgba(21, 128, 61, 0.1)',
+                border: '1px solid rgba(21, 128, 61, 0.3)',
+                color: '#15803d',
+              }}
+            >
+              <span>🌱</span>
+              <span>{t.slowRiyazGuideHint}</span>
+            </div>
+          )}
 
           {/* SECTION 1: THEME / BODY */}
           {primarySection &&

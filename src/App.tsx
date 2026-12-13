@@ -342,7 +342,10 @@ export const App: React.FC = () => {
       const match = allCompositions.find((c) => c.id === activeCompId);
       if (match) return match;
     }
-    return compositionsInTaal[0] ?? allCompositions[0];
+    const beginnerStarter = [...compositionsInTaal]
+      .filter((c) => c.syllabusLevel === 'foundation')
+      .sort((a, b) => a.defaultBpm - b.defaultBpm)[0];
+    return beginnerStarter ?? compositionsInTaal[0] ?? allCompositions[0];
   }, [allCompositions, compositionsInTaal, activeCompId]);
 
   const activeCompTaal: TaalDefinition = useMemo(() => {
@@ -662,6 +665,7 @@ export const App: React.FC = () => {
           state={playbackState}
           onTogglePlay={() => riyaazEngine.togglePlay()}
           onSetBpm={(b) => riyaazEngine.setBpm(b)}
+          onToggleTanpura={() => riyaazEngine.toggleTanpura()}
           onTriggerDefaultEnding={
             activeDefaultEnding
               ? () => handleRequestEndWithTihai(activeDefaultEnding, role === 'vocal')
@@ -683,16 +687,16 @@ export const App: React.FC = () => {
       >
         <div className="max-w-[1440px] mx-auto space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-4">
           {/* Row 1 (Mobile/Tablet) / Left+Right (Desktop Wrapper) */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             {/* Brand Identity + Symbol + Role Switcher (Tabla | Vocal) */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <img
                 src="/favicon.svg"
                 alt="Taal Lipi"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shadow-xs shrink-0"
+                className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg shadow-xs shrink-0"
               />
               <h1
-                className={`font-classic text-xl sm:text-2xl font-bold leading-none ${scriptClass}`}
+                className={`font-classic text-lg sm:text-2xl font-bold leading-none ${scriptClass}`}
                 style={{ color: 'var(--text-primary)' }}
               >
                 {t.appTitle}
@@ -709,7 +713,7 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSelectRole('tabla')}
-                  className="px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  className="px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
                   style={{
                     backgroundColor:
                       role === 'tabla' ? 'var(--accent-sam)' : 'transparent',
@@ -721,7 +725,7 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSelectRole('vocal')}
-                  className="px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  className="px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
                   style={{
                     backgroundColor:
                       role === 'vocal' ? 'var(--accent-sam)' : 'transparent',
@@ -781,18 +785,20 @@ export const App: React.FC = () => {
                       : code === 'hi'
                         ? 'script-hi'
                         : 'script-en';
+                  const shortLabel = code === 'en' ? 'EN' : code === 'kn' ? 'ಕ' : 'हिं';
                   return (
                     <button
                       key={code}
                       type="button"
                       onClick={() => setScript(code)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${fCls}`}
+                      className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold transition-all ${fCls}`}
                       style={{
                         backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
                         color: active ? '#fff' : 'var(--text-secondary)',
                       }}
                     >
-                      {SCRIPT_LABELS[code].native}
+                      <span className="sm:hidden">{shortLabel}</span>
+                      <span className="hidden sm:inline">{SCRIPT_LABELS[code].native}</span>
                     </button>
                   );
                 })}
