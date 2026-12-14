@@ -31,6 +31,7 @@ import {
   encodeCompositionToShareUrl,
 } from '../share/bandishShareUrl';
 import { buildLayakariDemoCells, LAYAKARI_SPECS } from '../taals/layakari';
+import { DAILY_RIYAAZ_ROUTINES } from '../riyaaz/dailyRoutines';
 import { BEGINNER_PRARAMBHIK_KAYDAS } from '../taals/beginnerPrarambhikSyllabus';
 import { NOTEBOOK_WARMUP_DRILLS } from '../taals/guruNotebookSyllabus';
 import {
@@ -511,6 +512,21 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
     for (const lang of ['en', 'kn', 'hi'] as const) {
       expect(UI_STRINGS[lang].alankarHeading.length).toBeGreaterThan(2);
       expect(UI_STRINGS[lang].playAlankarBtn.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].quickGuideBtn.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].dailyRoutinesHeading.length).toBeGreaterThan(2);
+    }
+
+    expect(DAILY_RIYAAZ_ROUTINES).toHaveLength(4);
+    for (const r of DAILY_RIYAAZ_ROUTINES) {
+      expect(r.steps.length).toBeGreaterThanOrEqual(3);
+      for (const st of r.steps) {
+        expect(TAAL_BY_ID[st.taalId]).toBeDefined();
+        expect(st.bpm).toBeGreaterThanOrEqual(12);
+        expect(st.bpm).toBeLessThanOrEqual(420);
+        if (st.prakarId) {
+          expect(THEKA_PRAKARS.some((p) => p.id === st.prakarId)).toBe(true);
+        }
+      }
     }
   });
 });

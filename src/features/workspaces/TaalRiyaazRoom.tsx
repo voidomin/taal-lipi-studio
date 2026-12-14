@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Clock,
   Download,
   Drum,
   Edit3,
@@ -101,6 +102,7 @@ interface TaalRiyaazRoomProps {
   onQueuePrakarOnNextSam?: (cells: string[][], label: string, prakar: ThekaPrakar) => void;
   onCancelQueuedPrakar?: () => void;
   onExportWavWithEnding?: (cells: string[][], ending: ThekaEnding) => void;
+  onOpenDailyRoutines?: () => void;
 }
 
 export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
@@ -144,6 +146,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   onQueuePrakarOnNextSam,
   onCancelQueuedPrakar,
   onExportWavWithEnding,
+  onOpenDailyRoutines,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -402,7 +405,23 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenDailyRoutines && (
+              <button
+                type="button"
+                onClick={onOpenDailyRoutines}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold ${scriptClass}`}
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  color: 'var(--accent-tali)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>{t.dailyRoutinesHeading}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setCustomModalOpen((v) => !v)}

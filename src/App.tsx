@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ArrowRight,
   BookOpen,
+  Clock,
   Compass,
   Disc3,
   Download,
+  HelpCircle,
   Languages,
   Mic,
   Moon,
@@ -27,9 +30,12 @@ import {
   ComposedKaydaPreset,
   getPrakarLayaMeta,
   THEKA_ENDINGS,
+  THEKA_PRAKARS,
   ThekaEnding,
   ThekaPrakar,
 } from './core/taals/prakarsAndRepertoire';
+import { DailyRiyaazRoutine } from './core/riyaaz/dailyRoutines';
+import { GuideModalTab, StudioGuideModal } from './features/help/StudioGuideModal';
 import {
   getAllTaals,
   getTaalNameInScript,
@@ -85,6 +91,12 @@ export const App: React.FC = () => {
   const [toolsTab, setToolsTab] = useState<ToolsHubTab>('tihai');
   const [coachSubTab, setCoachSubTab] = useState<'mic' | 'diary' | 'strokes'>('mic');
   const [stageModeOpen, setStageModeOpen] = useState<boolean>(false);
+  const [guideModalTab, setGuideModalTab] = useState<GuideModalTab | null>(null);
+  const [activeRoutine, setActiveRoutine] = useState<{
+    routine: DailyRiyaazRoutine;
+    stepIdx: number;
+    secLeft: number;
+  } | null>(null);
 
   const [selectedTaalId, setSelectedTaalId] = useState<string>('teentaal');
   const [activeCompId, setActiveCompId] = useState<string | null>(null);
@@ -263,6 +275,108 @@ export const App: React.FC = () => {
     },
     [playbackState.isPlaying, role, script, showToast]
   );
+
+  const applyRoutineStep = useCallback(
+    (routine: DailyRiyaazRoutine, stepIdx: number) => {
+      const step = routine.steps[stepIdx];
+      if (!step) return;
+      const targetTaal = TAAL_BY_ID[step.taalId] ?? TAALS[0];
+      setSelectedTaalId(targetTaal.id);
+      riyaazEngine.setLayaLock(null);
+      riyaazEngine.setBpm(step.bpm);
+
+      if (step.mode === 'shruti_only') {
+        riyaazEngine.stop();
+        if (!riyaazEngine.getPlaybackStateSnapshot().tanpuraOn) {
+          riyaazEngine.toggleTanpura();
+        }
+        if (role !== 'vocal') handleSelectRole('vocal');
+      } else {
+        riyaazEngine.applyRiyaazPreset(step.mode, targetTaal);
+        const prakar = step.prakarId
+          ? THEKA_PRAKARS.find((p) => p.id === step.prakarId)
+          : null;
+        riyaazEngine.playTaalNow(
+          targetTaal,
+          prakar?.cells ?? null,
+          step.titles[script]
+        );
+      }
+
+      setActiveRoutine({
+        routine,
+        stepIdx,
+        secLeft: step.durationSec,
+      });
+    },
+    [role, handleSelectRole, script]
+  );
+
+  const handleStartRoutine = useCallback(
+    (routine: DailyRiyaazRoutine) => {
+      if (routine.targetRole === 'vocal' && role !== 'vocal') {
+        handleSelectRole('vocal');
+      } else if (routine.targetRole === 'tabla' && role !== 'tabla') {
+        handleSelectRole('tabla');
+      }
+      setWorkspace('taal_room');
+      applyRoutineStep(routine, 0);
+      showToast(`▶ ${routine.names[script]}`);
+    },
+    [role, handleSelectRole, applyRoutineStep, script, showToast]
+  );
+
+  const handleStopRoutine = useCallback(
+    (completed = false) => {
+      if (activeRoutine) {
+        const practicedSec = activeRoutine.routine.steps
+          .slice(0, activeRoutine.stepIdx + 1)
+          .reduce((acc, s, idx) => {
+            if (idx < activeRoutine.stepIdx) return acc + s.durationSec;
+            return acc + Math.max(0, s.durationSec - activeRoutine.secLeft);
+          }, 0);
+        if (practicedSec >= 15) {
+          void compositionRepo.logRiyaazSession({
+            taalId: selectedTaal.id,
+            compositionTitle: activeRoutine.routine.names[script],
+            durationSec: practicedSec,
+            avartansPlayed: playbackState.avartanCount,
+            maxBpm: playbackState.bpm,
+          });
+        }
+      }
+      setActiveRoutine(null);
+      riyaazEngine.stop();
+      if (completed) {
+        showToast(t.finishRoutineToast);
+      }
+    },
+    [activeRoutine, selectedTaal.id, script, playbackState.avartanCount, playbackState.bpm, showToast, t.finishRoutineToast]
+  );
+
+  useEffect(() => {
+    if (!activeRoutine) return;
+    const id = window.setInterval(() => {
+      setActiveRoutine((cur) => {
+        if (!cur) return null;
+        if (cur.secLeft > 1) {
+          return { ...cur, secLeft: cur.secLeft - 1 };
+        }
+        return cur;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [Boolean(activeRoutine)]);
+
+  useEffect(() => {
+    if (!activeRoutine || activeRoutine.secLeft > 1) return;
+    const nextIdx = activeRoutine.stepIdx + 1;
+    if (nextIdx < activeRoutine.routine.steps.length) {
+      applyRoutineStep(activeRoutine.routine, nextIdx);
+    } else {
+      handleStopRoutine(true);
+    }
+  }, [activeRoutine, applyRoutineStep, handleStopRoutine]);
 
   const handleQueuePrakarOnNextSam = useCallback(
     (cells: string[][], label: string, prakar: ThekaPrakar) => {
@@ -656,6 +770,15 @@ export const App: React.FC = () => {
       className="min-h-screen flex flex-col"
       onPointerDown={() => riyaazEngine.warmupSamples()}
     >
+      {guideModalTab && (
+        <StudioGuideModal
+          script={script}
+          initialTab={guideModalTab}
+          onStartRoutine={handleStartRoutine}
+          onClose={() => setGuideModalTab(null)}
+        />
+      )}
+
       {/* Full-Screen Baithak Stage Overlay (4–6 Feet Distance View) */}
       {stageModeOpen && (
         <BaithakStageOverlay
@@ -806,6 +929,21 @@ export const App: React.FC = () => {
 
               <button
                 type="button"
+                onClick={() => setGuideModalTab('workflows')}
+                className="p-1.5 rounded-xl"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--accent-tali)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+                aria-label={t.quickGuideBtn}
+                title={t.quickGuideBtn}
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setDarkMode((d) => !d)}
                 className="p-1.5 rounded-xl"
                 style={{
@@ -932,6 +1070,20 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setGuideModalTab('workflows')}
+              className="p-1.5 rounded-xl"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--accent-tali)',
+                border: '1px solid var(--border-subtle)',
+              }}
+              title={t.quickGuideBtn}
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setDarkMode((d) => !d)}
               className="p-1.5 rounded-xl"
               style={{
@@ -1014,6 +1166,69 @@ export const App: React.FC = () => {
 
       {/* Main Studio Content */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
+        {activeRoutine && (() => {
+          const curStep = activeRoutine.routine.steps[activeRoutine.stepIdx];
+          const mm = String(Math.floor(activeRoutine.secLeft / 60)).padStart(2, '0');
+          const ss = String(activeRoutine.secLeft % 60).padStart(2, '0');
+          const hasNext = activeRoutine.stepIdx + 1 < activeRoutine.routine.steps.length;
+          return (
+            <div
+              className="mb-4 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs no-print"
+              style={{
+                backgroundColor: 'var(--accent-sam-soft)',
+                border: '1.5px solid var(--accent-sam)',
+              }}
+            >
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+                    style={{ backgroundColor: 'var(--accent-sam)' }}
+                  >
+                    <Clock className="w-3 h-3" />
+                    Step {activeRoutine.stepIdx + 1}/{activeRoutine.routine.steps.length} · {mm}:{ss}
+                  </span>
+                  <span className={`text-xs font-extrabold ${scriptClass}`} style={{ color: 'var(--accent-sam)' }}>
+                    {activeRoutine.routine.names[script]}
+                  </span>
+                </div>
+                <div className={`text-sm font-bold ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                  {curStep?.titles[script]}
+                </div>
+                <p className={`text-[11px] ${scriptClass}`} style={{ color: 'var(--text-secondary)' }}>
+                  {curStep?.tip[script]}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {hasNext && (
+                  <button
+                    type="button"
+                    onClick={() => applyRoutineStep(activeRoutine.routine, activeRoutine.stepIdx + 1)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white ${scriptClass}`}
+                    style={{ backgroundColor: 'var(--accent-tali)' }}
+                  >
+                    <span>{t.nextStepBtn}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleStopRoutine(false)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${scriptClass}`}
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {t.stopRoutineBtn}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
         {workspace === 'taal_room' && role === 'vocal' && (
           <VocalRiyaazStage
             allTaals={allTaals}
@@ -1069,6 +1284,7 @@ export const App: React.FC = () => {
             onPlaySwaraRef={(tok, dur, oct) =>
               riyaazEngine.playReferenceSwara(tok, dur, oct)
             }
+            onOpenDailyRoutines={() => setGuideModalTab('routines')}
           />
         )}
 
@@ -1141,6 +1357,7 @@ export const App: React.FC = () => {
             onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
             onQueuePrakarOnNextSam={handleQueuePrakarOnNextSam}
             onCancelQueuedPrakar={() => riyaazEngine.cancelQueuedPrakar()}
+            onOpenDailyRoutines={() => setGuideModalTab('routines')}
             onExportWavWithEnding={(cells, ed) =>
               void handleDownloadWav('lehra_backing', cells, ed)
             }

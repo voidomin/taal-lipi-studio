@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Bell,
+  Clock,
   Flag,
   Lock,
   Mic,
@@ -90,6 +91,7 @@ interface VocalRiyaazStageProps {
     durationSec?: number,
     octaveShift?: -1 | 0 | 1
   ) => void;
+  onOpenDailyRoutines?: () => void;
 }
 
 const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
@@ -139,6 +141,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   onCancelQueuedPrakar,
   onSetConcertRefHz,
   onPlaySwaraRef,
+  onOpenDailyRoutines,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -354,6 +357,22 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
 
         {/* Taal Quick Picker + Main Play Accompaniment CTA */}
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenDailyRoutines && (
+            <button
+              type="button"
+              onClick={onOpenDailyRoutines}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold ${scriptClass}`}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--accent-tali)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>{t.dailyRoutinesHeading}</span>
+            </button>
+          )}
+
           <select
             aria-label="Select Taal for Vocal Riyaaz"
             value={selectedTaal.id}

@@ -263,6 +263,12 @@ export interface StudioTranslations {
   saptakMadhya: string;
   saptakTaar: string;
   ragaScaleBadge: string;
+  quickGuideBtn: string;
+  dailyRoutinesHeading: string;
+  startRoutineBtn: string;
+  nextStepBtn: string;
+  stopRoutineBtn: string;
+  finishRoutineToast: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -527,6 +533,12 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakMadhya: 'Madhya',
     saptakTaar: 'Taar',
     ragaScaleBadge: 'Raga Scale',
+    quickGuideBtn: 'Quick Guide',
+    dailyRoutinesHeading: 'Guided Daily Riyaaz',
+    startRoutineBtn: 'Start',
+    nextStepBtn: 'Next Step',
+    stopRoutineBtn: 'End Routine',
+    finishRoutineToast: '✓ Daily Riyaaz routine complete & saved to Diary!',
   },
 
   kn: {
@@ -790,6 +802,12 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakMadhya: 'ಮಧ್ಯ',
     saptakTaar: 'ತಾರ',
     ragaScaleBadge: 'ರಾಗದ ಸ್ವರಗಳು',
+    quickGuideBtn: 'ಮಾರ್ಗದರ್ಶಿ',
+    dailyRoutinesHeading: 'ದೈನಂದಿನ ರಿಯಾಜ್ ವೇಳಾಪಟ್ಟಿ',
+    startRoutineBtn: 'ಪ್ರಾರಂಭಿಸಿ',
+    nextStepBtn: 'ಮುಂದಿನ ಹಂತ',
+    stopRoutineBtn: 'ಮುಗಿಸಿ',
+    finishRoutineToast: '✓ ದೈನಂದಿನ ರಿಯಾಜ್ ಪೂರ್ಣಗೊಂಡು ಡೈರಿಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ!',
   },
 
   hi: {
@@ -1053,6 +1071,12 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakMadhya: 'मध्य',
     saptakTaar: 'तार',
     ragaScaleBadge: 'राग स्वर',
+    quickGuideBtn: 'त्वरित गाइड',
+    dailyRoutinesHeading: 'दैनिक रियाज़ रूटीन',
+    startRoutineBtn: 'शुरू करें',
+    nextStepBtn: 'अगला चरण',
+    stopRoutineBtn: 'समाप्त करें',
+    finishRoutineToast: '✓ दैनिक रियाज़ पूर्ण हुआ और डायरी में सहेजा गया!',
   },
 };
 
