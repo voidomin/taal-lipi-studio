@@ -353,6 +353,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     <option value="sarangi">{t.lehraSarangi}</option>
                     <option value="bansuri">{t.lehraBansuri}</option>
                     <option value="santoor">{t.lehraSantoor}</option>
+                    <option value="sitar">{t.lehraSitar}</option>
                   </select>
                 </div>
 

@@ -66,6 +66,7 @@ export interface StudioTranslations {
   lehraSarangi: string;
   lehraBansuri: string;
   lehraSantoor: string;
+  lehraSitar: string;
   tanpuraLabel: string;
   tapTempo: string;
   tonicSa: string;
@@ -345,6 +346,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     lehraSarangi: 'Sarangi',
     lehraBansuri: 'Bansuri',
     lehraSantoor: 'Santoor',
+    lehraSitar: 'Sitar',
     tanpuraLabel: 'Tanpura',
     tapTempo: 'Tap',
     tonicSa: 'Sa',
@@ -620,6 +622,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     lehraSarangi: 'ಸಾರಂಗಿ',
     lehraBansuri: 'ಬಾನ್ಸುರಿ (ಕೊಳಲು)',
     lehraSantoor: 'ಸಂತೂರ್',
+    lehraSitar: 'ಸಿತಾರ್',
     tanpuraLabel: 'ತಾನ್ಪುರ',
     tapTempo: 'ಟ್ಯಾಪ್',
     tonicSa: 'ಸ',
@@ -895,6 +898,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     lehraSarangi: 'सारंगी',
     lehraBansuri: 'बाँसुरी',
     lehraSantoor: 'संतूर',
+    lehraSitar: 'सितार',
     tanpuraLabel: 'तानपूरा',
     tapTempo: 'टैप',
     tonicSa: 'सा',

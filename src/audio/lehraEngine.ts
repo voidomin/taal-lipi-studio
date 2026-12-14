@@ -11,7 +11,7 @@ import { getFineTunedPitchHz, PitchName } from './tanpuraDrone';
 export type { LehraRagaId, LehraNagmaPreset };
 export { LEHRA_RAGA_LIST, resolveLehraForTaal };
 
-export type LehraTimbre = 'off' | 'harmonium' | 'sarangi' | 'bansuri' | 'santoor';
+export type LehraTimbre = 'off' | 'harmonium' | 'sarangi' | 'bansuri' | 'santoor' | 'sitar';
 
 export const LEHRA_RAGAS: Array<{
   id: LehraRagaId;
@@ -212,6 +212,7 @@ export class LehraSynth {
   };
   private preloadPromise: Promise<void> | null = null;
   private santoorCache = new Map<string, AudioBuffer>();
+  private sitarCache = new Map<string, AudioBuffer>();
   private activeSources = new Set<AudioScheduledSourceNode>();
   private lastPlayedFreqHz: number | null = null;
   private lastNoteEndTime = -10;
@@ -332,6 +333,157 @@ export class LehraSynth {
     return buf;
   }
 
+  /**
+   * Generates a concert Hindustani Sitar baj-tar tone with:
+   * - Wire Mizrab plectrum pluck excitation
+   * - Parabolic jawari bridge grazing saturation (harmonic bloom shortly after attack)
+   * - Warm tumba gourd body resonance + subtle jodi/tarab sympathetic shimmer
+   */
+  private getSitarBuffer(ctx: AudioContext, freq: number): AudioBuffer {
+    const key = `${Math.round(freq * 10)}_${ctx.sampleRate}`;
+    const existing = this.sitarCache.get(key);
+    if (existing) return existing;
+
+    const sr = ctx.sampleRate;
+    const dur = 2.15;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+
+    const period = Math.max(8, Math.round(sr / freq));
+    const ring = new Float32Array(period);
+    let lpInit = 0;
+    for (let i = 0; i < period; i++) {
+      const w = Math.random() * 2 - 1;
+      // Steel mizrab edge mixed with warm fingerboard fundamental curve
+      lpInit = lpInit * 0.44 + w * 0.56;
+      const phase = (2 * Math.PI * i) / period;
+      ring[i] =
+        0.52 * lpInit * Math.sin(Math.PI * (i / period)) +
+        0.34 * Math.sin(phase) +
+        0.18 * Math.sin(2 * phase) +
+        0.11 * Math.sin(3 * phase);
+    }
+
+    let cursor = 0;
+    const damping = Math.min(0.9968, 0.9922 + freq / 260000);
+    // Simple 1-pole body resonators (tumba gourd warmth ~210 Hz, jawari bridge ~1180 Hz)
+    const wJawari = (2 * Math.PI * 1180) / sr;
+    let bpJawari = 0;
+    let lpJawari = 0;
+    let rawMax = 0.001;
+
+    for (let i = 0; i < len; i++) {
+      const next = (cursor + 1) % period;
+      const s0 = ring[cursor];
+      const nextRaw = (0.58 * s0 + 0.42 * ring[next]) * damping;
+      ring[cursor] = nextRaw;
+      cursor = next;
+
+      const t = i / sr;
+      // Curved jawari bridge grazing blooms ~20..120ms after the mizrab attack
+      const jawariSwell = (1 - Math.exp(-t * 95)) * Math.exp(-t * 2.1);
+      const bridgeDrive = 1.2 + jawariSwell * 1.55;
+      const grazed = Math.tanh(s0 * bridgeDrive) / Math.tanh(bridgeDrive);
+
+      // Sympathetic tarab octave + subtle jodi detuned shimmer
+      const tarab =
+        0.16 * jawariSwell * Math.sin(2 * Math.PI * (freq * 2.0015) * t) +
+        0.11 * Math.exp(-t * 1.65) * Math.sin(2 * Math.PI * (freq * 1.0011) * t);
+
+      // Steel mizrab plectrum transient click in first ~6ms
+      const mizrab = (Math.random() * 2 - 1) * Math.exp(-t * 360) * 0.22;
+
+      const sum = grazed * 0.78 + tarab + mizrab;
+      // Gentle state-variable jawari formant emphasis without brittle hiss
+      const hpJ = sum - lpJawari - 0.55 * bpJawari;
+      bpJawari += wJawari * hpJ;
+      lpJawari += wJawari * bpJawari;
+
+      const outSample = (sum * 0.72 + bpJawari * 0.34) * Math.exp(-t * 1.28);
+      d[i] = outSample;
+      const absV = Math.abs(outSample);
+      if (absV > rawMax) rawMax = absV;
+    }
+
+    const norm = Math.min(1.6, 0.80 / rawMax);
+    for (let i = 0; i < len; i++) {
+      d[i] *= norm;
+    }
+
+    if (this.sitarCache.size > 160) {
+      this.sitarCache.clear();
+    }
+    this.sitarCache.set(key, buf);
+    return buf;
+  }
+
+  private schedulePluckedLehraVoice(
+    ctx: AudioContext,
+    destination: AudioNode,
+    timbre: 'santoor' | 'sitar',
+    freq: number,
+    startTime: number,
+    durationSec: number,
+    volume: number,
+    samBoost: number,
+    isLegatoContinuation: boolean,
+    isSamAttack: boolean
+  ) {
+    const buf =
+      timbre === 'sitar' ? this.getSitarBuffer(ctx, freq) : this.getSantoorBuffer(ctx, freq);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    // Subtle baj-tar meend slide across 1-3 semitone legato steps for Sitar
+    if (timbre === 'sitar' && isLegatoContinuation && this.lastPlayedFreqHz !== null) {
+      const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / freq);
+      if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 350) {
+        src.detune.setValueAtTime(intervalCents * 0.42, startTime);
+        src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.042, durationSec * 0.25));
+      }
+    }
+
+    const levelScale = timbre === 'sitar' ? 0.44 : 0.42;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(volume * levelScale * samBoost, startTime);
+
+    let stopTime: number | undefined;
+    if (timbre === 'sitar') {
+      // Let sustained notes bloom, but trim neatly past the beat so rapid tans stay crisp
+      const tailDur = Math.min(1.95, Math.max(durationSec + 0.16, 0.28));
+      stopTime = startTime + tailDur;
+      const fadeStart = startTime + Math.max(0.04, tailDur - 0.055);
+      g.gain.setValueAtTime(volume * levelScale * samBoost, fadeStart);
+      g.gain.linearRampToValueAtTime(0.0005, stopTime);
+    }
+
+    src.connect(g);
+    g.connect(destination);
+    src.start(startTime);
+    if (stopTime !== undefined) {
+      src.stop(stopTime + 0.01);
+    }
+    this.activeSources.add(src);
+    src.onended = () => this.activeSources.delete(src);
+
+    // Subtle high-octave Chikari wire flick on Sam for Sitar!
+    if (timbre === 'sitar' && isSamAttack) {
+      const chikariFreq = freq < 440 ? freq * 2 : freq;
+      const chikariSrc = ctx.createBufferSource();
+      chikariSrc.buffer = this.getSitarBuffer(ctx, chikariFreq);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(volume * 0.11, startTime + 0.006);
+      cg.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.24);
+      chikariSrc.connect(cg);
+      cg.connect(destination);
+      chikariSrc.start(startTime + 0.006);
+      chikariSrc.stop(startTime + 0.26);
+      this.activeSources.add(chikariSrc);
+      chikariSrc.onended = () => this.activeSources.delete(chikariSrc);
+    }
+  }
+
   public scheduleMatraNote(
     ctx: AudioContext,
     destination: AudioNode,
@@ -394,17 +546,19 @@ export class LehraSynth {
       const isLegatoContinuation =
         !isSamAttack && Math.abs(noteStart - this.lastNoteEndTime) < 0.09;
 
-      if (timbre === 'santoor') {
-        const buf = this.getSantoorBuffer(ctx, freq);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(volume * 0.42 * samBoost, noteStart);
-        src.connect(g);
-        g.connect(destination);
-        src.start(noteStart);
-        this.activeSources.add(src);
-        src.onended = () => this.activeSources.delete(src);
+      if (timbre === 'santoor' || timbre === 'sitar') {
+        this.schedulePluckedLehraVoice(
+          ctx,
+          destination,
+          timbre,
+          freq,
+          noteStart,
+          noteDurSec,
+          volume,
+          samBoost,
+          isLegatoContinuation,
+          isSamAttack
+        );
         this.lastPlayedFreqHz = freq;
         this.lastNoteEndTime = noteStart + noteDurSec;
         return;
@@ -660,17 +814,19 @@ export class LehraSynth {
     const freq = baseSa * getSwaraRatio(swaraToken) * octMul;
     const startTime = ctx.currentTime + 0.015;
 
-    if (timbre === 'santoor') {
-      const buf = this.getSantoorBuffer(ctx, freq);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(volume * 0.45, startTime);
-      src.connect(g);
-      g.connect(destination);
-      src.start(startTime);
-      this.activeSources.add(src);
-      src.onended = () => this.activeSources.delete(src);
+    if (timbre === 'santoor' || timbre === 'sitar') {
+      this.schedulePluckedLehraVoice(
+        ctx,
+        destination,
+        timbre,
+        freq,
+        startTime,
+        durationSec,
+        volume,
+        1.0,
+        false,
+        false
+      );
       return;
     }
 

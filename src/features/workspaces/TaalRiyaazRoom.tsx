@@ -1826,6 +1826,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                     { id: 'sarangi', label: t.lehraSarangi },
                     { id: 'bansuri', label: t.lehraBansuri },
                     { id: 'santoor', label: t.lehraSantoor },
+                    { id: 'sitar', label: t.lehraSitar },
                   ] as Array<{ id: LehraTimbre; label: string }>
                 ).map((inst) => {
                   const active = playbackState.lehraTimbre === inst.id;
