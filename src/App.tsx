@@ -213,7 +213,22 @@ export const App: React.FC = () => {
   const customTaals = useLiveQuery(() => db.customTaals.toArray(), []);
   const customPrakars = useLiveQuery(() => db.customPrakars.toArray(), []) ?? [];
   const customEndings = useLiveQuery(() => db.customEndings.toArray(), []) ?? [];
-  const [selectedEndingByTaal, setSelectedEndingByTaal] = useState<Record<string, string>>({});
+  const [selectedEndingByTaal, setSelectedEndingByTaal] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem('taal_lipi_endings_v1');
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('taal_lipi_endings_v1', JSON.stringify(selectedEndingByTaal));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [selectedEndingByTaal]);
   const allTaals = useMemo(() => getAllTaals(customTaals ?? []), [customTaals]);
 
   const selectedTaal: TaalDefinition =
@@ -1581,6 +1596,10 @@ export const App: React.FC = () => {
               ? '✓ Dry Earphones Profile'
               : '✓ Acoustic Room Profile'
           );
+        }}
+        onSetHapticSam={(en) => {
+          riyaazEngine.setHapticSamEnabled(en);
+          showToast(en ? `✓ ${t.hapticSamLabel} ON` : `${t.hapticSamLabel} OFF`);
         }}
       />
     </div>

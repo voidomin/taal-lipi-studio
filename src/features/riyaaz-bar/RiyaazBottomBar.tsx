@@ -88,6 +88,7 @@ interface RiyaazBottomBarProps {
   onCancelEnding?: () => void;
   onSetConcertRefHz?: (hz: 440 | 432) => void;
   onSetAudioProfile?: (profile: AudioRoomProfile) => void;
+  onSetHapticSam?: (enabled: boolean) => void;
 }
 
 /**
@@ -143,6 +144,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   onCancelEnding,
   onSetConcertRefHz,
   onSetAudioProfile,
+  onSetHapticSam,
 }) => {
   const tapTimesRef = useRef<number[]>([]);
   const footerRef = useRef<HTMLElement | null>(null);
@@ -796,6 +798,24 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     )}
                     <span>{t.sam} Bell</span>
                   </button>
+
+                  {onSetHapticSam && (
+                    <button
+                      type="button"
+                      onClick={() => onSetHapticSam(!state.hapticSamEnabled)}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: state.hapticSamEnabled
+                          ? 'var(--accent-sam-soft)'
+                          : 'var(--bg-elevated)',
+                        color: state.hapticSamEnabled
+                          ? 'var(--accent-sam)'
+                          : 'var(--text-muted)',
+                      }}
+                    >
+                      <span>📳 {t.hapticSamLabel}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1468,7 +1488,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
             }}
             aria-label={t.baithakStageBtn}
             title={`${t.baithakStageBtn} (F)`}
-            className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold ${scriptClass}`}
+            className={`inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold shrink-0 ${scriptClass}`}
             style={{
               backgroundColor: 'var(--text-primary)',
               color: 'var(--bg-canvas)',

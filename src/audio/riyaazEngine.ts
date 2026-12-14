@@ -112,6 +112,7 @@ export interface PlaybackState {
   lehraTimbre: LehraTimbre;
   lehraRaga: LehraRagaId;
   metronomeBell: boolean;
+  hapticSamEnabled: boolean;
   speedTrainer: SpeedTrainerConfig;
   gapTrainer: GapTrainerConfig;
   inGapCycle: boolean;
@@ -229,6 +230,7 @@ export class RiyaazAudioEngine {
     lehraTimbre: 'off',
     lehraRaga: 'chandrakauns',
     metronomeBell: true,
+    hapticSamEnabled: false,
     speedTrainer: {
       enabled: false,
       stepBpm: 5,
@@ -289,6 +291,15 @@ export class RiyaazAudioEngine {
       if (typeof p.roomReverbOn === 'boolean') this.state.roomReverbOn = p.roomReverbOn;
       if (typeof p.metronomeBell === 'boolean') this.state.metronomeBell = p.metronomeBell;
       if (typeof p.countInEnabled === 'boolean') this.state.countInEnabled = p.countInEnabled;
+      if (p.concertRefHz === 440 || p.concertRefHz === 432) {
+        this.state.concertRefHz = p.concertRefHz;
+      }
+      if (p.audioProfile === 'acoustic_room' || p.audioProfile === 'dry_earphones') {
+        this.state.audioProfile = p.audioProfile;
+      }
+      if (typeof p.hapticSamEnabled === 'boolean') {
+        this.state.hapticSamEnabled = p.hapticSamEnabled;
+      }
     } catch {
       // Ignore corrupt localStorage JSON
     }
@@ -321,6 +332,9 @@ export class RiyaazAudioEngine {
         roomReverbOn: s.roomReverbOn,
         metronomeBell: s.metronomeBell,
         countInEnabled: s.countInEnabled,
+        concertRefHz: s.concertRefHz,
+        audioProfile: s.audioProfile,
+        hapticSamEnabled: s.hapticSamEnabled,
       };
       localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, JSON.stringify(toSave));
     } catch {
@@ -367,10 +381,11 @@ export class RiyaazAudioEngine {
       this.ctx = new AudioContext();
 
       // Master stage glue compressor/limiter so Tabla + Lehra + Tanpura never clip or mask
+      const isDry = this.state.audioProfile === 'dry_earphones';
       this.masterCompressor = this.ctx.createDynamicsCompressor();
-      this.masterCompressor.threshold.value = -6;
+      this.masterCompressor.threshold.value = isDry ? -13 : -7;
       this.masterCompressor.knee.value = 12;
-      this.masterCompressor.ratio.value = 3;
+      this.masterCompressor.ratio.value = isDry ? 3.5 : 2.6;
       this.masterCompressor.attack.value = 0.004;
       this.masterCompressor.release.value = 0.18;
       this.masterCompressor.connect(this.ctx.destination);
@@ -381,7 +396,7 @@ export class RiyaazAudioEngine {
 
       this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
       this.dryBus.gain.value = 0.96;
-      this.wetBus.gain.value = this.state.roomReverbOn ? 0.15 : 0.0;
+      this.wetBus.gain.value = this.state.roomReverbOn ? (isDry ? 0.04 : 0.18) : 0.0;
 
       // High-pass the room reverb return at 260 Hz so Bayan bass & closed strokes never turn muddy!
       const reverbHp = this.ctx.createBiquadFilter();
@@ -1036,6 +1051,18 @@ export class RiyaazAudioEngine {
     this.emit();
   }
 
+  public setHapticSamEnabled(enabled: boolean) {
+    this.state.hapticSamEnabled = enabled;
+    if (enabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(25);
+      } catch {
+        // Ignore on unsupported platforms
+      }
+    }
+    this.emit();
+  }
+
   private getEffectiveFineCents(): number {
     return this.state.fineTuneCents + (this.state.concertRefHz === 432 ? -32 : 0);
   }
@@ -1545,6 +1572,20 @@ export class RiyaazAudioEngine {
           this.state.activeSectionId = capSecId;
           this.state.activeLabel = capLbl;
           this.state.inGapCycle = capGap;
+          if (
+            this.state.hapticSamEnabled &&
+            capMatra === 1 &&
+            capSub === 0 &&
+            !capGap &&
+            typeof navigator !== 'undefined' &&
+            typeof navigator.vibrate === 'function'
+          ) {
+            try {
+              navigator.vibrate(28);
+            } catch {
+              // Ignore
+            }
+          }
           if (this.activeEnding) {
             this.state.pendingEnding = capPendingSnapshot;
           }

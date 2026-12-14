@@ -269,6 +269,7 @@ export interface StudioTranslations {
   nextStepBtn: string;
   stopRoutineBtn: string;
   finishRoutineToast: string;
+  hapticSamLabel: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -539,6 +540,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     nextStepBtn: 'Next Step',
     stopRoutineBtn: 'End Routine',
     finishRoutineToast: '✓ Daily Riyaaz routine complete & saved to Diary!',
+    hapticSamLabel: 'Haptic Sam',
   },
 
   kn: {
@@ -808,6 +810,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     nextStepBtn: 'ಮುಂದಿನ ಹಂತ',
     stopRoutineBtn: 'ಮುಗಿಸಿ',
     finishRoutineToast: '✓ ದೈನಂದಿನ ರಿಯಾಜ್ ಪೂರ್ಣಗೊಂಡು ಡೈರಿಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ!',
+    hapticSamLabel: 'ಸಮ್ ಕಂಪನ',
   },
 
   hi: {
@@ -1077,6 +1080,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     nextStepBtn: 'अगला चरण',
     stopRoutineBtn: 'समाप्त करें',
     finishRoutineToast: '✓ दैनिक रियाज़ पूर्ण हुआ और डायरी में सहेजा गया!',
+    hapticSamLabel: 'सम कम्पन',
   },
 };
 
