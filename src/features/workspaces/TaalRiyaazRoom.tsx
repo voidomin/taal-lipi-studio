@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Download,
   Drum,
@@ -182,6 +184,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [customEndingName, setCustomEndingName] = useState<string>('');
   const [customEndingKind, setCustomEndingKind] = useState<'tihai' | 'chakradar' | 'cadence'>('tihai');
   const [customEndingBols, setCustomEndingBols] = useState<string>('DhaDha TiTa Dha DhaDha TiTa Dha DhaDha TiTa Dha');
+  const taalStripRef = useRef<HTMLDivElement | null>(null);
 
   const prakarsForTaal = useMemo(
     () => [
@@ -448,8 +451,22 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Pill Strip of All 14+ Taals */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {/* Scrollable Pill Strip of All 14+ Taals with Left/Right Scroll Arrows */}
+        <div className="relative flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => taalStripRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+            className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              color: 'var(--text-secondary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+            aria-label="Scroll taals left"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div ref={taalStripRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 flex-1">
           {allTaals.map((taalItem) => {
             const isSel = taalItem.id === selectedTaal.id;
             return (
@@ -498,6 +515,20 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               </div>
             );
           })}
+          </div>
+          <button
+            type="button"
+            onClick={() => taalStripRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+            className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              color: 'var(--text-secondary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+            aria-label="Scroll taals right"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Inline Custom Taal Builder Drawer */}
@@ -784,9 +815,9 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             </div>
           )}
 
-          {/* Dedicated 5-Layer Isolation Strip right below the Chakra */}
+          {/* Dedicated 5-Layer Isolation Strip right below the Chakra — mobile/tablet only */}
           <div
-            className="rounded-xl p-2.5 space-y-2"
+            className="lg:hidden rounded-xl p-2.5 space-y-2"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
@@ -891,7 +922,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             const curCell = displayedTaalCells[(curMatra - 1) % displayedTaalCells.length] ?? [];
             return (
               <div
-                className="md:hidden sticky top-[88px] z-20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-sm backdrop-blur-md"
+                className="md:hidden sticky top-[104px] z-20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-sm backdrop-blur-md"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--bg-elevated) 94%, transparent)',
                   border: '1px solid var(--border-strong)',
@@ -1109,7 +1140,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                     }}
                   >
                     <Plus className="w-3 h-3" />
-                    <span>{t.addCustomFormBtn}</span>
+                    <span>{t.addCustomFormBtn.replace(/^\+\s*/, '')}</span>
                   </button>
                 )}
               </div>
@@ -1341,7 +1372,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-96 overflow-y-auto pr-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:max-h-[520px] lg:overflow-y-auto pr-0.5">
                 {filteredPrakarsForTaal.map((prakar) => {
                   const isSel = activePrakar?.id === prakar.id;
                   const meta = getPrakarLayaMeta(prakar, selectedTaal);
@@ -1463,7 +1494,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                     }}
                   >
                     <Plus className="w-3 h-3" />
-                    <span>{t.addCustomEndingBtn}</span>
+                    <span>{t.addCustomEndingBtn.replace(/^\+\s*/, '')}</span>
                   </button>
                 )}
               </div>

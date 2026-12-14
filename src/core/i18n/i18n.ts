@@ -350,7 +350,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'Sa',
 
     mixerBtn: 'Studio Sound',
-    mixerTitle: 'Accompaniment, 4-Ch Mixer & Custom Strokes',
+    mixerTitle: 'Accompaniment, 6-Ch Mixer & Custom Strokes',
     dayanChannel: 'Dayan (Treble)',
     bayanChannel: 'Bayan (Bass)',
     lehraChannel: 'Lehra (Nagma)',
@@ -510,7 +510,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     audioProfileRoom: 'Acoustic Room',
     audioProfileDry: 'Dry Earphones',
     exportWithEndingWavBtn: 'Export .WAV w/ Tihai Ending',
-    warmupDrillsHeading: 'Guru Warm-Up Bol Drills (Prectic)',
+    warmupDrillsHeading: 'Guru Warm-Up Bol Drills (Practice)',
     stageCurrentBeat: 'Now',
     stageNextBeat: 'Next Beat',
     stageCycleTrack: 'Cycle Progress',
@@ -625,12 +625,12 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'ಸ',
 
     mixerBtn: 'ಧ್ವನಿ ಮಿಕ್ಸರ್',
-    mixerTitle: 'ಲೆಹ್ರಾ ರಾಗ, ತಾನ್ಪುರ ಮತ್ತು ೪-ಚಾನೆಲ್ ಮಿಕ್ಸರ್',
+    mixerTitle: 'ಲೆಹ್ರಾ ರಾಗ, ತಾನ್ಪುರ ಮತ್ತು ೬-ಚಾನೆಲ್ ಮಿಕ್ಸರ್',
     dayanChannel: 'ದಾಯನ್ (ತಬಲಾ)',
     bayanChannel: 'ಬಾಯನ್ (ಡಗ್ಗಾ)',
     lehraChannel: 'ಲೆಹ್ರಾ (ನಗ್ಮಾ)',
     tanpuraChannel: 'ತಾನ್ಪುರ ಶ್ರುತಿ',
-    roomAcousticLabel: 'ಬೈಠಕ್ ಕೋಣೆಯ ಗूँಜ್ (Reverb)',
+    roomAcousticLabel: 'ಬೈಠಕ್ ಕೋಣೆಯ ಗುಂಜನೆ (Reverb)',
 
     speedTrainerBtn: 'ವೇಗ ವರ್ಧಕ',
     speedTrainerTitle: 'ಸ್ವಯಂಚಾಲಿತ ರಿಯಾಜ್ ವೇಗ ವರ್ಧಕ',
@@ -900,7 +900,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'सा',
 
     mixerBtn: 'ध्वनि मिक्सर',
-    mixerTitle: 'लहरा राग, तानपूरा व ४-चैनल मिक्सर',
+    mixerTitle: 'लहरा राग, तानपूरा व ६-चैनल मिक्सर',
     dayanChannel: 'दायाँ (तबला)',
     bayanChannel: 'बायाँ (डग्गा)',
     lehraChannel: 'लहरा (नग़मा)',

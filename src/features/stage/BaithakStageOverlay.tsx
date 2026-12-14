@@ -263,10 +263,10 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
       </header>
 
       {/* Main Arena: Unclipped Centered Chakra + Two-Tier Spotlight + Full Cycle Vibhag Rail */}
-      <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto py-4 max-w-6xl mx-auto w-full">
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 items-center my-auto py-2 sm:py-4 max-w-6xl mx-auto w-full">
         {/* Left: Clean Responsive Chakra (No scale-125 Overflow) */}
         <div className="lg:col-span-5 flex justify-center items-center">
-          <div className="w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[400px]">
+          <div className="w-full max-w-[205px] sm:max-w-[340px] lg:max-w-[400px]">
             <CircularTaalChakra
               taal={taal}
               cells={activeCells}
@@ -433,12 +433,10 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
                   {vibhagGroups.map((vg) => (
                     <div
                       key={vg.vibhagIdx}
-                      className="flex flex-wrap items-center gap-1 pr-2 mr-1 last:mr-0 last:pr-0"
+                      className="flex flex-wrap items-center gap-1 rounded-xl px-1.5 py-1"
                       style={{
-                        borderRight:
-                          vg.vibhagIdx < vibhagGroups.length - 1
-                            ? '1px solid #38302A'
-                            : 'none',
+                        backgroundColor: '#211C18',
+                        border: '1px solid #302923',
                       }}
                     >
                       <span
@@ -516,12 +514,16 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
               {state.isPlaying ? (
                 <>
                   <Square className="w-5 h-5 fill-current" />
-                  <span>{t.stopPlayback} (Space)</span>
+                  <span>
+                    {t.stopPlayback} <span className="hidden sm:inline">(Space)</span>
+                  </span>
                 </>
               ) : (
                 <>
                   <Play className="w-5 h-5 fill-current" />
-                  <span>{t.playTaalBtn} (Space)</span>
+                  <span>
+                    {t.playTaalBtn} <span className="hidden sm:inline">(Space)</span>
+                  </span>
                 </>
               )}
             </button>
@@ -542,9 +544,8 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
               >
                 <Flag className="w-4 h-4" />
                 <span>
-                  {state.pendingEnding?.active
-                    ? `${t.cancelEndingBtn} (E)`
-                    : `${t.endWithTihaiBtn} (E)`}
+                  {state.pendingEnding?.active ? t.cancelEndingBtn : t.endWithTihaiBtn}{' '}
+                  <span className="hidden sm:inline">(E)</span>
                 </span>
               </button>
             )}
@@ -557,7 +558,9 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
                 title="Strum Swarmandal (S)"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>♫ (S)</span>
+                <span>
+                  ♫ <span className="hidden sm:inline">(S)</span>
+                </span>
               </button>
             )}
           </div>
@@ -589,12 +592,12 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
               className={`px-3.5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider bg-[#24201C] text-[#E89B3C] border border-[#38302A] active:scale-95 ${scriptClass}`}
               title="Tap Tempo (T)"
             >
-              {t.stageTapTempo} (T)
+              {t.stageTapTempo} <span className="hidden sm:inline">(T)</span>
             </button>
           </div>
         </div>
 
-        <div className="text-[11px] text-[#8E8173] text-center">
+        <div className="hidden sm:block text-[11px] text-[#8E8173] text-center">
           Space: Play/Stop · E: Tihai→Sam · S: Strum · T: Tap Tempo · ↑/↓: ±5 BPM · Esc: Exit
         </div>
       </footer>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Clock,
@@ -33,6 +33,17 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
   const [tab, setTab] = useState<GuideModalTab>(initialTab);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const tabs: Array<{ id: GuideModalTab; label: string; icon: React.ReactNode }> = [
     { id: 'routines', label: t.dailyRoutinesHeading, icon: <Clock className="w-3.5 h-3.5" /> },
@@ -263,10 +274,10 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
                   </h3>
                   <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
                     <li>
-                      <strong>Beginner Starters:</strong> Filter by <em>Beginner</em> &amp; <em>Slow (≤75 BPM)</em> for pure <code>1× Barabar</code> step-by-step Kaydas (`48–60 BPM`) with <code>0.5× Thah</code> playback.
+                      <strong>Beginner Starters:</strong> Filter by <em>Beginner</em> &amp; <em>Slow (≤75 BPM)</em> for pure <code>1× Barabar</code> step-by-step Kaydas (<code>48–60 BPM</code>) with <code>0.5× Thah</code> playback.
                     </li>
                     <li>
-                      <strong>Guru Warm-Up Drills (Prectic):</strong> Open the collapsible Warm-Up drawer to loop hand-speed drills with a <code>21× / 108× / 1000×</code> cycle counter.
+                      <strong>Guru Warm-Up Drills (Practice):</strong> Open the collapsible Warm-Up drawer to loop hand-speed drills with a <code>21× / 108× / 1000×</code> cycle counter.
                     </li>
                     <li>
                       <strong>Lesson / Concert Setlist Queue:</strong> Tap the list icon on sidebar cards (or <em>Load Beginner Trio</em>) to play consecutive pieces cleanly in one continuous solo.

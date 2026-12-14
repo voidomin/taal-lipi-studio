@@ -154,7 +154,10 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
   // Sidebar & Calm Edit Mode State
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState<boolean>(false);
   const [taalScope, setTaalScope] = useState<'current' | 'all'>('current');
   const [formFilter, setFormFilter] = useState<FormFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
@@ -1007,110 +1010,168 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               })}
             </div>
 
-            {/* Difficulty & Favorites Filter Pills */}
-            <div className="flex flex-wrap gap-1">
-              {(
-                [
-                  { id: 'all', label: t.filterAllLevels },
-                  { id: 'foundation', label: t.filterBeginner },
-                  { id: 'intermediate', label: t.filterIntermediate },
-                  { id: 'concert', label: t.filterConcert },
-                  { id: 'favorites', label: t.filterFavoritesOnly },
-                ] as Array<{ id: LevelFilter; label: string }>
-              ).map((lv) => {
-                const active = levelFilter === lv.id;
-                return (
-                  <button
-                    key={lv.id}
-                    type="button"
-                    onClick={() => setLevelFilter(lv.id)}
-                    className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
-                    style={{
-                      backgroundColor: active
-                        ? lv.id === 'foundation'
-                          ? '#15803d'
-                          : 'var(--accent-tali)'
-                        : 'var(--bg-elevated)',
-                      color: active ? '#fff' : 'var(--text-secondary)',
-                      border: `1px solid ${active ? 'transparent' : 'var(--border-subtle)'}`,
-                    }}
-                  >
-                    {lv.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tempo Speed Chips + Lineage/Source Dropdown */}
-            <div className="space-y-1.5">
+            {/* Difficulty Filter Pills + Collapsible Secondary Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <div className="flex flex-wrap gap-1">
                 {(
                   [
-                    { id: 'all', label: t.filterAllSpeeds },
-                    { id: 'slow', label: t.filterSlowBpm },
-                    { id: 'medium', label: t.filterMediumBpm },
-                    { id: 'fast', label: t.filterFastBpm },
-                  ] as Array<{ id: SpeedFilter; label: string }>
-                ).map((sp) => {
-                  const active = speedFilter === sp.id;
+                    { id: 'all', label: t.filterAllLevels },
+                    { id: 'foundation', label: t.filterBeginner },
+                    { id: 'intermediate', label: t.filterIntermediate },
+                    { id: 'concert', label: t.filterConcert },
+                  ] as Array<{ id: LevelFilter; label: string }>
+                ).map((lv) => {
+                  const active = levelFilter === lv.id;
                   return (
                     <button
-                      key={sp.id}
+                      key={lv.id}
                       type="button"
-                      onClick={() => setSpeedFilter(sp.id)}
+                      onClick={() => setLevelFilter(lv.id)}
                       className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
                       style={{
                         backgroundColor: active
-                          ? 'var(--accent-bayan)'
+                          ? lv.id === 'foundation'
+                            ? '#15803d'
+                            : 'var(--accent-tali)'
                           : 'var(--bg-elevated)',
                         color: active ? '#fff' : 'var(--text-secondary)',
-                        border: '1px solid var(--border-subtle)',
+                        border: `1px solid ${active ? 'transparent' : 'var(--border-subtle)'}`,
                       }}
                     >
-                      {sp.label}
+                      {lv.label}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <select
-                  aria-label={t.filterAllLineages}
-                  value={lineageFilter}
-                  onChange={(e) => setLineageFilter(e.target.value as LineageFilter)}
-                  className={`flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold outline-none ${scriptClass}`}
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <option value="all">{t.filterAllLineages}</option>
-                  <option value="prarambhik">{t.filterBeginnerSource}</option>
-                  <option value="guru">{t.filterGuruSource}</option>
-                  <option value="custom">{t.filterCustomSource}</option>
-                  {GHARANAS.map((gh) => (
-                    <option key={gh} value={gh}>
-                      {GHARANA_LABELS[gh]?.[script] ?? gh}
-                    </option>
-                  ))}
-                </select>
+              <button
+                type="button"
+                onClick={() => setMoreFiltersOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold"
+                style={{
+                  backgroundColor:
+                    moreFiltersOpen ||
+                    levelFilter === 'favorites' ||
+                    speedFilter !== 'all' ||
+                    lineageFilter !== 'all'
+                      ? 'var(--accent-sam-soft)'
+                      : 'var(--bg-elevated)',
+                  color:
+                    moreFiltersOpen ||
+                    levelFilter === 'favorites' ||
+                    speedFilter !== 'all' ||
+                    lineageFilter !== 'all'
+                      ? 'var(--accent-sam)'
+                      : 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <span>Filters</span>
+                {(levelFilter === 'favorites' ||
+                  speedFilter !== 'all' ||
+                  lineageFilter !== 'all') && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                )}
+                {moreFiltersOpen ? (
+                  <ChevronUp className="w-3 h-3" />
+                ) : (
+                  <ChevronDown className="w-3 h-3" />
+                )}
+              </button>
+            </div>
 
-                {hasActiveFilters && (
+            {/* Collapsible Tempo Speed Chips + Favorites + Lineage/Source Dropdown */}
+            {(moreFiltersOpen ||
+              levelFilter === 'favorites' ||
+              speedFilter !== 'all' ||
+              lineageFilter !== 'all') && (
+              <div className="space-y-1.5 pt-1" style={{ borderTop: '1px dashed var(--border-subtle)' }}>
+                <div className="flex flex-wrap gap-1">
                   <button
                     type="button"
-                    onClick={resetAllFilters}
-                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold shrink-0 ${scriptClass}`}
+                    onClick={() =>
+                      setLevelFilter((prev) => (prev === 'favorites' ? 'all' : 'favorites'))
+                    }
+                    className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
                     style={{
-                      backgroundColor: 'var(--accent-sam-soft)',
-                      color: 'var(--accent-sam)',
+                      backgroundColor:
+                        levelFilter === 'favorites'
+                          ? 'var(--accent-tali)'
+                          : 'var(--bg-elevated)',
+                      color: levelFilter === 'favorites' ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    {t.resetFiltersBtn.split(' ')[0]}
+                    {t.filterFavoritesOnly}
                   </button>
-                )}
+                  {(
+                    [
+                      { id: 'all', label: t.filterAllSpeeds },
+                      { id: 'slow', label: t.filterSlowBpm },
+                      { id: 'medium', label: t.filterMediumBpm },
+                      { id: 'fast', label: t.filterFastBpm },
+                    ] as Array<{ id: SpeedFilter; label: string }>
+                  ).map((sp) => {
+                    const active = speedFilter === sp.id;
+                    return (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setSpeedFilter(sp.id)}
+                        className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-all ${scriptClass}`}
+                        style={{
+                          backgroundColor: active
+                            ? 'var(--accent-bayan)'
+                            : 'var(--bg-elevated)',
+                          color: active ? '#fff' : 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {sp.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label={t.filterAllLineages}
+                    value={lineageFilter}
+                    onChange={(e) => setLineageFilter(e.target.value as LineageFilter)}
+                    className={`flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold outline-none ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <option value="all">{t.filterAllLineages}</option>
+                    <option value="prarambhik">{t.filterBeginnerSource}</option>
+                    <option value="guru">{t.filterGuruSource}</option>
+                    <option value="custom">{t.filterCustomSource}</option>
+                    {GHARANAS.map((gh) => (
+                      <option key={gh} value={gh}>
+                        {GHARANA_LABELS[gh]?.[script] ?? gh}
+                      </option>
+                    ))}
+                  </select>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold shrink-0 ${scriptClass}`}
+                      style={{
+                        backgroundColor: 'var(--accent-sam-soft)',
+                        color: 'var(--accent-sam)',
+                      }}
+                    >
+                      {t.resetFiltersBtn.split(' ')[0]}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Search Input */}
             <div
@@ -1187,7 +1248,12 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                     return (
                       <div
                         key={comp.id}
-                        onClick={() => onSelectComposition(comp)}
+                        onClick={() => {
+                          onSelectComposition(comp);
+                          if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                            setSidebarOpen(false);
+                          }
+                        }}
                         className={`group flex items-start justify-between gap-2 rounded-xl p-2.5 cursor-pointer transition-all ${scriptClass}`}
                         style={{
                           backgroundColor: active
@@ -2164,14 +2230,16 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
             </div>
           )}
 
-          {/* COLLAPSIBLE GURU WARM-UP BOL DRILLS ("PRECTIC") & 108x / 1000x CYCLE COUNTER */}
-          <div
-            className="rounded-2xl overflow-hidden no-print"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          {/* COMPACT 2-COL UTILITY STRIP: GURU WARM-UP DRILLS + LESSON SETLIST QUEUE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 no-print">
+            {/* COLLAPSIBLE GURU WARM-UP BOL DRILLS & 108x / 1000x CYCLE COUNTER */}
+            <div
+              className={`rounded-2xl overflow-hidden ${warmupOpen ? 'sm:col-span-2' : ''}`}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
             <button
               type="button"
               onClick={() => setWarmupOpen((v) => !v)}
@@ -2347,23 +2415,9 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
             )}
           </div>
 
-          {(resolveCompLevel(activeComposition) === 'foundation' || activeComposition.defaultBpm <= 65) && (
-            <div
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2 no-print ${scriptClass}`}
-              style={{
-                backgroundColor: 'rgba(21, 128, 61, 0.1)',
-                border: '1px solid rgba(21, 128, 61, 0.3)',
-                color: '#15803d',
-              }}
-            >
-              <span>🌱</span>
-              <span>{t.slowRiyazGuideHint}</span>
-            </div>
-          )}
-
           {/* COLLAPSIBLE LESSON / CONCERT SETLIST QUEUE */}
           <div
-            className="rounded-2xl overflow-hidden no-print"
+            className={`rounded-2xl overflow-hidden ${setlistOpen ? 'sm:col-span-2' : ''}`}
             style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border-subtle)',
@@ -2544,7 +2598,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                             >
                               <ChevronDown className="w-3.5 h-3.5" />
                             </button>
-                            <button
+                          <button
                               type="button"
                               onClick={() => toggleInSetlist(sc.id)}
                               className="p-1 rounded"
@@ -2562,6 +2616,21 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               </div>
             )}
           </div>
+          </div>
+
+          {(resolveCompLevel(activeComposition) === 'foundation' || activeComposition.defaultBpm <= 65) && (
+            <div
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold flex items-center gap-2 no-print ${scriptClass}`}
+              style={{
+                backgroundColor: 'rgba(21, 128, 61, 0.1)',
+                border: '1px solid rgba(21, 128, 61, 0.3)',
+                color: '#15803d',
+              }}
+            >
+              <span>🌱</span>
+              <span>{t.slowRiyazGuideHint}</span>
+            </div>
+          )}
 
           {/* SECTION 1: THEME / BODY */}
           {primarySection &&

@@ -74,15 +74,15 @@ export const CircularTaalChakra: React.FC<CircularTaalChakraProps> = ({
             strokeDasharray="3 3"
           />
 
-          {/* Vibhag Sector Divider Spokes */}
+          {/* Vibhag Sector Divider Spokes (drawn cleanly inside the ring without crossing beat numbers) */}
           {matraMap
             .filter((m) => m.isVibhagStart)
             .map((m) => {
               const angle = ((m.matraNumber - 1) / M) * 2 * Math.PI - Math.PI / 2;
-              const x1 = cx + (radius - 14) * Math.cos(angle);
-              const y1 = cy + (radius - 14) * Math.sin(angle);
-              const x2 = cx + (radius + 14) * Math.cos(angle);
-              const y2 = cy + (radius + 14) * Math.sin(angle);
+              const x1 = cx + (radius - 28) * Math.cos(angle);
+              const y1 = cy + (radius - 28) * Math.sin(angle);
+              const x2 = cx + (radius - 17) * Math.cos(angle);
+              const y2 = cy + (radius - 17) * Math.sin(angle);
               return (
                 <line
                   key={`spoke-${m.matraNumber}`}
@@ -95,7 +95,8 @@ export const CircularTaalChakra: React.FC<CircularTaalChakraProps> = ({
                       ? 'var(--accent-sam)'
                       : 'var(--border-strong)'
                   }
-                  strokeWidth={m.marker?.kind === 'sam' ? 2.2 : 1.2}
+                  strokeWidth={m.marker?.kind === 'sam' ? 2.4 : 1.4}
+                  strokeLinecap="round"
                 />
               );
             })}

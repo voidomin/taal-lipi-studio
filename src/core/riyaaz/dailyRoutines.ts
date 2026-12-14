@@ -112,8 +112,8 @@ export const DAILY_RIYAAZ_ROUTINES: DailyRiyaazRoutine[] = [
         bpm: 72,
         mode: 'tabla_solo',
         titles: {
-          en: '1. Slow Prectic Warm-Up (72 BPM)',
-          kn: '೧. ನಿಧಾನ ಪ್ರೆಕ್ಟಿಕ್ ವಾರ್ಮ್-ಅಪ್ (೭೨ BPM)',
+          en: '1. Slow Practice Warm-Up (72 BPM)',
+          kn: '೧. ನಿಧಾನ ಅಭ್ಯಾಸ ವಾರ್ಮ್-ಅಪ್ (೭೨ BPM)',
           hi: '१. मंद गति हस्त-साधना वार्म-अप (७२ BPM)',
         },
         tip: {

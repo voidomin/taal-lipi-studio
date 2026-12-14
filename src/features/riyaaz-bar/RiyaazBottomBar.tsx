@@ -385,7 +385,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              {/* 6-Ch / 7-Slider Responsive Studio Selectors (1-col on mobile so labels never crush!) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   value={state.pitch}
                   onChange={(e) => onSetPitch(e.target.value as PitchName)}
@@ -959,7 +960,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                   />
                 </label>
 
-                <div className="grid grid-cols-3 gap-2">
+                {/* 6-Ch / 7-Slider Responsive Studio Selectors (1-col on mobile so labels never crush!) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div>
                     <label
                       className={`block text-[10px] mb-1 ${scriptClass}`}
@@ -1117,9 +1119,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
       )}
 
       {/* MAIN SINGLE-ROW RESPONSIVE TRANSPORT CONSOLE */}
-      <div className="max-w-[1440px] mx-auto h-[56px] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 whitespace-nowrap">
+      <div className="max-w-[1440px] mx-auto h-[56px] px-2 sm:px-4 flex items-center justify-between gap-1 sm:gap-1.5 whitespace-nowrap">
         {/* Left: Play/Stop + 1-Click Lehra Only (on Mobile) + Beat Counter */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onSetCountIn(!state.countInEnabled)}
@@ -1145,7 +1147,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
               if (state.isPlaying) onStopPlayback();
               else onPlayBaseTaal();
             }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs transition-transform active:scale-95 ${scriptClass}`}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs transition-transform active:scale-95 ${scriptClass}`}
             style={{ backgroundColor: 'var(--accent-sam)' }}
           >
             {state.isPlaying ? (
@@ -1223,7 +1225,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
           </button>
 
           <div
-            className={`px-2 py-1.5 rounded-xl flex items-center gap-1.5 text-xs ${scriptClass}`}
+            className={`${
+              state.isPlaying ? 'flex' : 'hidden sm:flex'
+            } px-1.5 sm:px-2 py-1.5 rounded-xl items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${scriptClass}`}
             style={{
               backgroundColor: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
@@ -1252,11 +1256,11 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
         </div>
 
         {/* Center: BPM Controls + Inline 5-Layer Isolation Pills (Desktop >= 1024px) */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onSetBpm(state.bpm - 5)}
-            className="px-1.5 py-1 rounded-lg text-xs font-mono-beat font-bold"
+            className="px-2 py-1.5 rounded-lg text-xs font-mono-beat font-bold min-w-[30px]"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               color: 'var(--text-secondary)',
@@ -1306,7 +1310,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
           <button
             type="button"
             onClick={() => onSetBpm(state.bpm + 5)}
-            className="px-1.5 py-1 rounded-lg text-xs font-mono-beat font-bold"
+            className="px-2 py-1.5 rounded-lg text-xs font-mono-beat font-bold min-w-[30px]"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               color: 'var(--text-secondary)',

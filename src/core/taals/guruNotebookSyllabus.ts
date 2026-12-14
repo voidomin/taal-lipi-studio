@@ -2571,7 +2571,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 21',
     targetReps: 108,
     names: {
-      en: 'Prectic 1 — DhaTi DhaGe TinNa GiNa Flow (p. 21)',
+      en: 'Practice 1 — DhaTi DhaGe TinNa GiNa Flow (p. 21)',
       kn: 'ಅಭ್ಯಾಸ ೧ — ಧಾತಿ ಧಾಗೆ ತಿನ್ನಾ ಗಿನಾ (ಪುಟ ೨೧)',
       hi: 'अभ्यास १ — धाति धागे तिन्ना गिना (पृष्ठ २१)',
     },
@@ -2590,7 +2590,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 27',
     targetReps: 108,
     names: {
-      en: 'Prectic 2 — DhaTraKa DhiTiTa GiNa Drill (p. 27)',
+      en: 'Practice 2 — DhaTraKa DhiTiTa GiNa Drill (p. 27)',
       kn: 'ಅಭ್ಯಾಸ ೨ — ಧಾತ್ರಕ ಧಿತಿಟ ಗಿನಾ (ಪುಟ ೨೭)',
       hi: 'अभ्यास २ — धात्रक धितिट गिना (पृष्ठ २७)',
     },
@@ -2609,7 +2609,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 35',
     targetReps: 1000,
     names: {
-      en: 'Prectic 3 — TiRaKiTaTaKa Rela Roll (p. 35)',
+      en: 'Practice 3 — TiRaKiTaTaKa Rela Roll (p. 35)',
       kn: 'ಅಭ್ಯಾಸ ೩ — ತಿರಕಿಟತಕ ರೇಲಾ ಉರುಳಿಕೆ (ಪುಟ ೩೫)',
       hi: 'अभ्यास ३ — तिरकिटतक रेला प्रवाही अभ्यास (पृष्ठ ३५)',
     },
@@ -2628,7 +2628,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 39',
     targetReps: 108,
     names: {
-      en: 'Prectic 4 — DhaGe NaDha TiRaKiTa Sprint (p. 39)',
+      en: 'Practice 4 — DhaGe NaDha TiRaKiTa Sprint (p. 39)',
       kn: 'ಅಭ್ಯಾಸ ೪ — ಧಾಗೆ ನಾಧಾ ತಿರಕಿಟ (ಪುಟ ೩೯)',
       hi: 'अभ्यास ४ — धागे नाधा तिरकिट (पृष्ठ ३९)',
     },
@@ -2647,7 +2647,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 45',
     targetReps: 108,
     names: {
-      en: 'Prectic 5 — 7-Column Finger Articulation (p. 45)',
+      en: 'Practice 5 — 7-Column Finger Articulation (p. 45)',
       kn: 'ಅಭ್ಯಾಸ ೫ — ೭-ಕಾಲಮ್ ಬೆರಳುಗಳ ಅಭ್ಯಾಸ (ಪುಟ ೪೫)',
       hi: 'अभ्यास ५ — ७-स्तंभ अँगुली साधना (पृष्ठ ४५)',
     },
@@ -2666,7 +2666,7 @@ export const NOTEBOOK_WARMUP_DRILLS: WarmUpDrillPreset[] = [
     pageRef: 'p. 60',
     targetReps: 21,
     names: {
-      en: 'Prectic 6 — Kat-TiTa & GaDiGaNa Power Drill (p. 60)',
+      en: 'Practice 6 — Kat-TiTa & GaDiGaNa Power Drill (p. 60)',
       kn: 'ಅಭ್ಯಾಸ ೬ — ಕತ್-ತಿಟ ಮತ್ತು ಗದಿಗನ ಅಭ್ಯಾಸ (ಪುಟ ೬೦)',
       hi: 'अभ्यास ६ — कत्-तिट व गदिगन शक्ति अभ्यास (पृष्ठ ६०)',
     },
