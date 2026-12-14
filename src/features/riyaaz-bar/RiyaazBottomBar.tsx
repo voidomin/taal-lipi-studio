@@ -701,6 +701,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                           [
                             { id: 'acoustic_room', label: t.audioProfileRoom },
                             { id: 'dry_earphones', label: t.audioProfileDry },
+                            { id: 'phone_speaker', label: t.audioProfilePhone },
                           ] as const
                         ).map((prof) => {
                           const active = state.audioProfile === prof.id;

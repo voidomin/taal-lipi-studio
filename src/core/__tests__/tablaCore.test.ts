@@ -517,6 +517,7 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
       expect(UI_STRINGS[lang].hapticSamLabel.length).toBeGreaterThan(2);
       expect(UI_STRINGS[lang].setlistHeading.length).toBeGreaterThan(2);
       expect(UI_STRINGS[lang].playSetlistBtn.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].audioProfilePhone.length).toBeGreaterThan(2);
     }
 
     expect(DAILY_RIYAAZ_ROUTINES).toHaveLength(4);

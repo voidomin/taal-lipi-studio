@@ -3,6 +3,7 @@ import { getFineTunedPitchHz, PitchName, TanpuraTuning } from './tanpuraDrone';
 export interface SampleZoneEntry {
   file: string;
   naturalHz?: number; // Measured fundamental/dominant pitch for tuned Dayan strokes
+  rmsTrim?: number;   // Per-take loudness leveling factor (keeps Bayan hits even on phone speakers)
 }
 
 /**
@@ -51,14 +52,14 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'tta_3.wav' },
   ],
   ge: [
-    { file: 'ge_1.wav' },
-    { file: 'ge_2.wav' },
-    { file: 'ge_3.wav' },
-    { file: 'ge_4.wav' },
+    { file: 'ge_1.wav', rmsTrim: 0.78 },
+    { file: 'ge_2.wav', rmsTrim: 1.04 },
+    { file: 'ge_3.wav', rmsTrim: 0.90 },
+    { file: 'ge_4.wav', rmsTrim: 0.94 },
   ],
   ga: [
-    { file: 'ga_1.wav' },
-    { file: 'ga_2.wav' },
+    { file: 'ga_1.wav', rmsTrim: 0.88 },
+    { file: 'ga_2.wav', rmsTrim: 0.90 },
   ],
   ke: [
     { file: 'ke_1.wav' },
@@ -197,7 +198,7 @@ export class RealTablaSampleBank {
     category: SampleStrokeCategory,
     pitch: PitchName,
     fineTuneCents = 0
-  ): { buffer: AudioBuffer; detuneCents: number } | null {
+  ): { buffer: AudioBuffer; detuneCents: number; gainTrim?: number } | null {
     // Prefer user-imported custom stroke sample if configured!
     const customBuf = this.customBuffers.get(category);
     if (customBuf) {
@@ -254,7 +255,7 @@ export class RealTablaSampleBank {
     // so Te/Ra/Tta always feel tuned to the same physical Dayan drum!
     let detuneCents = ((rr % 3) - 1) * 8;
     if (category === 'ge') {
-      detuneCents = ((rr % 4) - 1.5) * 22;
+      detuneCents = ((rr % 4) - 1.5) * 9;
     } else if (category === 'ti' || category === 'ra' || category === 'tta') {
       const refCsHz = 277.18;
       const baseSaMid = getFineTunedPitchHz(pitch, fineTuneCents) * 2;
@@ -264,6 +265,6 @@ export class RealTablaSampleBank {
       detuneCents = semiOffset * 0.35 + ((rr % 3) - 1) * 7;
     }
 
-    return { buffer, detuneCents };
+    return { buffer, detuneCents, gainTrim: chosen.rmsTrim ?? 1.0 };
   }
 }

@@ -1604,7 +1604,9 @@ export const App: React.FC = () => {
           showToast(
             prof === 'dry_earphones'
               ? '✓ Dry Earphones Profile'
-              : '✓ Acoustic Room Profile'
+              : prof === 'phone_speaker'
+                ? '✓ Phone Speaker Profile (Balanced Bayan)'
+                : '✓ Acoustic Room Profile'
           );
         }}
         onSetHapticSam={(en) => {

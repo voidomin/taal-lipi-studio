@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { BookOpen, Clock, HelpCircle, Keyboard, Play, Sparkles, X } from 'lucide-react';
+import {
+  BookOpen,
+  Clock,
+  Headphones,
+  HelpCircle,
+  Keyboard,
+  Play,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { UI_STRINGS } from '../../core/i18n/i18n';
 import { DAILY_RIYAAZ_ROUTINES, DailyRiyaazRoutine } from '../../core/riyaaz/dailyRoutines';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
@@ -27,9 +36,9 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
 
   const tabs: Array<{ id: GuideModalTab; label: string; icon: React.ReactNode }> = [
     { id: 'routines', label: t.dailyRoutinesHeading, icon: <Clock className="w-3.5 h-3.5" /> },
-    { id: 'workflows', label: 'How to Practice', icon: <BookOpen className="w-3.5 h-3.5" /> },
-    { id: 'legend', label: 'Colors & Nikas', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'shortcuts', label: 'Shortcuts', icon: <Keyboard className="w-3.5 h-3.5" /> },
+    { id: 'workflows', label: 'Complete Studio Guide', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'legend', label: 'Colors, Nikas & Audio', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'shortcuts', label: 'Shortcuts & Export', icon: <Keyboard className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -107,7 +116,7 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
           {tab === 'routines' && (
             <div className="space-y-3">
               <p className={scriptClass} style={{ color: 'var(--text-secondary)' }}>
-                Pick a structured daily practice session. Each step automatically configures the Taal, BPM, and Tabla/Lehra/Tanpura layers with a live timer and logs into your Diary.
+                Pick a structured daily practice session. Each step automatically configures the Taal, BPM, and Tabla/Lehra/Tanpura layers with a live timer, advances hands-free, and saves your total practice time into your Diary.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -136,20 +145,33 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
                             ? 'Vocal'
                             : routine.targetRole === 'tabla'
                               ? 'Tabla'
-                              : 'Both'} · {routine.totalMinutes}m
+                              : 'Both'}{' '}
+                          · {routine.totalMinutes}m
                         </span>
-                        <span className="text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                        <span
+                          className="text-[10.5px] font-semibold"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
                           {routine.steps.length} steps
                         </span>
                       </div>
 
-                      <h3 className={`text-sm font-bold ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                      <h3
+                        className={`text-sm font-bold ${scriptClass}`}
+                        style={{ color: 'var(--text-primary)' }}
+                      >
                         {routine.names[script]}
                       </h3>
-                      <p className={`text-[11px] leading-relaxed ${scriptClass}`} style={{ color: 'var(--text-secondary)' }}>
+                      <p
+                        className={`text-[11px] leading-relaxed ${scriptClass}`}
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
                         {routine.descriptions[script]}
                       </p>
-                      <ul className="space-y-0.5 pt-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                      <ul
+                        className="space-y-0.5 pt-1 text-[10.5px]"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
                         {routine.steps.map((st) => (
                           <li key={st.id} className={`truncate ${scriptClass}`}>
                             • {st.titles[script]}
@@ -177,41 +199,109 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
           )}
 
           {tab === 'workflows' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div
-                className="rounded-xl p-3.5 space-y-2"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <h3 className="font-bold text-sm" style={{ color: 'var(--accent-sam)' }}>
-                  Tabla Riyaaz Flow
-                </h3>
-                <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
-                  <li><strong>1. Taal &amp; Riyaaz:</strong> Select any Taal (e.g. Teentaal, Rupak) and a Vilambit/Madhya/Drut Prakar. Toggle <em>Next Sam</em> to switch seamlessly at Sam.</li>
-                  <li><strong>2. Bandish Studio:</strong> Filter by <em>Beginner</em> &amp; <em>Slow (≤75 BPM)</em> to learn 1× Barabar Kaydas, practice Paltas, and trigger <em>Auto-Generate Paltas</em>.</li>
-                  <li><strong>3. Resolve cleanly:</strong> Tap <em>End w/ Tihai → Sam</em> to finish any cycle right on Beat 1 (Sam).</li>
-                  <li><strong>4. Baithak Stage Mode:</strong> Press <strong>F</strong> (or expand icon) for 5-foot floor-level reading.</li>
-                </ol>
-              </div>
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className="rounded-xl p-3.5 space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <h3 className="font-bold text-sm" style={{ color: 'var(--accent-sam)' }}>
+                    1. Tabla &amp; Laya Practice (Taal Room)
+                  </h3>
+                  <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
+                    <li>
+                      <strong>Laya-Filtered Prakars:</strong> Pick any of 15 Taals and filter forms by <em>Vilambit</em>, <em>Madhya</em>, <em>Drut</em>, <em>Ati-Drut (300+)</em>, or <em>Bhajan/Laggi</em>.
+                    </li>
+                    <li>
+                      <strong>Next Sam Transitions:</strong> Keep <em>Switch: Next Sam</em> active to queue another Theka variation smoothly so it swaps cleanly on Beat 1 (<code>Sam</code>).
+                    </li>
+                    <li>
+                      <strong>End w/ Tihai → Sam:</strong> Pick any Tihai/Chakradar ending card and click <em>End w/ Tihai → Sam</em> to conclude automatically on Sam.
+                    </li>
+                    <li>
+                      <strong>5-Layer Mixing:</strong> Independently toggle Tabla, Lehra, Tanpura, Claps, and Padhant — or hit <em>Play Lehra Only</em> when practicing solo on your physical Tabla.
+                    </li>
+                  </ol>
+                </div>
 
-              <div
-                className="rounded-xl p-3.5 space-y-2"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <h3 className="font-bold text-sm" style={{ color: 'var(--accent-bayan)' }}>
-                  Vocalist / Singer Flow
-                </h3>
-                <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
-                  <li>Switch top-left mode toggle to <strong>Vocal</strong>.</li>
-                  <li>Use <strong>Shruti Box Only</strong> for quiet Kharaj practice with Dual Tanpura, or <strong>440 Hz | 432 Hz</strong> concert pitch.</li>
-                  <li>Tap any Swara key (<em>Mandra / Madhya / Taar</em>) or start a <strong>Guided Raga Alankar Loop</strong> in your selected Raga.</li>
-                  <li>Enable <strong>Start Pitch Mic</strong> to watch real-time ±50¢ Swara stability.</li>
-                </ol>
+                <div
+                  className="rounded-xl p-3.5 space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <h3 className="font-bold text-sm" style={{ color: 'var(--accent-bayan)' }}>
+                    2. Vocalist / Singer Stage
+                  </h3>
+                  <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
+                    <li>Switch the top-left mode toggle to <strong>Vocal</strong>.</li>
+                    <li>
+                      <strong>Shruti Box Only:</strong> Mute Tabla completely while keeping Dual Acoustic Tanpura active for peaceful Kharaj practice. Switch <code>440 Hz | 432 Hz</code> anytime.
+                    </li>
+                    <li>
+                      <strong>Playable Swara Pad &amp; Alankars:</strong> Choose <em>Mandra / Madhya / Taar</em>, tap any of the 12 Swara tiles (gold dot = in selected Raga), or run the 5 <strong>Guided Alankar Loops</strong> synced to BPM.
+                    </li>
+                    <li>
+                      <strong>Live Pitch Mic:</strong> Start the Pitch Monitor to verify exact <code>±0¢</code> intonation stability in real time.
+                    </li>
+                  </ol>
+                </div>
+
+                <div
+                  className="rounded-xl p-3.5 space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <h3 className="font-bold text-sm" style={{ color: 'var(--accent-tali)' }}>
+                    3. Bandish Studio, Paltas &amp; Setlists
+                  </h3>
+                  <ol className="space-y-1.5 list-decimal pl-4" style={{ color: 'var(--text-secondary)' }}>
+                    <li>
+                      <strong>Beginner Starters:</strong> Filter by <em>Beginner</em> &amp; <em>Slow (≤75 BPM)</em> for pure <code>1× Barabar</code> step-by-step Kaydas (`48–60 BPM`) with <code>0.5× Thah</code> playback.
+                    </li>
+                    <li>
+                      <strong>Guru Warm-Up Drills (Prectic):</strong> Open the collapsible Warm-Up drawer to loop hand-speed drills with a <code>21× / 108× / 1000×</code> cycle counter.
+                    </li>
+                    <li>
+                      <strong>Lesson / Concert Setlist Queue:</strong> Tap the list icon on sidebar cards (or <em>Load Beginner Trio</em>) to play consecutive pieces cleanly in one continuous solo.
+                    </li>
+                    <li>
+                      <strong>Edit &amp; Auto-Paltas:</strong> Toggle <em>Edit Mode</em> to type phonetic English/Kannada/Hindi bols, mirror Bhari→Khali, or auto-generate grammatical Paltas &amp; Tihais.
+                    </li>
+                  </ol>
+                </div>
+
+                <div
+                  className="rounded-xl p-3.5 space-y-2"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <h3 className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+                    4. Tools, Coach &amp; Notebook Archive
+                  </h3>
+                  <ul className="space-y-1.5 list-disc pl-4" style={{ color: 'var(--text-secondary)' }}>
+                    <li>
+                      <strong>Tihai Calculator:</strong> Compute exact Damdar, Bedam, 3×3 Chakradar, and Kamaali Chakradar math starting from any Matra.
+                    </li>
+                    <li>
+                      <strong>Dayan Pitch Tuner &amp; Match-My-Tabla:</strong> Strike open <em>Na</em> on your Tabla to match the app pitch (or use Syahi/Gatta strike guidance to tune cleanly).
+                    </li>
+                    <li>
+                      <strong>Mic Laya Coach &amp; Custom WAVs:</strong> Measure millisecond timing accuracy against Lehra, record takes, or swap individual studio strokes with your own drum recordings.
+                    </li>
+                    <li>
+                      <strong>Notebook OCR &amp; Full Backups:</strong> Scan handwritten notes via photo/PDF, or export/restore all compositions, Custom Taals, Prakars, Endings &amp; Diary logs via <code>.json</code>.
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
           )}
@@ -271,7 +361,10 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
                 }}
               >
                 <div className="font-bold">Fingering / Nikas Code Key</div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
                   <div><strong>G+1</strong>: Bayan Ge + Index</div>
                   <div><strong>1(K)</strong>: Index on Kinar rim</div>
                   <div><strong>1(M)</strong>: Index on Maidan</div>
@@ -282,41 +375,84 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
                   <div><strong>S / —</strong>: Avagraha breath rest</div>
                 </div>
               </div>
+
+              <div
+                className="rounded-xl p-3.5 space-y-1.5"
+                style={{
+                  backgroundColor: 'var(--accent-tali-soft)',
+                  border: '1px solid var(--accent-tali)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--accent-tali)' }}>
+                  <Headphones className="w-4 h-4" />
+                  <span>Audio Profiles &amp; Samsung / Android Speaker Tip</span>
+                </div>
+                <ul className="space-y-1 list-disc pl-4 text-[11px]" style={{ color: 'var(--text-primary)' }}>
+                  <li>
+                    <strong>Phone Speaker Profile</strong> (Studio Sound → <em>Phone Speaker</em>): Trims sub-68 Hz rumble, adds warm 215 Hz Bayan harmonic presence, levels consecutive <code>Ge</code> strokes, and centers bass evenly across small phone speakers.
+                  </li>
+                  <li>
+                    <strong>Dry Earphones Profile</strong>: Ideal for studio headphones/IEMs — tight minimal reverb so fast <code>TiRaKiTa</code> &amp; closed strokes stay razor-sharp.
+                  </li>
+                  <li>
+                    <strong>Samsung Galaxy Phones:</strong> If using built-in phone speakers, keep <strong>Dolby Atmos OFF</strong> in Android Quick Settings to avoid heavy system bass pumping.
+                  </li>
+                </ul>
+              </div>
             </div>
           )}
 
           {tab === 'shortcuts' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {[
-                { key: 'Space', desc: 'Play / Stop Tabla & Accompaniment' },
-                { key: 'F', desc: 'Open / Close Full-Screen Baithak Stage Mode' },
-                { key: 'E', desc: 'Arm / Cancel End w/ Tihai → Sam (Stage Mode)' },
-                { key: 'S', desc: 'Strum Raga Swarmandal Harp (Stage Mode)' },
-                { key: 'T', desc: 'Tap Tempo directly in Stage Mode' },
-                { key: '↑ / ↓', desc: 'Adjust ±5 BPM in Stage Mode' },
-                { key: 'Alt + 1 / 2 / 3', desc: 'Switch Script: English / ಕನ್ನಡ / देवनागरी' },
-                { key: 'Cmd/Ctrl + Z', desc: 'Undo / Redo Bandish Composition Edits' },
-              ].map((sc) => (
-                <div
-                  key={sc.key}
-                  className="rounded-xl px-3 py-2 flex items-center justify-between gap-2"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <span style={{ color: 'var(--text-secondary)' }}>{sc.desc}</span>
-                  <kbd
-                    className="px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0"
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {[
+                  { key: 'Space', desc: 'Play / Stop Tabla & Accompaniment' },
+                  { key: 'F', desc: 'Open / Close Full-Screen Baithak Stage Mode' },
+                  { key: 'E', desc: 'Arm / Cancel End w/ Tihai → Sam (Stage Mode)' },
+                  { key: 'S', desc: 'Strum Raga Swarmandal Harp (Stage Mode)' },
+                  { key: 'T', desc: 'Tap Tempo directly in Stage Mode' },
+                  { key: '↑ / ↓', desc: 'Adjust ±5 BPM in Stage Mode' },
+                  { key: 'Alt + 1 / 2 / 3', desc: 'Switch Script: English / ಕನ್ನಡ / देवनागरी' },
+                  { key: 'Cmd/Ctrl + Z', desc: 'Undo / Redo Bandish Composition Edits' },
+                ].map((sc) => (
+                  <div
+                    key={sc.key}
+                    className="rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                     style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-strong)',
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    {sc.key}
-                  </kbd>
+                    <span style={{ color: 'var(--text-secondary)' }}>{sc.desc}</span>
+                    <kbd
+                      className="px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-strong)',
+                      }}
+                    >
+                      {sc.key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                className="rounded-xl p-3 space-y-1 text-[11px]"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <div className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                  Offline Use, Exports &amp; Sharing
                 </div>
-              ))}
+                <p>
+                  • Works 100% offline in Android APK or installed PWA (with automatic <strong>Screen Wake Lock</strong> while playing).{' '}
+                  • Export loop tracks or complete Tihai-resolved accompaniments as <strong>.WAV</strong>, print multi-script notation booklets as <strong>PDF</strong>, or copy compact shareable Bandish links.
+                </p>
+              </div>
             </div>
           )}
         </div>

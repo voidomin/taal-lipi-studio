@@ -66,7 +66,7 @@ export interface PendingEndingState {
   keepTanpura: boolean;
 }
 
-export type AudioRoomProfile = 'acoustic_room' | 'dry_earphones';
+export type AudioRoomProfile = 'acoustic_room' | 'dry_earphones' | 'phone_speaker';
 
 export interface PendingTransitionState {
   label: string;
@@ -138,6 +138,10 @@ export class RiyaazAudioEngine {
   private dayanClosedBus: GainNode | null = null;
   private bayanOpenReverbSend: GainNode | null = null;
   private bayanClosedBus: GainNode | null = null;
+  private bayanSubHp: BiquadFilterNode | null = null;
+  private bayanHarmonicWarmth: BiquadFilterNode | null = null;
+  private bayanTrimGain: GainNode | null = null;
+  private bayanTruePan: StereoPannerNode | null = null;
   private lehraBus: GainNode | null = null;
   private tanpuraPanner: StereoPannerNode | null = null;
 
@@ -214,7 +218,10 @@ export class RiyaazAudioEngine {
     pitch: 'C#',
     fineTuneCents: 0,
     concertRefHz: 440,
-    audioProfile: 'acoustic_room',
+    audioProfile:
+      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+        ? 'phone_speaker'
+        : 'acoustic_room',
     tanpuraOn: false,
     tanpuraTuning: 'PA',
     tanpuraSpeed: 'medium',
@@ -298,7 +305,11 @@ export class RiyaazAudioEngine {
       if (p.concertRefHz === 440 || p.concertRefHz === 432) {
         this.state.concertRefHz = p.concertRefHz;
       }
-      if (p.audioProfile === 'acoustic_room' || p.audioProfile === 'dry_earphones') {
+      if (
+        p.audioProfile === 'acoustic_room' ||
+        p.audioProfile === 'dry_earphones' ||
+        p.audioProfile === 'phone_speaker'
+      ) {
         this.state.audioProfile = p.audioProfile;
       }
       if (typeof p.hapticSamEnabled === 'boolean') {
@@ -386,10 +397,11 @@ export class RiyaazAudioEngine {
 
       // Master stage glue compressor/limiter so Tabla + Lehra + Tanpura never clip or mask
       const isDry = this.state.audioProfile === 'dry_earphones';
+      const isPhone = this.state.audioProfile === 'phone_speaker';
       this.masterCompressor = this.ctx.createDynamicsCompressor();
-      this.masterCompressor.threshold.value = isDry ? -13 : -7;
+      this.masterCompressor.threshold.value = isDry ? -13 : isPhone ? -10 : -7;
       this.masterCompressor.knee.value = 12;
-      this.masterCompressor.ratio.value = isDry ? 3.5 : 2.6;
+      this.masterCompressor.ratio.value = isDry ? 3.5 : isPhone ? 2.2 : 2.6;
       this.masterCompressor.attack.value = 0.004;
       this.masterCompressor.release.value = 0.18;
       this.masterCompressor.connect(this.ctx.destination);
@@ -400,7 +412,13 @@ export class RiyaazAudioEngine {
 
       this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
       this.dryBus.gain.value = 0.96;
-      this.wetBus.gain.value = this.state.roomReverbOn ? (isDry ? 0.04 : 0.18) : 0.0;
+      this.wetBus.gain.value = this.state.roomReverbOn
+        ? isDry
+          ? 0.04
+          : isPhone
+            ? 0.07
+            : 0.18
+        : 0.0;
 
       // High-pass the room reverb return at 260 Hz so Bayan bass & closed strokes never turn muddy!
       const reverbHp = this.ctx.createBiquadFilter();
@@ -451,22 +469,43 @@ export class RiyaazAudioEngine {
       const dayanOpenInput = dayanEq;
       this.dayanPanner = dayanOpenInput as unknown as StereoPannerNode;
 
+      const bayanSubHp = this.ctx.createBiquadFilter();
+      bayanSubHp.type = 'highpass';
+      bayanSubHp.frequency.value = isPhone ? 68 : 28;
+      bayanSubHp.Q.value = 0.7;
+      this.bayanSubHp = bayanSubHp;
+
+      const bayanHarmonicWarmth = this.ctx.createBiquadFilter();
+      bayanHarmonicWarmth.type = 'peaking';
+      bayanHarmonicWarmth.frequency.value = 215;
+      bayanHarmonicWarmth.Q.value = 1.0;
+      bayanHarmonicWarmth.gain.value = isPhone ? 4.8 : 0.0;
+      this.bayanHarmonicWarmth = bayanHarmonicWarmth;
+
       const bayanOpenEq = this.ctx.createBiquadFilter();
       bayanOpenEq.type = 'peaking';
       bayanOpenEq.frequency.value = 880;
       bayanOpenEq.Q.value = 1.2;
       bayanOpenEq.gain.value = 1.4;
 
+      const bayanTrimGain = this.ctx.createGain();
+      bayanTrimGain.gain.value = isPhone ? 0.82 : 1.0;
+      this.bayanTrimGain = bayanTrimGain;
+
       const bayanPanNode = this.ctx.createStereoPanner();
-      bayanPanNode.pan.value = -0.08;
+      bayanPanNode.pan.value = isPhone ? 0.0 : -0.08;
+      this.bayanTruePan = bayanPanNode;
       this.bayanOpenReverbSend = this.ctx.createGain();
       this.bayanOpenReverbSend.gain.value = 0.65;
 
-      bayanOpenEq.connect(bayanPanNode);
+      bayanSubHp.connect(bayanHarmonicWarmth);
+      bayanHarmonicWarmth.connect(bayanOpenEq);
+      bayanOpenEq.connect(bayanTrimGain);
+      bayanTrimGain.connect(bayanPanNode);
       bayanPanNode.connect(this.dryBus);
       bayanPanNode.connect(this.bayanOpenReverbSend);
       this.bayanOpenReverbSend.connect(this.convolver);
-      this.bayanPanner = bayanOpenEq as unknown as StereoPannerNode;
+      this.bayanPanner = bayanSubHp as unknown as StereoPannerNode;
 
       // Dedicated dry flat-palm bus for Bayan closed strokes (Ke, Ka, Ki, Kat)
       this.bayanClosedBus = this.ctx.createGain();
@@ -1078,14 +1117,28 @@ export class RiyaazAudioEngine {
   public setAudioProfile(profile: AudioRoomProfile) {
     this.state.audioProfile = profile;
     const isDry = profile === 'dry_earphones';
+    const isPhone = profile === 'phone_speaker';
     this.state.roomReverbOn = !isDry;
     if (this.ctx) {
+      const now = this.ctx.currentTime;
       if (this.wetBus) {
-        this.wetBus.gain.setTargetAtTime(isDry ? 0.04 : 0.18, this.ctx.currentTime, 0.04);
+        this.wetBus.gain.setTargetAtTime(isDry ? 0.04 : isPhone ? 0.07 : 0.18, now, 0.04);
       }
       if (this.masterCompressor) {
-        this.masterCompressor.threshold.setValueAtTime(isDry ? -13 : -7, this.ctx.currentTime);
-        this.masterCompressor.ratio.setValueAtTime(isDry ? 3.5 : 2.6, this.ctx.currentTime);
+        this.masterCompressor.threshold.setValueAtTime(isDry ? -13 : isPhone ? -10 : -7, now);
+        this.masterCompressor.ratio.setValueAtTime(isDry ? 3.5 : isPhone ? 2.2 : 2.6, now);
+      }
+      if (this.bayanSubHp) {
+        this.bayanSubHp.frequency.setTargetAtTime(isPhone ? 68 : 28, now, 0.04);
+      }
+      if (this.bayanHarmonicWarmth) {
+        this.bayanHarmonicWarmth.gain.setTargetAtTime(isPhone ? 4.8 : 0.0, now, 0.04);
+      }
+      if (this.bayanTrimGain) {
+        this.bayanTrimGain.gain.setTargetAtTime(isPhone ? 0.82 : 1.0, now, 0.04);
+      }
+      if (this.bayanTruePan) {
+        this.bayanTruePan.pan.setTargetAtTime(isPhone ? 0.0 : -0.08, now, 0.04);
       }
     }
     this.emit();
@@ -2156,8 +2209,9 @@ export class RiyaazAudioEngine {
       );
     }
 
+    const effectiveGain = picked?.gainTrim ? gainVal * picked.gainTrim : gainVal;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(Math.min(1.3, gainVal), time);
+    g.gain.setValueAtTime(Math.min(1.3, effectiveGain), time);
 
     // Ati-Drut Anti-Mud Tail Shaping (240–420 BPM): gently damp bass/open ring before the next fast beat
     if (isAtiDrut && (chokeGroup === 'bayan_open' || chokeGroup === 'dayan_open')) {

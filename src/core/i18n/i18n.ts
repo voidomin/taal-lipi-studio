@@ -274,6 +274,7 @@ export interface StudioTranslations {
   playSetlistBtn: string;
   loadStarterSetBtn: string;
   addToSetlistTitle: string;
+  audioProfilePhone: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -549,6 +550,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     playSetlistBtn: 'Play Setlist',
     loadStarterSetBtn: 'Load Beginner Trio (#1→#3)',
     addToSetlistTitle: 'Add / Remove from Setlist',
+    audioProfilePhone: 'Phone Speaker',
   },
 
   kn: {
@@ -823,6 +825,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     playSetlistBtn: 'ಸೆಟ್‌ಲಿಸ್ಟ್ ನುಡಿಸಿ',
     loadStarterSetBtn: 'ಪ್ರಾರಂಭಿಕ ತ್ರಯ (#೧→#೩) ಲೋಡ್ ಮಾಡಿ',
     addToSetlistTitle: 'ಸೆಟ್‌ಲಿಸ್ಟ್‌ಗೆ ಸೇರಿಸಿ / ತೆಗೆಯಿರಿ',
+    audioProfilePhone: 'ಫೋನ್ ಸ್ಪೀಕರ್',
   },
 
   hi: {
@@ -1097,6 +1100,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     playSetlistBtn: 'सेटलिस्ट चलाएँ',
     loadStarterSetBtn: 'प्रारंभिक त्रयी (#१→#३) लोड करें',
     addToSetlistTitle: 'सेटलिस्ट में जोड़ें / हटाएँ',
+    audioProfilePhone: 'फ़ोन स्पीकर',
   },
 };
 
