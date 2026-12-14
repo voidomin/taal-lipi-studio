@@ -48,6 +48,7 @@ export interface SoloQueueItem {
   sectionId: string | null;
   compId?: string;
   taal?: TaalDefinition;
+  bpm?: number;
   label: string;
   cells: string[][];
 }
@@ -319,6 +320,33 @@ export class RiyaazAudioEngine {
     } catch {
       // Ignore corrupt localStorage JSON
     }
+  }
+
+  public reloadSavedPrefs() {
+    this.restoreSavedPrefs();
+    if (this.ctx) {
+      const effCents = this.getEffectiveFineCents();
+      this.tanpura.setPitch(this.state.pitch, effCents);
+      this.tanpura.setTuning(this.state.tanpuraTuning);
+      this.tanpura.setSpeed(this.state.tanpuraSpeed);
+      this.tanpura.setDualEnabled(this.state.dualTanpuraEnabled);
+      this.tanpura.setVolume(this.state.tanpuraVolume);
+      if (this.wetBus) {
+        this.wetBus.gain.setTargetAtTime(
+          this.state.roomReverbOn ? 0.18 : 0.0,
+          this.ctx.currentTime,
+          0.04
+        );
+      }
+      if (this.lehraBus) {
+        this.lehraBus.gain.setTargetAtTime(
+          this.state.lehraVolume * 1.05,
+          this.ctx.currentTime,
+          0.03
+        );
+      }
+    }
+    this.emit();
   }
 
   private persistSavedPrefs() {
@@ -887,12 +915,14 @@ export class RiyaazAudioEngine {
     includeOpeningTheka: boolean
   ): SoloQueueItem[] {
     const queue: SoloQueueItem[] = [];
+    const compBpm = Math.max(12, Math.min(420, comp.defaultBpm || this.state.bpm));
     if (includeOpeningTheka) {
       queue.push({
         id: `solo-${comp.id}-intro-theka`,
         sectionId: null,
         compId: comp.id,
         taal,
+        bpm: compBpm,
         label: `${taal.name} — Opening Theka`,
         cells: taal.theka.map((c) => [...c]),
       });
@@ -912,6 +942,7 @@ export class RiyaazAudioEngine {
           sectionId: kaydaSec.id,
           compId: comp.id,
           taal,
+          bpm: compBpm,
           label: `${comp.title} · ${kaydaSec.title} (Barabar / Thah)`,
           cells: thahCells,
         });
@@ -922,6 +953,7 @@ export class RiyaazAudioEngine {
         sectionId: kaydaSec.id,
         compId: comp.id,
         taal,
+        bpm: compBpm,
         label: `${comp.title} · ${kaydaSec.title}`,
         cells: kaydaSec.cells.map((c) => [...c]),
       });
@@ -935,6 +967,7 @@ export class RiyaazAudioEngine {
           sectionId: palta.id,
           compId: comp.id,
           taal,
+          bpm: compBpm,
           label: `${comp.title} · ${palta.title}`,
           cells: palta.cells.map((c) => [...c]),
         });
@@ -954,6 +987,7 @@ export class RiyaazAudioEngine {
         sectionId: tihaiSec.id,
         compId: comp.id,
         taal,
+        bpm: compBpm,
         label: `${comp.title} · ${tihaiSec.title}`,
         cells: tCells,
       });
@@ -1434,6 +1468,25 @@ export class RiyaazAudioEngine {
     const lookaheadSec = 0.13;
 
     while (this.nextMatraTime < this.ctx.currentTime + lookaheadSec) {
+      if (this.state.mode === 'solo_sequence' && this.soloCellCursor === 0) {
+        const nextSoloItem = this.soloQueue[this.soloQueueIdx];
+        if (nextSoloItem?.taal && this.taal.id !== nextSoloItem.taal.id) {
+          this.taal = nextSoloItem.taal;
+        }
+        if (
+          nextSoloItem?.compId &&
+          nextSoloItem.compId !== this.activeCompIdForLog &&
+          typeof nextSoloItem.bpm === 'number' &&
+          !this.state.speedTrainer.enabled
+        ) {
+          this.state.bpm = Math.max(12, Math.min(420, nextSoloItem.bpm));
+          this.runMaxBpm = Math.max(this.runMaxBpm, this.state.bpm);
+        }
+        if (nextSoloItem?.compId) {
+          this.activeCompIdForLog = nextSoloItem.compId;
+        }
+      }
+
       const effectiveSpeedScale =
         this.state.mode === 'section' ? this.state.sectionSpeedScale : 1;
       const matraDuration = 60 / (this.state.bpm * effectiveSpeedScale);
@@ -1497,6 +1550,7 @@ export class RiyaazAudioEngine {
       let bolTokens: string[] = ['avagraha'];
       let activeSecId = this.state.activeSectionId;
       let activeLbl = this.state.activeLabel;
+      let activeCompForUi = this.state.activeSetlistCompId;
 
       const avartan = Math.floor(this.scheduledMatraIdx / taalLen) + 1;
 
@@ -1538,6 +1592,7 @@ export class RiyaazAudioEngine {
         matraInTaal = (this.soloCellCursor % itemTaalLen) + 1;
         activeSecId = item.sectionId;
         activeLbl = item.label;
+        activeCompForUi = item.compId ?? this.state.activeSetlistCompId ?? null;
 
         this.soloCellCursor += 1;
         if (this.soloCellCursor >= item.cells.length) {
@@ -1674,9 +1729,7 @@ export class RiyaazAudioEngine {
         const capSecId = activeSecId;
         const capLbl = activeLbl;
         const capSetlistCompId =
-          this.state.mode === 'solo_sequence'
-            ? this.soloQueue[this.soloQueueIdx]?.compId ?? this.state.activeSetlistCompId ?? null
-            : null;
+          this.state.mode === 'solo_sequence' ? activeCompForUi : null;
         const capGap = isGapMuteNow;
 
         const tid = window.setTimeout(() => {

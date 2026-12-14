@@ -271,6 +271,10 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
     expect(matched.fineTuneCents).toBeGreaterThanOrEqual(16);
     expect(matched.fineTuneCents).toBeLessThanOrEqual(19);
 
+    const prakarIds = THEKA_PRAKARS.map((p) => p.id);
+    expect(new Set(prakarIds).size).toBe(prakarIds.length);
+    const endingIds = THEKA_ENDINGS.map((e) => e.id);
+    expect(new Set(endingIds).size).toBe(endingIds.length);
     for (const prakar of THEKA_PRAKARS) {
       expect(prakar.cells).toHaveLength(TAAL_BY_ID[prakar.taalId].matras);
     }

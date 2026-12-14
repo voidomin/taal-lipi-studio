@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
@@ -116,9 +116,50 @@ export const App: React.FC = () => {
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
+  const toastTimerRef = useRef<number | null>(null);
+
   const showToast = useCallback((msg: string) => {
     setStatusToast(msg);
-    window.setTimeout(() => setStatusToast(null), 3200);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setStatusToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleLibraryRestored = useCallback(() => {
+    const savedScript = localStorage.getItem('taal_lipi_script');
+    if (savedScript === 'en' || savedScript === 'kn' || savedScript === 'hi') {
+      setScript(savedScript);
+    }
+    const savedTheme = localStorage.getItem('taal_lipi_theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') {
+      setDarkMode(savedTheme === 'dark');
+    }
+    const savedRole = localStorage.getItem('taal_lipi_role');
+    if (savedRole === 'vocal' || savedRole === 'tabla') {
+      setRole(savedRole);
+    }
+    try {
+      const rawEndings = localStorage.getItem('taal_lipi_endings_v1');
+      if (rawEndings) {
+        setSelectedEndingByTaal(JSON.parse(rawEndings) as Record<string, string>);
+      }
+    } catch {
+      // Ignore corrupt endings map
+    }
+    setDeletedCompositions(compositionRepo.getDeletedCompositions());
+    riyaazEngine.reloadSavedPrefs();
   }, []);
 
   const persistComp = useCallback((comp: TablaComposition) => {
@@ -1500,6 +1541,7 @@ export const App: React.FC = () => {
               setWorkspace('bandish_studio');
               showToast(`✓ ${sec.title}`);
             }}
+            onLibraryRestored={handleLibraryRestored}
             onNotify={showToast}
           />
         )}

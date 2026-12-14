@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -162,6 +162,12 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [showSwaraStrip, setShowSwaraStrip] = useState<boolean>(true);
   const [editingNagmaBeat, setEditingNagmaBeat] = useState<number | null>(null);
   const [nagmaEditVersion, setNagmaEditVersion] = useState<number>(0);
+
+  useEffect(() => {
+    setSelectedPrakarId('');
+    setLayaFilter('all');
+    setEditingNagmaBeat(null);
+  }, [selectedTaal.id]);
 
   // Custom Taal Builder Drawer State
   const [customModalOpen, setCustomModalOpen] = useState<boolean>(false);

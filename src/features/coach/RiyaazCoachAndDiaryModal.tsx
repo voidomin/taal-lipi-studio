@@ -53,6 +53,7 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
   const [tab, setTab] = useState<'mic' | 'diary' | 'strokes'>(initialTab);
+  const [strokeUploadMsg, setStrokeUploadMsg] = useState<string | null>(null);
   const [micStats, setMicStats] = useState<MicCoachStats>({
     isListening: false,
     isRecordingTake: false,
@@ -69,7 +70,11 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
   });
 
   useEffect(() => {
-    return riyaazMicCoach.subscribe(setMicStats);
+    const unsub = riyaazMicCoach.subscribe(setMicStats);
+    return () => {
+      unsub();
+      riyaazMicCoach.stopAll();
+    };
   }, []);
 
   const logs = useLiveQuery(
@@ -604,6 +609,18 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
           <p className={`text-xs ${scriptClass}`} style={{ color: 'var(--text-secondary)' }}>
             {t.strokesIntro}
           </p>
+          {strokeUploadMsg && (
+            <div
+              className="rounded-xl px-3 py-2 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-sam-soft)',
+                color: 'var(--accent-sam)',
+                border: '1px solid var(--accent-sam)',
+              }}
+            >
+              {strokeUploadMsg}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {CUSTOMIZABLE_STROKES.map((st) => {
@@ -639,9 +656,20 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
                         accept="audio/*"
                         className="hidden"
                         onChange={async (e) => {
-                          const f = e.target.files?.[0];
+                          const input = e.target;
+                          const f = input.files?.[0];
                           if (!f) return;
-                          await riyaazEngine.applyCustomStrokeBlob(st.id, f.name, f);
+                          try {
+                            setStrokeUploadMsg(null);
+                            await riyaazEngine.applyCustomStrokeBlob(st.id, f.name, f);
+                            setStrokeUploadMsg(`✓ Loaded custom ${st.id}: ${f.name}`);
+                          } catch {
+                            setStrokeUploadMsg(
+                              `Could not decode "${f.name}". Please upload a valid .wav or audio file.`
+                            );
+                          } finally {
+                            input.value = '';
+                          }
                         }}
                       />
                     </label>

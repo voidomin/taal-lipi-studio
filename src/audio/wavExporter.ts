@@ -143,11 +143,18 @@ export async function renderStudioAudioToWav(
   centerBus.gain.value = 0.92;
   centerBus.connect(compNode);
 
+  const effectiveLehraTimbre: LehraTimbre =
+    opts.kind === 'lehra_backing' && state.lehraTimbre === 'off'
+      ? 'harmonium'
+      : state.lehraTimbre;
+  const effectiveLehraRaga: LehraRagaId = state.lehraRaga;
+  const includeTabla = opts.includeTabla ?? opts.kind === 'bandish_solo';
+
   const lehraPanner = offline.createStereoPanner();
   lehraPanner.pan.value = -0.3;
   const lehraLp = offline.createBiquadFilter();
   lehraLp.type = 'lowpass';
-  lehraLp.frequency.value = 3400;
+  lehraLp.frequency.value = effectiveLehraTimbre === 'sitar' ? 6800 : 3400;
   lehraLp.connect(lehraPanner);
   lehraPanner.connect(compNode);
 
@@ -155,7 +162,7 @@ export async function renderStudioAudioToWav(
 
   // 1. Continuous Tanpura Drone across totalSec (panned +0.32 right)
   const tanpuraSample = realBank.getTanpuraBuffer(state.tanpuraTuning);
-  if (tanpuraSample && state.tanpuraVolume > 0.01) {
+  if (tanpuraSample && state.tanpuraOn && state.tanpuraVolume > 0.01) {
     const tanPanner = offline.createStereoPanner();
     tanPanner.pan.value = 0.32;
     const tanGain = offline.createGain();
@@ -186,13 +193,6 @@ export async function renderStudioAudioToWav(
       src.start(t);
     }
   }
-
-  const effectiveLehraTimbre: LehraTimbre =
-    opts.kind === 'lehra_backing' && state.lehraTimbre === 'off'
-      ? 'harmonium'
-      : state.lehraTimbre;
-  const effectiveLehraRaga: LehraRagaId = state.lehraRaga;
-  const includeTabla = opts.includeTabla ?? opts.kind === 'bandish_solo';
 
   const fireOfflineTabla = (
     cat: SampleStrokeCategory,

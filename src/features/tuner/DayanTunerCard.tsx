@@ -187,6 +187,9 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
 
   const playReferenceNa = () => {
     const ctx = riyaazEngine.getAudioContext();
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
     const { realBank } = riyaazEngine.getEngineModules();
     void realBank.preloadAll(ctx).then(() => {
       const picked = realBank.selectStrokeSample('na', pitch, fineTuneCents);

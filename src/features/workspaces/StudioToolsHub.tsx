@@ -45,6 +45,7 @@ interface StudioToolsHubProps {
   onAuditionCells: (cells: string[][], taal: TaalDefinition, label: string) => void;
   onSaveImportedComposition: (comp: TablaComposition) => void;
   onInsertTihaiIntoActive: (sec: CompositionSection) => void;
+  onLibraryRestored?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -70,6 +71,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
   onAuditionCells,
   onSaveImportedComposition,
   onInsertTihaiIntoActive,
+  onLibraryRestored,
   onNotify,
 }) => {
   const [tab, setTab] = useState<ToolsHubTab>(initialTab);
@@ -271,10 +273,20 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
                 accept="application/json"
                 className="hidden"
                 onChange={async (e) => {
-                  const f = e.target.files?.[0];
+                  const input = e.target;
+                  const f = input.files?.[0];
                   if (!f) return;
-                  const count = await compositionRepo.importLibraryJson(await f.text());
-                  onNotify(`✓ ${count}`);
+                  try {
+                    const count = await compositionRepo.importLibraryJson(await f.text());
+                    onLibraryRestored?.();
+                    onNotify(`✓ ${count}`);
+                  } catch (err) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Invalid backup JSON file.';
+                    onNotify(`⚠ ${msg}`);
+                  } finally {
+                    input.value = '';
+                  }
                 }}
               />
             </label>

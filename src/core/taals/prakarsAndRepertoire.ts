@@ -1258,7 +1258,7 @@ export const THEKA_PRAKARS: ThekaPrakar[] = [
     ],
   },
   {
-    id: 'dadra-drut-laggi',
+    id: 'dadra-ati-drut-laggi',
     taalId: 'dadra',
     layaBand: 'ati_drut',
     bpmRange: { min: 190, max: 320, recommended: 240 },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Camera, Check, Eye, EyeOff, KeyRound, Loader2, Sparkles, Upload } from 'lucide-react';
 import { UI_STRINGS } from '../../core/i18n/i18n';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
@@ -32,12 +32,23 @@ export const OcrImportView: React.FC<OcrImportViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [parsedResult, setParsedResult] = useState<OcrParsedComposition | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
+    };
+  }, [imagePreviewUrl]);
+
   const handleFileSelect = (file: File | undefined) => {
     if (!file) return;
     setImageFile(file);
     setErrorMsg(null);
     const url = URL.createObjectURL(file);
-    setImagePreviewUrl(url);
+    setImagePreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
   };
 
   const handleRunOcr = async () => {
