@@ -9,3 +9,4 @@ Credits:
 - Repository packaging: Nicholaus Brosowsky (https://github.com/nbrosowsky/tonejs-instruments)
 - Indian Harmonium samples: Recorded and contributed by Donya Quick (http://www.donyaquick.com)
 - Violin & Flute samples: Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE)
+- Indian Concert Sitar multi-samples (`public/samples/lehra/sitar/`): Recorded and contributed by Dr. Narayan Bhagawan Raikar (`sfzinstruments/Discord-SFZ-GM-Bank`) under CC0 1.0 Universal (Public Domain)

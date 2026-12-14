@@ -42,7 +42,10 @@ interface CalibratedSampleZone {
   normGain: number;        // Equalizes register loudness across C3..E5 to ±0.1 dB!
 }
 
-const INSTRUMENT_SAMPLE_SPECS: Record<'harmonium' | 'sarangi' | 'bansuri', SampleZoneSpec[]> = {
+const INSTRUMENT_SAMPLE_SPECS: Record<
+  'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
+  SampleZoneSpec[]
+> = {
   harmonium: [
     { url: '/samples/lehra/harmonium/C3.mp3', naturalHz: 130.81 },
     { url: '/samples/lehra/harmonium/E3.mp3', naturalHz: 164.81 },
@@ -70,6 +73,19 @@ const INSTRUMENT_SAMPLE_SPECS: Record<'harmonium' | 'sarangi' | 'bansuri', Sampl
     { url: '/samples/lehra/flute/C5.mp3', naturalHz: 523.25 },
     { url: '/samples/lehra/flute/E5.mp3', naturalHz: 659.25 },
   ],
+  // Studio multi-sampled Indian Concert Sitar (CC0, Dr. Narayan Bhagawan Raikar), YIN pitch-calibrated
+  sitar: [
+    { url: '/samples/lehra/sitar/C3.mp3', naturalHz: 131.5 },
+    { url: '/samples/lehra/sitar/E3.mp3', naturalHz: 166.33 },
+    { url: '/samples/lehra/sitar/G3.mp3', naturalHz: 198.1 },
+    { url: '/samples/lehra/sitar/A3.mp3', naturalHz: 219.5 },
+    { url: '/samples/lehra/sitar/C4.mp3', naturalHz: 262.58 },
+    { url: '/samples/lehra/sitar/E4.mp3', naturalHz: 329.02 },
+    { url: '/samples/lehra/sitar/G4.mp3', naturalHz: 394.38 },
+    { url: '/samples/lehra/sitar/A4.mp3', naturalHz: 437.04 },
+    { url: '/samples/lehra/sitar/C5.mp3', naturalHz: 526.04 },
+    { url: '/samples/lehra/sitar/E5.mp3', naturalHz: 664.03 },
+  ],
 };
 
 function snapToRisingZeroCrossing(data: Float32Array, targetSample: number): number {
@@ -91,7 +107,11 @@ function snapToRisingZeroCrossing(data: Float32Array, targetSample: number): num
  * 2. Exact pressurized steady-state offset for seamless legato inner swaras
  * 3. Per-zone RMS loudness normalization factor so register crossings never dip in volume
  */
-function calibrateSampleZone(buffer: AudioBuffer, naturalHz: number): CalibratedSampleZone {
+function calibrateSampleZone(
+  buffer: AudioBuffer,
+  naturalHz: number,
+  isPlucked = false
+): CalibratedSampleZone {
   const ch0 = buffer.getChannelData(0);
   const sr = buffer.sampleRate;
   const win = Math.max(256, Math.floor(0.025 * sr));
@@ -113,8 +133,9 @@ function calibrateSampleZone(buffer: AudioBuffer, naturalHz: number): Calibrated
 
   let attackWin = 0;
   let steadyWin = 0;
+  const attackThresh = isPlucked ? 0.08 * maxRms : 0.48 * maxRms;
   for (let w = 0; w < numWins; w++) {
-    if (rmsArr[w] >= 0.48 * maxRms) {
+    if (rmsArr[w] >= attackThresh) {
       attackWin = w;
       break;
     }
@@ -126,9 +147,12 @@ function calibrateSampleZone(buffer: AudioBuffer, naturalHz: number): Calibrated
     }
   }
 
-  // Compute average RMS across steady middle (25%..70% of buffer) for accurate gain matching
-  const midStart = Math.floor(numWins * 0.25);
-  const midEnd = Math.max(midStart + 1, Math.floor(numWins * 0.70));
+  // For plucked Sitar, measure active Mizrab + Jawari bloom window (first ~0.65s);
+  // for sustained reed/bow/breath samples, measure steady middle (25%..70% of buffer).
+  const midStart = isPlucked ? attackWin : Math.floor(numWins * 0.25);
+  const midEnd = isPlucked
+    ? Math.max(midStart + 1, Math.min(numWins, attackWin + Math.ceil(0.65 / 0.025)))
+    : Math.max(midStart + 1, Math.floor(numWins * 0.70));
   let steadySum = 0;
   for (let w = midStart; w < midEnd; w++) {
     steadySum += rmsArr[w];
@@ -136,11 +160,20 @@ function calibrateSampleZone(buffer: AudioBuffer, naturalHz: number): Calibrated
   const avgSteadyRms = steadySum / Math.max(1, midEnd - midStart);
   const normGain = Math.max(0.55, Math.min(1.85, 0.255 / Math.max(0.04, avgSteadyRms)));
 
-  const attackIdx = snapToRisingZeroCrossing(ch0, attackWin * win);
-  const steadyIdx = snapToRisingZeroCrossing(
-    ch0,
-    Math.min(Math.floor(ch0.length * 0.35), Math.max(attackIdx + Math.floor(0.08 * sr), steadyWin * win))
-  );
+  // Plucked Sitar MP3s are pre-trimmed to exact 0ms Mizrab onset — never skip the wire transient!
+  const attackIdx = isPlucked ? 0 : snapToRisingZeroCrossing(ch0, attackWin * win);
+  const steadyIdx = isPlucked
+    ? snapToRisingZeroCrossing(
+        ch0,
+        Math.min(Math.floor(ch0.length * 0.25), Math.floor(0.026 * sr))
+      )
+    : snapToRisingZeroCrossing(
+        ch0,
+        Math.min(
+          Math.floor(ch0.length * 0.35),
+          Math.max(attackIdx + Math.floor(0.08 * sr), steadyWin * win)
+        )
+      );
   const loopStartIdx = snapToRisingZeroCrossing(
     ch0,
     Math.min(Math.floor(ch0.length * 0.42), steadyIdx + Math.floor(0.30 * sr))
@@ -171,15 +204,19 @@ function calibrateSampleZone(buffer: AudioBuffer, naturalHz: number): Calibrated
  *   and gentle delayed vibrato on sustained Sam/Vadi notes!
  */
 export class LehraSynth {
-  private zones: Record<'harmonium' | 'sarangi' | 'bansuri', CalibratedSampleZone[]> = {
+  private zones: Record<
+    'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
+    CalibratedSampleZone[]
+  > = {
     harmonium: [],
     sarangi: [],
     bansuri: [],
+    sitar: [],
   };
   private preloadPromise: Promise<void> | null = null;
   private santoorCache = new Map<string, AudioBuffer>();
-  private sitarCache = new Map<string, AudioBuffer>();
   private activeSources = new Set<AudioScheduledSourceNode>();
+  private activeSitarBajGain: GainNode | null = null;
   private lastPlayedFreqHz: number | null = null;
   private lastNoteEndTime = -10;
 
@@ -187,15 +224,17 @@ export class LehraSynth {
     if (this.preloadPromise) return this.preloadPromise;
 
     this.preloadPromise = (async () => {
-      const instruments: Array<'harmonium' | 'sarangi' | 'bansuri'> = [
+      const instruments: Array<'harmonium' | 'sarangi' | 'bansuri' | 'sitar'> = [
         'harmonium',
         'sarangi',
         'bansuri',
+        'sitar',
       ];
 
       await Promise.all(
         instruments.map(async (inst) => {
           const specs = INSTRUMENT_SAMPLE_SPECS[inst];
+          const isPlucked = inst === 'sitar';
           const loaded: CalibratedSampleZone[] = [];
           await Promise.all(
             specs.map(async (spec) => {
@@ -204,7 +243,7 @@ export class LehraSynth {
                 if (!res.ok) return;
                 const arr = await res.arrayBuffer();
                 const buffer = await ctx.decodeAudioData(arr);
-                loaded.push(calibrateSampleZone(buffer, spec.naturalHz));
+                loaded.push(calibrateSampleZone(buffer, spec.naturalHz, isPlucked));
               } catch {
                 // Graceful fallback in headless/unit-test environments
               }
@@ -229,12 +268,13 @@ export class LehraSynth {
       }
     });
     this.activeSources.clear();
+    this.activeSitarBajGain = null;
     this.lastPlayedFreqHz = null;
     this.lastNoteEndTime = -10;
   }
 
   private pickNearestZone(
-    inst: 'harmonium' | 'sarangi' | 'bansuri',
+    inst: 'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
     targetHz: number
   ): {
     zone: CalibratedSampleZone;
@@ -303,279 +343,144 @@ export class LehraSynth {
   }
 
   /**
-   * Physical-Modeled Hindustani Concert Sitar Synthesizer:
-   * - Exact 0-cent Thiran fractional-delay steel Baj-Tar string waveguide
-   * - In-loop stiffness dispersion allpass + frequency-compensated T60 sustain
-   * - Asymmetric Parabolic *Jawari* Horn Bridge grazing pickup (sweeping even+odd nasal partials)
-   * - Wooden Tumba gourd (~210 Hz), Dand neck (~640 Hz), & Horn Jawari (~1480 Hz, ~2650 Hz) body formants
-   * - Sympathetic Octave *Tarab* halo + RMS leveling matched to Harmonium/Sarangi/Bansuri
+   * Plays a studio-recorded multi-sampled Hindustani Concert Sitar note (C3..E5):
+   * - Non-looping natural 4.2s Baj-tar + Jawari + Tumba gourd decay (never loops artificially!)
+   * - Crisp Mizrab wire pluck right on main Matras, with soft left-hand fret *Meend* glide
+   *   on fast sub-beat swara ornaments (`Ga-Ma`, `Ni-Dha`)
+   * - Subtle high-Sa *Chikari* drone flick on Sam (Beat 1)
    */
-  private getSitarBuffer(ctx: AudioContext, freq: number): AudioBuffer {
-    const key = `${Math.round(freq * 10)}_${ctx.sampleRate}`;
-    const existing = this.sitarCache.get(key);
-    if (existing) return existing;
-
-    const sr = ctx.sampleRate;
-    const dur = 1.85;
-    const len = Math.floor(sr * dur);
-    const buf = ctx.createBuffer(1, len, sr);
-    const d = buf.getChannelData(0);
-
-    // 1. Exact phase-delay compensation for 2-tap bridge damping & stiffness allpass
-    const gLp = Math.min(0.11, Math.max(0.035, 22 / freq));
-    const w0 = (2 * Math.PI * freq) / sr;
-    const lpDelay = -Math.atan2(-gLp * Math.sin(w0), 1 - gLp + gLp * Math.cos(w0)) / w0;
-    const apC = 0.14;
-    const apDelay =
-      -(
-        Math.atan2(-Math.sin(w0), apC + Math.cos(w0)) -
-        Math.atan2(-apC * Math.sin(w0), 1 + apC * Math.cos(w0))
-      ) / w0;
-
-    const targetDelay = Math.max(8, sr / freq - lpDelay - apDelay);
-    const N = Math.floor(targetDelay);
-    const frac = targetDelay - N;
-    const thiranC = (1 - frac) / (1 + frac);
-
-    // 2. Pluck baj-tar at ~1/6th fingerboard length + deterministic steel wire excitation
-    const delay = new Float32Array(N);
-    let seed = 4242;
-    const nextRand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return (seed / 0x100000000) * 2 - 1;
-    };
-    const pluck = Math.max(2, Math.floor(N / 6));
-    let mean = 0;
-    for (let i = 0; i < N; i++) {
-      const tri = i < pluck ? i / pluck : 1 - (i - pluck) / Math.max(1, N - pluck);
-      delay[i] = (tri - 0.5) * 1.6 + nextRand() * 0.32;
-      mean += delay[i];
-    }
-    mean /= N;
-    for (let i = 0; i < N; i++) {
-      delay[i] -= mean;
-    }
-
-    const loopGain = Math.pow(0.001, 1 / (freq * 2.2));
-    let cursor = 0;
-    let prevCur = delay[N - 1];
-    let apX = 0;
-    let apY = 0;
-    let thX = 0;
-    let thY = 0;
-    let dcX = 0;
-    let dcY = 0;
-
-    // 3. Tumba gourd + hollow neck + nasal curved Jawari bridge resonators
-    const formants = [
-      { fc: 210, q: 1.6, weight: 0.35 },
-      { fc: 640, q: 2.0, weight: 0.25 },
-      { fc: 1480, q: 3.0, weight: 0.65 },
-      { fc: 2650, q: 2.4, weight: 0.38 },
-    ].map((fm) => {
-      const w = (2 * Math.PI * fm.fc) / sr;
-      const alpha = Math.sin(w) / (2 * fm.q);
-      const a0 = 1 + alpha;
-      return {
-        b0: alpha / a0,
-        b2: -alpha / a0,
-        a1: (-2 * Math.cos(w)) / a0,
-        a2: (1 - alpha) / a0,
-        weight: fm.weight,
-        x1: 0,
-        x2: 0,
-        y1: 0,
-        y2: 0,
-      };
-    });
-
-    // Fast recursive phasors for sympathetic octave + fifth Tarab halo (0 trig inside loop!)
-    const wT1 = (2 * Math.PI * (freq * 2.0012)) / sr;
-    const cT1Re = Math.cos(wT1);
-    const cT1Im = Math.sin(wT1);
-    let t1Re = 0.0;
-    let t1Im = -1.0;
-
-    const wT2 = (2 * Math.PI * (freq * 3.002)) / sr;
-    const cT2Re = Math.cos(wT2);
-    const cT2Im = Math.sin(wT2);
-    let t2Re = 0.0;
-    let t2Im = -1.0;
-
-    const tarabAttackStep = Math.exp(-28 / sr);
-    const tarabDecayStep = Math.exp(-1.4 / sr);
-    let tarabAttRem = 1.0;
-    let tarabDec = 1.0;
-
-    const mizrabStep = Math.exp(-480 / sr);
-    let mizrabEnv = 0.22;
-    const atkStep = Math.exp(-800 / sr);
-    let atkRem = 1.0;
-
-    const fadeOutLen = Math.floor(0.06 * sr);
-    const t1Idx = Math.floor(0.03 * sr);
-    const t2Idx = Math.floor(0.45 * sr);
-    let sumSqRms = 0;
-    let rmsCount = 0;
-
-    for (let i = 0; i < len; i++) {
-      const cur = delay[cursor];
-      const lp = (1 - gLp) * cur + gLp * prevCur;
-      prevCur = cur;
-
-      const ap = apC * lp + apX - apC * apY;
-      apX = lp;
-      apY = ap;
-
-      const th = thiranC * ap + thX - thiranC * thY;
-      thX = ap;
-      thY = th;
-
-      const nextVal = th * loopGain;
-      delay[cursor] = nextVal;
-      cursor = (cursor + 1) % N;
-
-      // Asymmetric parabolic Jawari horn-bridge grazing pickup (sweeping even+odd buzz -> warm sustain)
-      const hornHeight = 0.085;
-      let jawariWave = nextVal;
-      if (nextVal > hornHeight) {
-        const over = nextVal - hornHeight;
-        jawariWave =
-          hornHeight + over * 0.16 - 0.85 * Math.sin(Math.min(1.4, over * 4.5)) * 0.06;
-      } else if (nextVal < -0.22) {
-        jawariWave = -0.22 + (nextVal + 0.22) * 0.45;
-      }
-      const buzzComponent = (jawariWave - nextVal) * 2.4;
-
-      mizrabEnv *= mizrabStep;
-      const mizrab = nextRand() * mizrabEnv;
-      const rawSig = nextVal * 0.52 + buzzComponent + mizrab;
-
-      const dcSig = rawSig - dcX + 0.996 * dcY;
-      dcX = rawSig;
-      dcY = dcSig;
-
-      let body = 0;
-      for (let f = 0; f < formants.length; f++) {
-        const bq = formants[f];
-        const y = bq.b0 * dcSig + bq.b2 * bq.x2 - bq.a1 * bq.y1 - bq.a2 * bq.y2;
-        bq.x2 = bq.x1;
-        bq.x1 = dcSig;
-        bq.y2 = bq.y1;
-        bq.y1 = y;
-        body += y * bq.weight;
-      }
-
-      const n1Re = t1Re * cT1Re - t1Im * cT1Im;
-      const n1Im = t1Re * cT1Im + t1Im * cT1Re;
-      t1Re = n1Re;
-      t1Im = n1Im;
-
-      const n2Re = t2Re * cT2Re - t2Im * cT2Im;
-      const n2Im = t2Re * cT2Im + t2Im * cT2Re;
-      t2Re = n2Re;
-      t2Im = n2Im;
-
-      tarabAttRem *= tarabAttackStep;
-      tarabDec *= tarabDecayStep;
-      const tarab = 0.065 * (1 - tarabAttRem) * tarabDec * (n1Re + 0.55 * n2Re);
-
-      atkRem *= atkStep;
-      const fadeOut = i > len - fadeOutLen ? (len - i) / fadeOutLen : 1;
-      const val = (dcSig * 0.35 + body * 0.80 + tarab) * (1 - atkRem) * fadeOut;
-      d[i] = val;
-
-      if (i >= t1Idx && i < t2Idx) {
-        sumSqRms += val * val;
-        rmsCount += 1;
-      }
-    }
-
-    const measuredRms = Math.sqrt(sumSqRms / Math.max(1, rmsCount));
-    const norm = Math.max(0.45, Math.min(2.6, 0.24 / Math.max(0.02, measuredRms)));
-    for (let i = 0; i < len; i++) {
-      d[i] = Math.max(-0.92, Math.min(0.92, d[i] * norm));
-    }
-
-    if (this.sitarCache.size >= MAX_PROCEDURAL_CACHE_ENTRIES) {
-      this.sitarCache.clear();
-    }
-    this.sitarCache.set(key, buf);
-    return buf;
-  }
-
-  private schedulePluckedLehraVoice(
+  private scheduleConcertSitarSampleVoice(
     ctx: AudioContext,
     destination: AudioNode,
-    timbre: 'santoor' | 'sitar',
-    freq: number,
+    picked: {
+      zone: CalibratedSampleZone;
+      detuneCents: number;
+      playbackRate: number;
+    },
+    targetFreqHz: number,
+    baseSaHz: number,
     startTime: number,
     durationSec: number,
-    volume: number,
-    samBoost: number,
+    level: number,
     isLegatoContinuation: boolean,
+    isSubBeatOrnament: boolean,
     isSamAttack: boolean
   ) {
-    const buf =
-      timbre === 'sitar' ? this.getSitarBuffer(ctx, freq) : this.getSantoorBuffer(ctx, freq);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
+    const { zone, detuneCents, playbackRate } = picked;
+    const peakGain = Math.min(0.96, level * 0.68 * zone.normGain);
 
-    // Expressive baj-tar meend glide across connected stepwise swaras (1-4 semitones) for Sitar
-    if (timbre === 'sitar') {
-      if (isLegatoContinuation && this.lastPlayedFreqHz !== null) {
-        // Left-hand fret Meend glide across stepwise swaras
-        const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / freq);
-        if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 450) {
-          src.detune.setValueAtTime(intervalCents * 0.50, startTime);
-          src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.072, durationSec * 0.30));
-        }
-      } else {
-        // Crisp steel wire Mizrab tension sag (+16c -> 0c in 28ms — non-keyboard string snap!)
-        src.detune.setValueAtTime(16, startTime);
-        src.detune.linearRampToValueAtTime(0, startTime + 0.028);
+    // Monophonic Baj-tar behavior: damp previous melody string smoothly (~60ms) when fretting the next note
+    // so adjacent semitones (e.g. Sa' -> Ni or Ma -> ga) never ring over each other dissonantly!
+    if (this.activeSitarBajGain) {
+      try {
+        this.activeSitarBajGain.gain.cancelScheduledValues(startTime);
+        this.activeSitarBajGain.gain.setTargetAtTime(0.0001, startTime, 0.022);
+      } catch {
+        // Ignore if already ended
       }
     }
 
-    const levelScale = timbre === 'sitar' ? 0.56 : 0.42;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0005, startTime);
-    g.gain.linearRampToValueAtTime(volume * levelScale * samBoost, startTime + 0.005);
+    const src = ctx.createBufferSource();
+    src.buffer = zone.buffer;
+    src.loop = false;
 
-    let stopTime: number | undefined;
-    if (timbre === 'sitar') {
-      // Allow natural ring past beat boundaries while smoothly releasing before clashing
-      const tailDur = Math.min(1.82, Math.max(durationSec + 0.24, 0.36));
-      stopTime = startTime + tailDur;
-      const fadeStart = startTime + Math.max(0.05, tailDur - 0.08);
-      g.gain.setValueAtTime(volume * levelScale * samBoost, fadeStart);
-      g.gain.linearRampToValueAtTime(0.0005, stopTime);
+    const useMeendSlur =
+      isSubBeatOrnament && isLegatoContinuation && this.lastPlayedFreqHz !== null;
+
+    // Only apply left-hand fret *Meend* pitch pull on connected sub-beat slurs (e.g. Ga-Ma, dha-Ni);
+    // main Matra Mizrab plucks seat cleanly on the fret before striking!
+    if (useMeendSlur && this.lastPlayedFreqHz !== null) {
+      const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / targetFreqHz);
+      if (Math.abs(intervalCents) >= 45 && Math.abs(intervalCents) <= 450) {
+        const glideDur = Math.min(0.064, durationSec * 0.35);
+        src.detune.setValueAtTime(detuneCents + intervalCents * 0.48, startTime);
+        src.detune.linearRampToValueAtTime(detuneCents, startTime + glideDur);
+      } else {
+        src.detune.setValueAtTime(detuneCents, startTime);
+      }
+    } else {
+      src.detune.setValueAtTime(detuneCents, startTime);
     }
 
-    src.connect(g);
-    g.connect(destination);
-    src.start(startTime);
-    if (stopTime !== undefined) {
-      src.stop(stopTime + 0.01);
-    }
+    const startOffset = useMeendSlur ? zone.steadyOffsetSec : 0;
+    const maxSamplePlayDur = Math.max(
+      0.25,
+      (zone.buffer.duration - startOffset) / Math.max(0.5, playbackRate) - 0.03
+    );
+    // Natural sustain across beat + hold cells, with smooth 95ms overlap into next stroke
+    const ringTailSec = Math.min(0.45, Math.max(0.095, durationSec * 0.25));
+    const totalPlayDur = Math.min(maxSamplePlayDur, durationSec + ringTailSec);
+    const stopTime = startTime + totalPlayDur;
+
+    const attackSec = useMeendSlur ? 0.010 : 0.002;
+    const releaseStart = startTime + Math.max(attackSec + 0.03, durationSec - 0.01);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0005, startTime);
+    env.gain.linearRampToValueAtTime(
+      useMeendSlur ? peakGain * 0.88 : peakGain,
+      startTime + attackSec
+    );
+    env.gain.setValueAtTime(
+      useMeendSlur ? peakGain * 0.84 : peakGain * 0.96,
+      Math.min(stopTime - 0.025, releaseStart)
+    );
+    env.gain.exponentialRampToValueAtTime(0.0004, stopTime);
+    this.activeSitarBajGain = env;
+
+    src.connect(env);
+    env.connect(destination);
+    src.start(startTime, startOffset);
+    src.stop(stopTime + 0.015);
     this.activeSources.add(src);
     src.onended = () => this.activeSources.delete(src);
 
-    // Subtle high-octave Chikari wire shimmer on Sam for Sitar!
-    if (timbre === 'sitar' && isSamAttack) {
-      const chikariFreq = freq < 440 ? freq * 2 : freq;
-      const chikariSrc = ctx.createBufferSource();
-      chikariSrc.buffer = this.getSitarBuffer(ctx, chikariFreq);
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(volume * 0.14, startTime + 0.008);
-      cg.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.32);
-      chikariSrc.connect(cg);
-      cg.connect(destination);
-      chikariSrc.start(startTime + 0.008);
-      chikariSrc.stop(startTime + 0.34);
-      this.activeSources.add(chikariSrc);
-      chikariSrc.onended = () => this.activeSources.delete(chikariSrc);
+    // Subtle real-sampled tonic Sa Jodi + high-Sa' Chikari drone resonance on Sam (Beat 1)
+    if (isSamAttack) {
+      const chikariTargetHz = Math.min(1050, baseSaHz * 2);
+      const chikariPicked = this.pickNearestZone('sitar', chikariTargetHz);
+      if (chikariPicked) {
+        const cStart = startTime + 0.012;
+        const cStop = cStart + 0.55;
+        const cSrc = ctx.createBufferSource();
+        cSrc.buffer = chikariPicked.zone.buffer;
+        cSrc.loop = false;
+        cSrc.detune.setValueAtTime(chikariPicked.detuneCents, cStart);
+
+        const cGain = ctx.createGain();
+        const cPeak = Math.min(0.24, level * 0.12 * chikariPicked.zone.normGain);
+        cGain.gain.setValueAtTime(0.0004, cStart);
+        cGain.gain.linearRampToValueAtTime(cPeak, cStart + 0.003);
+        cGain.gain.exponentialRampToValueAtTime(0.0004, cStop);
+
+        cSrc.connect(cGain);
+        cGain.connect(destination);
+        cSrc.start(cStart, 0);
+        cSrc.stop(cStop + 0.01);
+        this.activeSources.add(cSrc);
+        cSrc.onended = () => this.activeSources.delete(cSrc);
+      }
     }
+  }
+
+  private scheduleSantoorVoice(
+    ctx: AudioContext,
+    destination: AudioNode,
+    freq: number,
+    startTime: number,
+    volume: number,
+    samBoost: number
+  ) {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getSantoorBuffer(ctx, freq);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, startTime);
+    g.gain.linearRampToValueAtTime(volume * 0.42 * samBoost, startTime + 0.004);
+    src.connect(g);
+    g.connect(destination);
+    src.start(startTime);
+    this.activeSources.add(src);
+    src.onended = () => this.activeSources.delete(src);
   }
 
   public scheduleMatraNote(
@@ -640,19 +545,39 @@ export class LehraSynth {
       const isLegatoContinuation =
         !isSamAttack && Math.abs(noteStart - this.lastNoteEndTime) < 0.09;
 
-      if (timbre === 'santoor' || timbre === 'sitar') {
-        this.schedulePluckedLehraVoice(
-          ctx,
-          destination,
-          timbre,
-          freq,
-          noteStart,
-          noteDurSec,
-          volume,
-          samBoost,
-          isLegatoContinuation,
-          isSamAttack
-        );
+      if (timbre === 'santoor') {
+        this.scheduleSantoorVoice(ctx, destination, freq, noteStart, volume, samBoost);
+        this.lastPlayedFreqHz = freq;
+        this.lastNoteEndTime = noteStart + noteDurSec;
+        return;
+      }
+
+      if (timbre === 'sitar') {
+        const pickedSitar = this.pickNearestZone('sitar', freq);
+        if (pickedSitar) {
+          this.scheduleConcertSitarSampleVoice(
+            ctx,
+            destination,
+            pickedSitar,
+            freq,
+            baseSa,
+            noteStart,
+            noteDurSec,
+            volume * samBoost,
+            isLegatoContinuation,
+            subIdx > 0,
+            isSamAttack
+          );
+        } else {
+          this.scheduleWarmFallbackNote(
+            ctx,
+            destination,
+            freq,
+            noteStart,
+            noteDurSec,
+            volume * 0.24 * samBoost
+          );
+        }
         this.lastPlayedFreqHz = freq;
         this.lastNoteEndTime = noteStart + noteDurSec;
         return;
@@ -908,19 +833,37 @@ export class LehraSynth {
     const freq = baseSa * getSwaraJustRatio(swaraToken) * octMul;
     const startTime = ctx.currentTime + 0.015;
 
-    if (timbre === 'santoor' || timbre === 'sitar') {
-      this.schedulePluckedLehraVoice(
-        ctx,
-        destination,
-        timbre,
-        freq,
-        startTime,
-        durationSec,
-        volume,
-        1.0,
-        false,
-        false
-      );
+    if (timbre === 'santoor') {
+      this.scheduleSantoorVoice(ctx, destination, freq, startTime, volume, 1.0);
+      return;
+    }
+
+    if (timbre === 'sitar') {
+      const pickedSitar = this.pickNearestZone('sitar', freq);
+      if (pickedSitar) {
+        this.scheduleConcertSitarSampleVoice(
+          ctx,
+          destination,
+          pickedSitar,
+          freq,
+          baseSa,
+          startTime,
+          durationSec,
+          volume,
+          false,
+          false,
+          false
+        );
+      } else {
+        this.scheduleWarmFallbackNote(
+          ctx,
+          destination,
+          freq,
+          startTime,
+          durationSec,
+          volume * 0.28
+        );
+      }
       return;
     }
 

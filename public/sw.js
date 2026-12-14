@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'taal-lipi-v7-offline';
+const CACHE_VERSION = 'taal-lipi-v8-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
 
@@ -82,6 +82,16 @@ const CORE_AUDIO_URLS = [
   '/samples/lehra/violin/A4.mp3',
   '/samples/lehra/violin/C5.mp3',
   '/samples/lehra/violin/E5.mp3',
+  '/samples/lehra/sitar/C3.mp3',
+  '/samples/lehra/sitar/E3.mp3',
+  '/samples/lehra/sitar/G3.mp3',
+  '/samples/lehra/sitar/A3.mp3',
+  '/samples/lehra/sitar/C4.mp3',
+  '/samples/lehra/sitar/E4.mp3',
+  '/samples/lehra/sitar/G4.mp3',
+  '/samples/lehra/sitar/A4.mp3',
+  '/samples/lehra/sitar/C5.mp3',
+  '/samples/lehra/sitar/E5.mp3',
   // Spoken Padhant Syllables & Count-In (Female + Male)
   '/samples/padhant/count_1.wav',
   '/samples/padhant/count_2.wav',
