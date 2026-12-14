@@ -255,6 +255,14 @@ export interface StudioTranslations {
   resetFiltersBtn: string;
   noMatchingCompsHint: string;
   slowRiyazGuideHint: string;
+  swaraTapHint: string;
+  alankarHeading: string;
+  playAlankarBtn: string;
+  stopAlankarBtn: string;
+  saptakMandra: string;
+  saptakMadhya: string;
+  saptakTaar: string;
+  ragaScaleBadge: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -511,6 +519,14 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     resetFiltersBtn: 'Reset All Filters',
     noMatchingCompsHint: 'No compositions match these filters.',
     slowRiyazGuideHint: 'Slow Prarambhik Guide: Recite Padhant clearly aloud at 48–60 BPM (or 0.5× speed) before raising tempo.',
+    swaraTapHint: 'Tap any Swara to hear pure intonation (gold dot = in selected Raga)',
+    alankarHeading: 'Raga Aroha & Guided Alankar Practice',
+    playAlankarBtn: 'Play Alankar Loop',
+    stopAlankarBtn: 'Stop Alankar',
+    saptakMandra: 'Mandra',
+    saptakMadhya: 'Madhya',
+    saptakTaar: 'Taar',
+    ragaScaleBadge: 'Raga Scale',
   },
 
   kn: {
@@ -766,6 +782,14 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     resetFiltersBtn: 'ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ',
     noMatchingCompsHint: 'ಈ ಫಿಲ್ಟರ್‌ಗೆ ಹೊಂದುವ ರಚನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.',
     slowRiyazGuideHint: 'ಸರಳ ಪ್ರಾರಂಭಿಕ ಸಲಹೆ: ಮೊದಲು ೪೮–೬೦ BPM (ಅಥವಾ 0.5× ವೇಗ) ದಲ್ಲಿ ಸ್ಪಷ್ಟವಾಗಿ ಪಢಂತ್ ಹೇಳಿ ಅಭ್ಯಾಸ ಮಾಡಿ.',
+    swaraTapHint: 'ಶುದ್ಧ ಸ್ವರ ಕೇಳಲು ಯಾವುದೇ ಸ್ವರದ ಮೇಲೆ ಒತ್ತಿ (ಚಿನ್ನದ ಚುಕ್ಕೆ = ಆಯ್ದ ರಾಗದ ಸ್ವರ)',
+    alankarHeading: 'ರಾಗ ಆರೋಹ ಮತ್ತು ಅಲಂಕಾರ ಅಭ್ಯಾಸ',
+    playAlankarBtn: 'ಅಲಂಕಾರ ನುಡಿಸಿ',
+    stopAlankarBtn: 'ನಿಲ್ಲಿಸಿ',
+    saptakMandra: 'ಮಂದ್ರ',
+    saptakMadhya: 'ಮಧ್ಯ',
+    saptakTaar: 'ತಾರ',
+    ragaScaleBadge: 'ರಾಗದ ಸ್ವರಗಳು',
   },
 
   hi: {
@@ -1021,6 +1045,14 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     resetFiltersBtn: 'फ़िल्टर रीसेट करें',
     noMatchingCompsHint: 'इन फ़िल्टर से कोई रचना नहीं मिली।',
     slowRiyazGuideHint: 'सरल प्रारंभिक सुझाव: गति बढ़ाने से पहले ४८–६० BPM (या 0.5× गति) में बोल पढ़ंत स्पष्ट बोलें।',
+    swaraTapHint: 'शुद्ध स्वर सुनने के लिए किसी भी स्वर पर टैप करें (सुनहरा बिंदु = चयनित राग का स्वर)',
+    alankarHeading: 'राग आरोह एवं अलंकार अभ्यास',
+    playAlankarBtn: 'अलंकार चलाएँ',
+    stopAlankarBtn: 'अलंकार रोकें',
+    saptakMandra: 'मंद्र',
+    saptakMadhya: 'मध्य',
+    saptakTaar: 'तार',
+    ragaScaleBadge: 'राग स्वर',
   },
 };
 

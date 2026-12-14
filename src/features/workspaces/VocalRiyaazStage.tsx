@@ -32,8 +32,15 @@ import {
 } from '../../audio/vocalPitchMonitor';
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import {
+  buildRagaAlankarSequence,
+  CHROMATIC_SWARA_TOKENS,
+  getRagaArohaTokens,
+  getRagaScaleIndices,
   LEHRA_RAGA_LIST,
   LehraRagaId,
+  renderSwaraInScript,
+  VOCAL_ALANKAR_PATTERNS,
+  VocalAlankarPatternId,
 } from '../../core/lehras/lehraCompositions';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import {
@@ -78,6 +85,11 @@ interface VocalRiyaazStageProps {
   onQueuePrakarOnNextSam?: (cells: string[][], label: string, prakar: ThekaPrakar) => void;
   onCancelQueuedPrakar?: () => void;
   onSetConcertRefHz?: (hz: 440 | 432) => void;
+  onPlaySwaraRef?: (
+    swaraToken: string,
+    durationSec?: number,
+    octaveShift?: -1 | 0 | 1
+  ) => void;
 }
 
 const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
@@ -126,6 +138,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   onQueuePrakarOnNextSam,
   onCancelQueuedPrakar,
   onSetConcertRefHz,
+  onPlaySwaraRef,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -134,6 +147,11 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
   const [keepTanpuraOnEnd, setKeepTanpuraOnEnd] = useState<boolean>(true);
   const [switchOnNextSam, setSwitchOnNextSam] = useState<boolean>(true);
+  const [selectedSaptak, setSelectedSaptak] = useState<-1 | 0 | 1>(0);
+  const [auditionSwaraIdx, setAuditionSwaraIdx] = useState<number | null>(null);
+  const [alankarId, setAlankarId] = useState<VocalAlankarPatternId>('aroha_avaroha');
+  const [alankarPlaying, setAlankarPlaying] = useState<boolean>(false);
+  const [alankarCursor, setAlankarCursor] = useState<number>(0);
 
   const prakars = useMemo(
     () => [
@@ -201,6 +219,56 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
       vocalPitchMonitor.stop();
     };
   }, []);
+
+  const ragaScaleSet = useMemo(
+    () => getRagaScaleIndices(playbackState.lehraRaga),
+    [playbackState.lehraRaga]
+  );
+  const ragaArohaTokens = useMemo(
+    () => getRagaArohaTokens(playbackState.lehraRaga),
+    [playbackState.lehraRaga]
+  );
+  const activeRagaMeta = useMemo(
+    () =>
+      LEHRA_RAGA_LIST.find((r) => r.id === playbackState.lehraRaga) ??
+      LEHRA_RAGA_LIST[0],
+    [playbackState.lehraRaga]
+  );
+  const alankarSequence = useMemo(
+    () => buildRagaAlankarSequence(playbackState.lehraRaga, alankarId),
+    [playbackState.lehraRaga, alankarId]
+  );
+  const activeAlankarPreset = useMemo(
+    () =>
+      VOCAL_ALANKAR_PATTERNS.find((p) => p.id === alankarId) ??
+      VOCAL_ALANKAR_PATTERNS[0],
+    [alankarId]
+  );
+
+  const handleAuditionSwaraIdx = (idx: number) => {
+    const tok = CHROMATIC_SWARA_TOKENS[idx] ?? 'S';
+    setAuditionSwaraIdx(idx);
+    onPlaySwaraRef?.(tok, 0.95, selectedSaptak);
+    window.setTimeout(() => {
+      setAuditionSwaraIdx((cur) => (cur === idx ? null : cur));
+    }, 450);
+  };
+
+  useEffect(() => {
+    if (!alankarPlaying || alankarSequence.length === 0) return;
+    let step = 0;
+    const stepMs = Math.max(240, Math.round(60000 / Math.max(36, playbackState.bpm)));
+    const noteDur = Math.min(1.15, (stepMs / 1000) * 0.9);
+    const playStep = () => {
+      const idx = step % alankarSequence.length;
+      setAlankarCursor(idx);
+      onPlaySwaraRef?.(alankarSequence[idx], noteDur, selectedSaptak);
+      step += 1;
+    };
+    playStep();
+    const timer = window.setInterval(playStep, stepMs);
+    return () => window.clearInterval(timer);
+  }, [alankarPlaying, alankarSequence, playbackState.bpm, selectedSaptak, onPlaySwaraRef]);
 
   const handleSelectPrakar = (prakar: ThekaPrakar) => {
     setSelectedPrakarId(prakar.id);
@@ -695,42 +763,99 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             </div>
           )}
 
-          {/* 12-Swara Horizontal Ribbon */}
-          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-            {HINDUSTANI_SWARAS.map((sw) => {
-              const isDetected = vocalReading.match?.swaraIndex === sw.index;
-              return (
-                <div
-                  key={sw.index}
-                  className={`rounded-xl py-2.5 px-1 text-center transition-all ${scriptClass}`}
-                  style={{
-                    backgroundColor: isDetected
-                      ? vocalReading.match?.inTune
-                        ? '#15803d'
-                        : 'var(--accent-sam)'
-                      : sw.isAchal
-                        ? 'rgba(181, 61, 47, 0.08)'
-                        : 'var(--bg-surface)',
-                    color: isDetected
-                      ? '#fff'
-                      : sw.isAchal
-                        ? 'var(--accent-sam)'
-                        : 'var(--text-secondary)',
-                    border: isDetected
-                      ? '1.5px solid transparent'
-                      : '1px solid var(--border-subtle)',
-                    transform: isDetected ? 'scale(1.06)' : 'scale(1)',
-                  }}
-                >
-                  <div className="text-xs sm:text-sm font-extrabold leading-tight">
-                    {getSwaraLabel(sw, script)}
-                  </div>
-                  <div className="text-[9px] opacity-75 mt-0.5">
-                    {sw.isAchal ? 'Achal' : sw.isKomalOrTivra ? (sw.index === 6 ? 'Tivra' : 'Komal') : 'Shuddha'}
-                  </div>
-                </div>
-              );
-            })}
+          {/* 12-Swara Interactive Reference Pad + Pitch Ribbon */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[10.5px] font-semibold ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                ♫ {t.swaraTapHint}
+              </span>
+              <div
+                className="inline-flex rounded-lg p-0.5 gap-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {(
+                  [
+                    { val: -1 as const, label: t.saptakMandra },
+                    { val: 0 as const, label: t.saptakMadhya },
+                    { val: 1 as const, label: t.saptakTaar },
+                  ]
+                ).map((sap) => {
+                  const active = selectedSaptak === sap.val;
+                  return (
+                    <button
+                      key={sap.val}
+                      type="button"
+                      onClick={() => setSelectedSaptak(sap.val)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: active ? 'var(--accent-tali)' : 'transparent',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {sap.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+              {HINDUSTANI_SWARAS.map((sw) => {
+                const isDetected = vocalReading.match?.swaraIndex === sw.index;
+                const isAuditioning = auditionSwaraIdx === sw.index;
+                const inRaga = ragaScaleSet.has(sw.index);
+                return (
+                  <button
+                    key={sw.index}
+                    type="button"
+                    onClick={() => handleAuditionSwaraIdx(sw.index)}
+                    className={`relative rounded-xl py-2.5 px-1 text-center transition-all cursor-pointer active:scale-95 ${scriptClass}`}
+                    style={{
+                      backgroundColor: isDetected
+                        ? vocalReading.match?.inTune
+                          ? '#15803d'
+                          : 'var(--accent-sam)'
+                        : isAuditioning
+                          ? 'var(--accent-tali)'
+                          : sw.isAchal
+                            ? 'rgba(181, 61, 47, 0.09)'
+                            : inRaga
+                              ? 'var(--bg-surface)'
+                              : 'var(--bg-canvas)',
+                      color:
+                        isDetected || isAuditioning
+                          ? '#fff'
+                          : sw.isAchal
+                            ? 'var(--accent-sam)'
+                            : 'var(--text-secondary)',
+                      border:
+                        isDetected || isAuditioning
+                          ? '1.5px solid transparent'
+                          : `1px solid ${inRaga ? 'var(--border-strong)' : 'var(--border-subtle)'}`,
+                      transform: isDetected || isAuditioning ? 'scale(1.06)' : 'scale(1)',
+                      opacity: inRaga || isDetected || isAuditioning ? 1 : 0.72,
+                    }}
+                    title={`${getSwaraLabel(sw, script)} — tap to hear`}
+                  >
+                    {inRaga && !isDetected && !isAuditioning && (
+                      <span
+                        className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: 'var(--accent-tali)' }}
+                      />
+                    )}
+                    <div className="text-xs sm:text-sm font-extrabold leading-tight">
+                      {getSwaraLabel(sw, script)}
+                    </div>
+                    <div className="text-[9px] opacity-75 mt-0.5">
+                      {sw.isAchal ? 'Achal' : sw.isKomalOrTivra ? (sw.index === 6 ? 'Tivra' : 'Komal') : 'Shuddha'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Large Swara Readout + ±50c Precision Intonation Needle */}
@@ -817,6 +942,130 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                 <span>0¢ Pure Swara</span>
                 <span>+50¢ Sharp (Tivratar)</span>
               </div>
+            </div>
+          </div>
+
+          {/* Raga Aroha & Guided Alankar Practice Strip */}
+          <div
+            className="rounded-2xl p-4 space-y-2.5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Music2 className="w-3.5 h-3.5" style={{ color: 'var(--accent-tali)' }} />
+                  <h4 className={`text-xs font-bold ${scriptClass}`}>
+                    {t.alankarHeading}
+                  </h4>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${scriptClass}`}
+                    style={{
+                      backgroundColor: 'var(--accent-tali-soft)',
+                      color: 'var(--accent-tali)',
+                    }}
+                  >
+                    {activeRagaMeta.names[script]}
+                  </span>
+                </div>
+                <p className={`text-[10.5px] mt-0.5 ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                  {activeAlankarPreset.hint[script]}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAlankarPlaying((p) => !p)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white ${scriptClass}`}
+                style={{
+                  backgroundColor: alankarPlaying ? '#b91c1c' : 'var(--accent-tali)',
+                }}
+              >
+                {alankarPlaying ? (
+                  <>
+                    <Square className="w-3 h-3 fill-current" />
+                    <span>{t.stopAlankarBtn}</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>
+                      {t.playAlankarBtn} ({formatNumberInScript(playbackState.bpm, script)} BPM)
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Raga Aroha Quick Audition Bar */}
+            <div className="flex flex-wrap items-center gap-1">
+              <span className={`text-[10px] font-bold uppercase mr-1 ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                {t.ragaScaleBadge}:
+              </span>
+              {ragaArohaTokens.map((tok, i) => (
+                <button
+                  key={`${tok}-${i}`}
+                  type="button"
+                  onClick={() => onPlaySwaraRef?.(tok, 0.85, selectedSaptak)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-transform active:scale-95 ${scriptClass}`}
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: tok === 'S' || tok === "S'" || tok === 'P' ? 'var(--accent-sam)' : 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {renderSwaraInScript(tok, script)}
+                </button>
+              ))}
+            </div>
+
+            {/* 5 Guided Alankar Pattern Pills */}
+            <div className="flex flex-wrap gap-1">
+              {VOCAL_ALANKAR_PATTERNS.map((pat) => {
+                const active = pat.id === alankarId;
+                return (
+                  <button
+                    key={pat.id}
+                    type="button"
+                    onClick={() => {
+                      setAlankarId(pat.id);
+                      setAlankarCursor(0);
+                    }}
+                    className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold ${scriptClass}`}
+                    style={{
+                      backgroundColor: active ? 'var(--accent-sam)' : 'var(--bg-elevated)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {pat.names[script]}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Live Alankar Swara Sequence Preview */}
+            <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pt-0.5">
+              {alankarSequence.map((tok, idx) => {
+                const isCur = alankarPlaying && alankarCursor === idx;
+                return (
+                  <button
+                    key={`${tok}-${idx}`}
+                    type="button"
+                    onClick={() => onPlaySwaraRef?.(tok, 0.75, selectedSaptak)}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors ${scriptClass}`}
+                    style={{
+                      backgroundColor: isCur ? 'var(--accent-sam)' : 'var(--bg-elevated)',
+                      color: isCur ? '#fff' : 'var(--text-primary)',
+                      border: `1px solid ${isCur ? 'var(--accent-sam)' : 'var(--border-subtle)'}`,
+                    }}
+                  >
+                    {renderSwaraInScript(tok, script)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

@@ -727,6 +727,34 @@ export class RiyaazAudioEngine {
     this.emit();
   }
 
+  public playReferenceSwara(
+    swaraToken: string,
+    durationSec = 0.85,
+    octaveShift: -1 | 0 | 1 = 0
+  ) {
+    const ctx = this.ensureContext();
+    if (!this.dryBus) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+    const chosenTimbre =
+      this.state.lehraTimbre !== 'off' ? this.state.lehraTimbre : 'harmonium';
+    void this.lehra.preloadAll(ctx).then(() => {
+      if (!this.ctx || !this.dryBus) return;
+      this.lehra.playSingleSwaraReference(
+        this.ctx,
+        this.dryBus,
+        swaraToken,
+        this.state.pitch,
+        this.getEffectiveFineCents(),
+        chosenTimbre,
+        durationSec,
+        octaveShift,
+        0.74
+      );
+    });
+  }
+
   public playTaalNow(
     taal: TaalDefinition,
     prakarCells?: string[][] | null,

@@ -1066,6 +1066,9 @@ export const App: React.FC = () => {
               riyaazEngine.setConcertRefHz(hz);
               showToast(`Concert Tuning: A4 = ${hz} Hz`);
             }}
+            onPlaySwaraRef={(tok, dur, oct) =>
+              riyaazEngine.playReferenceSwara(tok, dur, oct)
+            }
           />
         )}
 

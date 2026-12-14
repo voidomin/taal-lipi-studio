@@ -11,9 +11,12 @@ import { livePhoneticTransformOnSpace } from '../../features/composition/TaalMat
 import { formatNumberInScript, UI_STRINGS } from '../i18n/i18n';
 import {
   adaptNagmaCellsForTempo,
+  buildRagaAlankarSequence,
+  getRagaArohaTokens,
   LEHRA_RAGA_LIST,
   renderSwaraInScript,
   resolveLehraForTaal,
+  VOCAL_ALANKAR_PATTERNS,
 } from '../lehras/lehraCompositions';
 import { generateSmartPaltasFromKayda } from '../palta/paltaGenerator';
 import { computeMatraSubSlots, getBolMeta, BOL_DICTIONARY } from '../scripts/bolDictionary';
@@ -486,6 +489,28 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
       expect(g.layaMultiplier).toBe(1);
       const flat = g.cells.flat();
       expect(flat).not.toContain('tirakita');
+    }
+  });
+
+  it('builds Raga-accurate Aroha/Avaroha & 5 Vocal Alankar sequences across all 20 Ragas', () => {
+    expect(VOCAL_ALANKAR_PATTERNS).toHaveLength(5);
+    expect(getRagaArohaTokens('yaman')).toContain('m');
+    expect(getRagaArohaTokens('bhairavi')).toEqual(['S', 'r', 'g', 'M', 'P', 'd', 'n', "S'"]);
+    expect(getRagaArohaTokens('bhupali')).toEqual(['S', 'R', 'G', 'P', 'D', "S'"]);
+
+    for (const raga of LEHRA_RAGA_LIST) {
+      const aroha = getRagaArohaTokens(raga.id);
+      expect(aroha[0]).toBe('S');
+      expect(aroha[aroha.length - 1]).toBe("S'");
+      for (const pat of VOCAL_ALANKAR_PATTERNS) {
+        const seq = buildRagaAlankarSequence(raga.id, pat.id);
+        expect(seq.length).toBeGreaterThanOrEqual(8);
+      }
+    }
+
+    for (const lang of ['en', 'kn', 'hi'] as const) {
+      expect(UI_STRINGS[lang].alankarHeading.length).toBeGreaterThan(2);
+      expect(UI_STRINGS[lang].playAlankarBtn.length).toBeGreaterThan(2);
     }
   });
 });

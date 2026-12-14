@@ -639,4 +639,63 @@ export class LehraSynth {
     osc.start(startTime);
     osc.stop(startTime + durationSec + 0.04);
   }
+
+  /**
+   * Plays a single sustained Just-Intonation Swara reference tone (used by Vocal Stage Swara Pad
+   * and Guided Alankar exercises) calibrated cleanly to `pitch` + `fineTuneCents`.
+   */
+  public playSingleSwaraReference(
+    ctx: AudioContext,
+    destination: AudioNode,
+    swaraToken: string,
+    pitch: PitchName,
+    fineTuneCents: number,
+    timbre: Exclude<LehraTimbre, 'off'> = 'harmonium',
+    durationSec = 0.85,
+    octaveShift: -1 | 0 | 1 = 0,
+    volume = 0.72
+  ) {
+    const baseSa = getFineTunedPitchHz(pitch, fineTuneCents) * 2;
+    const octMul = octaveShift === -1 ? 0.5 : octaveShift === 1 ? 2.0 : 1.0;
+    const freq = baseSa * getSwaraRatio(swaraToken) * octMul;
+    const startTime = ctx.currentTime + 0.015;
+
+    if (timbre === 'santoor') {
+      const buf = this.getSantoorBuffer(ctx, freq);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(volume * 0.45, startTime);
+      src.connect(g);
+      g.connect(destination);
+      src.start(startTime);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
+      return;
+    }
+
+    const picked = this.pickNearestZone(timbre, freq);
+    if (picked) {
+      this.scheduleConcertSampleVoice(
+        ctx,
+        destination,
+        timbre,
+        picked,
+        freq,
+        startTime,
+        durationSec,
+        volume,
+        false
+      );
+    } else {
+      this.scheduleWarmFallbackNote(
+        ctx,
+        destination,
+        freq,
+        startTime,
+        durationSec,
+        volume * 0.28
+      );
+    }
+  }
 }

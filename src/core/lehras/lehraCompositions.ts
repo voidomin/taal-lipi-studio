@@ -910,3 +910,196 @@ export function adaptNagmaCellsForTempo(
 
   return cells;
 }
+
+export const CHROMATIC_SWARA_TOKENS = [
+  'S',
+  'r',
+  'R',
+  'g',
+  'G',
+  'M',
+  'm',
+  'P',
+  'd',
+  'D',
+  'n',
+  'N',
+] as const;
+
+const SWARA_BASE_INDEX: Record<string, number> = {
+  P_: 7,
+  d_: 8,
+  D_: 9,
+  n_: 10,
+  N_: 11,
+  S: 0,
+  r: 1,
+  R: 2,
+  g: 3,
+  G: 4,
+  M: 5,
+  m: 6,
+  P: 7,
+  d: 8,
+  D: 9,
+  n: 10,
+  N: 11,
+  "S'": 0,
+  "r'": 1,
+  "R'": 2,
+  "g'": 3,
+  "G'": 4,
+};
+
+export function getRagaScaleIndices(ragaId: LehraRagaId): Set<number> {
+  const raga = LEHRA_RAGA_LIST.find((r) => r.id === ragaId) ?? LEHRA_RAGA_LIST[0];
+  const indices = new Set<number>([0]);
+  for (const tok of raga.swarmandalScale) {
+    const idx = SWARA_BASE_INDEX[tok];
+    if (idx !== undefined) indices.add(idx);
+  }
+  return indices;
+}
+
+/**
+ * Returns the clean 1-octave ascending Madhya-Saptak Aroha of the chosen Raga ending on Sa' (`S'`).
+ */
+export function getRagaArohaTokens(ragaId: LehraRagaId): string[] {
+  const indices = Array.from(getRagaScaleIndices(ragaId)).sort((a, b) => a - b);
+  return [...indices.map((i) => CHROMATIC_SWARA_TOKENS[i]), "S'"];
+}
+
+export type VocalAlankarPatternId =
+  | 'aroha_avaroha'
+  | 'three_step'
+  | 'four_step'
+  | 'merukhand_skip'
+  | 'kharaj_nyas';
+
+export interface VocalAlankarPreset {
+  id: VocalAlankarPatternId;
+  names: Record<ScriptCode, string>;
+  hint: Record<ScriptCode, string>;
+}
+
+export const VOCAL_ALANKAR_PATTERNS: VocalAlankarPreset[] = [
+  {
+    id: 'aroha_avaroha',
+    names: {
+      en: '1. Shuddha Aroha–Avaroha',
+      kn: '೧. ಆರೋಹ–ಅವರೋಹ',
+      hi: '१. आरोह–अवरोह',
+    },
+    hint: {
+      en: 'S R G M P D N S\' · Pure ascending & descending scale',
+      kn: 'ಸ ರಿ ಗ ಮ ಪ ಧ ನಿ ಸ\' · ರಾಗದ ಶುದ್ಧ ಆರೋಹ-ಅವರೋಹ',
+      hi: 'सा रे ग म प ध नि सां · राग का शुद्ध आरोह-अवरोह',
+    },
+  },
+  {
+    id: 'three_step',
+    names: {
+      en: '2. 3-Note Alankar (1-2-3)',
+      kn: '೨. ೩-ಸ್ವರ ಅಲಂಕಾರ',
+      hi: '२. ३-स्वर अलंकार',
+    },
+    hint: {
+      en: 'S R G | R G M | G M P… builds smooth step transitions',
+      kn: 'ಸ ರಿ ಗ | ರಿ ಗ ಮ | ಗ ಮ ಪ… ಮೃದು ಸ್ವರ ಚಲನೆ',
+      hi: 'सा रे ग | रे ग म | ग म प… सहज स्वर संचरण',
+    },
+  },
+  {
+    id: 'four_step',
+    names: {
+      en: '3. 4-Note Alankar (1-2-3-4)',
+      kn: '೩. ೪-ಸ್ವರ ಅಲಂಕಾರ',
+      hi: '३. ४-स्वर अलंकार',
+    },
+    hint: {
+      en: 'S R G M | R G M P… aligns squarely to 4-beat Chhand',
+      kn: 'ಸ ರಿ ಗ ಮ | ರಿ ಗ ಮ ಪ… ಚತುಸ್ರ ಗತಿಗೆ ಪೂರಕ',
+      hi: 'सा रे ग म | रे ग म प… चतस्र छंद के अनुकूल',
+    },
+  },
+  {
+    id: 'merukhand_skip',
+    names: {
+      en: '4. Merukhand Wave (1-3-2-4)',
+      kn: '೪. ಮೇರುಖಂಡ ತರಂಗ (೧-೩-೨-೪)',
+      hi: '४. मेरुखंड तरंग (१-३-२-४)',
+    },
+    hint: {
+      en: 'S G R M | R M G P… strengthens interval jump accuracy',
+      kn: 'ಸ ಗ ರಿ ಮ | ರಿ ಮ ಗ ಪ… ದೂರದ ಸ್ವರ ಹಿಡಿತಕ್ಕೆ ಉತ್ತಮ',
+      hi: 'सा ग रे म | रे म ग प… अंतराल शुद्धता हेतु',
+    },
+  },
+  {
+    id: 'kharaj_nyas',
+    names: {
+      en: '5. Kharaj & Nyas Anchor',
+      kn: '೫. ಖರಜ್ ಮತ್ತು ನ್ಯಾಸ ಸಾಧನೆ',
+      hi: '५. खरज एवं न्यास साधना',
+    },
+    hint: {
+      en: '.Pa .Ni Sa | Sa Pa Sa\' · Deep voice stability on Sa & Pa',
+      kn: '.ಪ .ನಿ ಸ | ಸ ಪ ಸ\' · ಮಂದ್ರ ಮತ್ತು ಸ್ಥಾಯಿ ಸ್ವರ ಭದ್ರತೆ',
+      hi: '.प .नि सा | सा प सां · मंद्र व स्थायी स्वर स्थिरता',
+    },
+  },
+];
+
+export function buildRagaAlankarSequence(
+  ragaId: LehraRagaId,
+  patternId: VocalAlankarPatternId
+): string[] {
+  const aroha = getRagaArohaTokens(ragaId);
+  const avaroha = [...aroha].reverse();
+
+  if (patternId === 'aroha_avaroha') {
+    return [...aroha, ...avaroha];
+  }
+
+  if (patternId === 'three_step') {
+    const up: string[] = [];
+    for (let i = 0; i <= aroha.length - 3; i++) {
+      up.push(aroha[i], aroha[i + 1], aroha[i + 2]);
+    }
+    const down: string[] = [];
+    for (let i = 0; i <= avaroha.length - 3; i++) {
+      down.push(avaroha[i], avaroha[i + 1], avaroha[i + 2]);
+    }
+    return [...up, ...down];
+  }
+
+  if (patternId === 'four_step') {
+    const up: string[] = [];
+    for (let i = 0; i <= aroha.length - 4; i++) {
+      up.push(aroha[i], aroha[i + 1], aroha[i + 2], aroha[i + 3]);
+    }
+    const down: string[] = [];
+    for (let i = 0; i <= avaroha.length - 4; i++) {
+      down.push(avaroha[i], avaroha[i + 1], avaroha[i + 2], avaroha[i + 3]);
+    }
+    return [...up, ...down];
+  }
+
+  if (patternId === 'merukhand_skip') {
+    const up: string[] = [];
+    for (let i = 0; i <= aroha.length - 4; i++) {
+      up.push(aroha[i], aroha[i + 2], aroha[i + 1], aroha[i + 3]);
+    }
+    const down: string[] = [];
+    for (let i = 0; i <= avaroha.length - 4; i++) {
+      down.push(avaroha[i], avaroha[i + 2], avaroha[i + 1], avaroha[i + 3]);
+    }
+    return [...up, ...down];
+  }
+
+  // Kharaj & Nyas anchor sequence using Raga's lower/middle lead tone
+  const leadBelow = aroha.includes('N') ? 'N_' : aroha.includes('n') ? 'n_' : 'D_';
+  const medNote = aroha[Math.min(2, aroha.length - 2)] ?? 'G';
+  const highOrPa = aroha.includes('P') ? 'P' : aroha[Math.max(1, aroha.length - 2)] ?? "S'";
+  return ['P_', leadBelow, 'S', 'S', medNote, highOrPa, "S'", highOrPa, medNote, 'S', leadBelow, 'P_', 'S'];
+}
