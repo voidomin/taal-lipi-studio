@@ -52,6 +52,7 @@ import {
   COMPOSED_TIHAIS,
   ComposedKaydaPreset,
   ComposedTihaiPreset,
+  resolveCanonicalPreset,
 } from '../../core/taals/prakarsAndRepertoire';
 import {
   getTaalNameInScript,
@@ -68,6 +69,7 @@ import {
   TablaCompositionType,
 } from '../../db/schema';
 import { livePhoneticTransformOnSpace, TaalMatraGrid } from '../composition/TaalMatraGrid';
+import { useDismissiblePopover } from '../shared/useDismissiblePopover';
 import { TihaiCalculatorView } from '../tihai-calc/TihaiCalculatorView';
 
 type FormFilter =
@@ -273,47 +275,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const paltasRef = useRef<HTMLDivElement | null>(null);
   const tihaiRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!newFormMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (
-        newFormMenuRef.current &&
-        !newFormMenuRef.current.contains(e.target as Node)
-      ) {
-        setNewFormMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setNewFormMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [newFormMenuOpen]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(e.target as Node)
-      ) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [exportMenuOpen]);
+  useDismissiblePopover(newFormMenuRef, newFormMenuOpen, () => setNewFormMenuOpen(false));
+  useDismissiblePopover(exportMenuRef, exportMenuOpen, () => setExportMenuOpen(false));
 
   const primarySection: CompositionSection =
     activeComposition.sections.find(
@@ -456,10 +419,10 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   });
 
   // Look up localized title/description if this composition came from a canonical preset!
-  const matchedCanonicalPreset = useMemo(() => {
-    const rawId = activeComposition.id.replace(/^seed-v\d+-/, '');
-    return COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawId);
-  }, [activeComposition.id]);
+  const matchedCanonicalPreset = useMemo(
+    () => resolveCanonicalPreset(activeComposition),
+    [activeComposition.id]
+  );
 
   const displayTitle = useMemo(() => {
     if (
@@ -482,8 +445,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   }, [matchedCanonicalPreset, activeComposition.notes, script]);
 
   const resolveCompLevel = (c: TablaComposition) => {
-    const rawId = c.id.replace(/^seed-v\d+-/, '');
-    const preset = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawId);
+    const preset = resolveCanonicalPreset(c);
     return c.syllabusLevel ?? preset?.syllabusLevel ?? (c.id.startsWith('seed-') ? 'intermediate' : undefined);
   };
 
@@ -546,8 +508,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
 
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
-        const presetId = c.id.replace(/^seed-v\d+-/, '');
-        const pMatch = COMPOSED_KAYDA_PRESETS.find((p) => p.id === presetId);
+        const pMatch = resolveCanonicalPreset(c);
         const hay = [
           c.title,
           c.gharana,
@@ -605,8 +566,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
         groups[3].items.push(comp);
         continue;
       }
-      const rawId = comp.id.replace(/^seed-v\d+-/, '');
-      const preset = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawId);
+      const preset = resolveCanonicalPreset(comp);
       const level = comp.syllabusLevel ?? preset?.syllabusLevel;
       if (level === 'foundation') {
         groups[0].items.push(comp);
@@ -1230,8 +1190,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                   {group.items.map((comp) => {
                     const active = comp.id === activeComposition.id;
                     const paltaCnt = comp.sections.filter((s) => s.role === 'palta').length;
-                    const rawPresetId = comp.id.replace(/^seed-v\d+-/, '');
-                    const canonical = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawPresetId);
+                    const canonical = resolveCanonicalPreset(comp);
                     const itemTitle =
                       canonical && comp.title === canonical.titles.en
                         ? canonical.titles[script]

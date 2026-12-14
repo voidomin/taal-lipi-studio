@@ -1,10 +1,10 @@
 import {
   adaptNagmaCellsForTempo,
+  getSwaraJustRatio,
   LEHRA_RAGA_LIST,
   LehraNagmaPreset,
   LehraRagaId,
   resolveLehraForTaal,
-  SWARA_SEMITONES_FROM_SA,
 } from '../core/lehras/lehraCompositions';
 import { getFineTunedPitchHz, PitchName } from './tanpuraDrone';
 
@@ -25,33 +25,7 @@ export const LEHRA_RAGAS: Array<{
   nameHi: r.names.hi,
 }));
 
-/**
- * Pure Hindustani Just Intonation frequency ratios relative to Madhya Sa (1.0).
- */
-const SWARA_JUST_RATIOS: Record<string, number> = {
-  P_: 3 / 4,
-  d_: 4 / 5,
-  D_: 27 / 32,
-  n_: 9 / 10,
-  N_: 15 / 16,
-  S: 1.0,
-  r: 16 / 15,
-  R: 9 / 8,
-  g: 6 / 5,
-  G: 5 / 4,
-  M: 4 / 3,
-  m: 45 / 32,
-  P: 3 / 2,
-  d: 8 / 5,
-  D: 27 / 16,
-  n: 9 / 5,
-  N: 15 / 8,
-  "S'": 2.0,
-  "r'": 32 / 15,
-  "R'": 9 / 4,
-  "g'": 12 / 5,
-  "G'": 5 / 2,
-};
+const MAX_PROCEDURAL_CACHE_ENTRIES = 160;
 
 interface SampleZoneSpec {
   url: string;
@@ -97,14 +71,6 @@ const INSTRUMENT_SAMPLE_SPECS: Record<'harmonium' | 'sarangi' | 'bansuri', Sampl
     { url: '/samples/lehra/flute/E5.mp3', naturalHz: 659.25 },
   ],
 };
-
-function getSwaraRatio(swara: string): number {
-  if (SWARA_JUST_RATIOS[swara] !== undefined) {
-    return SWARA_JUST_RATIOS[swara];
-  }
-  const semi = SWARA_SEMITONES_FROM_SA[swara] ?? 0;
-  return Math.pow(2, semi / 12);
-}
 
 function snapToRisingZeroCrossing(data: Float32Array, targetSample: number): number {
   const n = data.length;
@@ -329,6 +295,9 @@ export class LehraSynth {
       d[i] = Math.tanh(val) * 0.78;
     }
 
+    if (this.santoorCache.size >= MAX_PROCEDURAL_CACHE_ENTRIES) {
+      this.santoorCache.clear();
+    }
     this.santoorCache.set(key, buf);
     return buf;
   }
@@ -540,7 +509,7 @@ export class LehraSynth {
           ? subSlotSec + extraHoldBeats * matraDurationSec
           : subSlotSec;
 
-      const freq = baseSa * getSwaraRatio(swara);
+      const freq = baseSa * getSwaraJustRatio(swara);
       const isSamAttack = isSam && subIdx === 0;
       const samBoost = isSamAttack ? 1.18 : 1.0;
       const isLegatoContinuation =
@@ -811,7 +780,7 @@ export class LehraSynth {
   ) {
     const baseSa = getFineTunedPitchHz(pitch, fineTuneCents) * 2;
     const octMul = octaveShift === -1 ? 0.5 : octaveShift === 1 ? 2.0 : 1.0;
-    const freq = baseSa * getSwaraRatio(swaraToken) * octMul;
+    const freq = baseSa * getSwaraJustRatio(swaraToken) * octMul;
     const startTime = ctx.currentTime + 0.015;
 
     if (timbre === 'santoor' || timbre === 'sitar') {

@@ -5,22 +5,18 @@ import {
   ChevronRight,
   Clock,
   Download,
-  Drum,
   Edit3,
   Eye,
   EyeOff,
   Flag,
-  Hand,
   Layers,
   Lock,
   Music,
-  Music2,
   Play,
   Plus,
   Radio,
   RotateCcw,
   Sparkles,
-  Speech,
   Square,
   Trash2,
   Unlock,
@@ -39,6 +35,8 @@ import {
 } from '../../core/lehras/lehraCompositions';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { parseBulkBolLine, renderBol } from '../../core/scripts/transliterate';
+import { getLehraTimbreOptions } from '../shared/audioOptionConfigs';
+import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
 import {
   buildLayakariDemoCells,
   LAYAKARI_BY_ID,
@@ -823,62 +821,17 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div className="grid grid-cols-5 gap-1">
-              {[
-                {
-                  id: 'tabla',
-                  label: t.layerTabla,
-                  active: playbackState.tablaEnabled,
-                  onClick: onToggleTabla,
-                  icon: <Drum className="w-3.5 h-3.5" />,
-                },
-                {
-                  id: 'lehra',
-                  label: t.layerLehra,
-                  active: playbackState.lehraTimbre !== 'off',
-                  onClick: onToggleLehra,
-                  icon: <Radio className="w-3.5 h-3.5" />,
-                },
-                {
-                  id: 'tanpura',
-                  label: t.layerTanpura,
-                  active: playbackState.tanpuraOn,
-                  onClick: onToggleTanpura,
-                  icon: <Music2 className="w-3.5 h-3.5" />,
-                },
-                {
-                  id: 'claps',
-                  label: t.layerClaps,
-                  active: playbackState.clapsEnabled,
-                  onClick: onToggleClaps,
-                  icon: <Hand className="w-3.5 h-3.5" />,
-                },
-                {
-                  id: 'padhant',
-                  label: t.layerPadhant,
-                  active: playbackState.padhantEnabled,
-                  onClick: onTogglePadhant,
-                  icon: <Speech className="w-3.5 h-3.5" />,
-                },
-              ].map((ly) => (
-                <button
-                  key={ly.id}
-                  type="button"
-                  onClick={ly.onClick}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all ${scriptClass}`}
-                  style={{
-                    backgroundColor: ly.active
-                      ? 'var(--accent-sam)'
-                      : 'var(--bg-surface)',
-                    color: ly.active ? '#ffffff' : 'var(--text-muted)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  {ly.icon}
-                  <span className="truncate max-w-full">{ly.label}</span>
-                </button>
-              ))}
-            </div>
+            <LayerIsolationStrip
+              t={t}
+              state={playbackState}
+              scriptClass={scriptClass}
+              variant="mobile_card"
+              onToggleTabla={onToggleTabla}
+              onToggleLehra={onToggleLehra}
+              onToggleTanpura={onToggleTanpura}
+              onToggleClaps={onToggleClaps}
+              onTogglePadhant={onTogglePadhant}
+            />
 
             <div className="grid grid-cols-2 gap-1">
               <button
@@ -1819,16 +1772,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'off', label: t.lehraOff },
-                    { id: 'harmonium', label: t.lehraHarmonium },
-                    { id: 'sarangi', label: t.lehraSarangi },
-                    { id: 'bansuri', label: t.lehraBansuri },
-                    { id: 'santoor', label: t.lehraSantoor },
-                    { id: 'sitar', label: t.lehraSitar },
-                  ] as Array<{ id: LehraTimbre; label: string }>
-                ).map((inst) => {
+                {getLehraTimbreOptions(t).map((inst) => {
                   const active = playbackState.lehraTimbre === inst.id;
                   return (
                     <button

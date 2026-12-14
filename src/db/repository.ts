@@ -86,6 +86,17 @@ export function ensureSeeded(): Promise<void> {
 const TRASH_COMPOSITIONS_STORAGE_KEY = 'taal_lipi_trash_compositions_v1';
 const MAX_TRASH_ENTRIES = 25;
 
+const PORTABLE_LOCAL_PREF_KEYS = [
+  'taal_lipi_setlist_v1',
+  'taal_lipi_endings_v1',
+  'taal_lipi_studio_prefs_v1',
+  'taal_lipi_custom_nagmas_v1',
+  'taal_lipi_theme',
+  'taal_lipi_script',
+  'taal_lipi_role',
+  'taal_lipi_mic_latency_ms',
+] as const;
+
 export interface DeletedCompositionEntry {
   composition: TablaComposition;
   deletedAt: number;
@@ -242,16 +253,24 @@ export const compositionRepo = {
     const customPrakars = await db.customPrakars.toArray();
     const customEndings = await db.customEndings.toArray();
     const logs = await db.riyaazLogs.orderBy('createdAt').reverse().limit(200).toArray();
+    const localPreferences: Record<string, string> = {};
+    if (typeof localStorage !== 'undefined') {
+      for (const key of PORTABLE_LOCAL_PREF_KEYS) {
+        const val = localStorage.getItem(key);
+        if (val !== null) localPreferences[key] = val;
+      }
+    }
     return JSON.stringify(
       {
         studio: 'Taal Lipi — Hindustani Composition Studio',
-        version: 3,
+        version: 4,
         exportedAt: new Date().toISOString(),
         compositions: all,
         customTaals,
         customPrakars,
         customEndings,
         riyaazLogs: logs,
+        localPreferences,
       },
       null,
       2
@@ -281,6 +300,19 @@ export const compositionRepo = {
     if (list.length > 0) {
       await db.compositions.bulkPut(list);
       importedCount += list.length;
+    }
+    if (
+      parsed?.localPreferences &&
+      typeof parsed.localPreferences === 'object' &&
+      typeof localStorage !== 'undefined'
+    ) {
+      for (const key of PORTABLE_LOCAL_PREF_KEYS) {
+        const val = parsed.localPreferences[key];
+        if (typeof val === 'string') {
+          localStorage.setItem(key, val);
+          importedCount += 1;
+        }
+      }
     }
     if (importedCount === 0) {
       throw new Error('No valid compositions or custom forms found in backup file.');

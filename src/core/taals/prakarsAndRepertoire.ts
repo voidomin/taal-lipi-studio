@@ -4410,3 +4410,15 @@ export const COMPOSED_KAYDA_PRESETS: ComposedKaydaPreset[] = [
   ...V6_FOUNDATION_AND_GHARANA_PRESETS,
   ...GURU_NOTEBOOK_PRESETS,
 ];
+
+/**
+ * Resolves a canonical built-in Kayda/Bandish preset from either a raw preset ID
+ * or a versioned `seed-vN-<presetId>` database record ID.
+ */
+export function resolveCanonicalPreset(
+  compOrId: string | { id: string }
+): ComposedKaydaPreset | undefined {
+  const id = typeof compOrId === 'string' ? compOrId : compOrId.id;
+  const rawId = id.replace(/^seed-v\d+-/, '');
+  return COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawId);
+}

@@ -1,45 +1,12 @@
 import {
+  getSwaraJustRatio,
   LEHRA_RAGA_LIST,
   LehraRagaId,
-  SWARA_SEMITONES_FROM_SA,
 } from '../core/lehras/lehraCompositions';
 import { AngMarker } from '../core/taals/taals';
 import { getFineTunedPitchHz, PitchName } from './tanpuraDrone';
 
 export type SwarmandalMode = 'off' | 'every_sam' | 'every_2' | 'every_4';
-
-const SWARA_JUST_RATIOS: Record<string, number> = {
-  P_: 3 / 4,
-  d_: 4 / 5,
-  D_: 27 / 32,
-  n_: 9 / 10,
-  N_: 15 / 16,
-  S: 1.0,
-  r: 16 / 15,
-  R: 9 / 8,
-  g: 6 / 5,
-  G: 5 / 4,
-  M: 4 / 3,
-  m: 45 / 32,
-  P: 3 / 2,
-  d: 8 / 5,
-  D: 27 / 16,
-  n: 9 / 5,
-  N: 15 / 8,
-  "S'": 2.0,
-  "r'": 32 / 15,
-  "R'": 9 / 4,
-  "g'": 12 / 5,
-  "G'": 5 / 2,
-};
-
-function swaraToRatio(swara: string): number {
-  if (SWARA_JUST_RATIOS[swara] !== undefined) {
-    return SWARA_JUST_RATIOS[swara];
-  }
-  const semi = SWARA_SEMITONES_FROM_SA[swara] ?? 0;
-  return Math.pow(2, semi / 12);
-}
 
 /**
  * iShala-Inspired Raga Swarmandal (Sympathetic Harp Zither) & Bronze Manjeera Engine:
@@ -170,7 +137,7 @@ export class SwarmandalAndManjeeraEngine {
 
     const stepSec = 0.044; // Graceful 44ms finger harp glissando across Raga strings
     scale.forEach((swara, idx) => {
-      const freq = baseSa * swaraToRatio(swara);
+      const freq = baseSa * getSwaraJustRatio(swara);
       const t = startTime + idx * stepSec;
       const buf = this.getPluckedStringBuffer(ctx, freq);
 

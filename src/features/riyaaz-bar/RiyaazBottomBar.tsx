@@ -1,20 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
-  Drum,
   Flag,
   Gauge,
-  Hand,
   Lock,
   Maximize2,
   Mic,
-  Music2,
   Play,
   Radio,
   Sliders,
   Sparkles,
-  Speech,
   Square,
   Timer,
   X,
@@ -41,6 +37,13 @@ import {
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { getTaalNameInScript, TaalDefinition } from '../../core/taals/taals';
+import {
+  getLehraTimbreOptions,
+  TANPURA_SPEED_OPTIONS,
+  TANPURA_TUNING_OPTIONS,
+} from '../shared/audioOptionConfigs';
+import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
+import { useDismissiblePopover } from '../shared/useDismissiblePopover';
 
 interface RiyaazBottomBarProps {
   taal: TaalDefinition;
@@ -155,23 +158,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
-  useEffect(() => {
-    if (!openPanel) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (footerRef.current && !footerRef.current.contains(e.target as Node)) {
-        setOpenPanel(null);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenPanel(null);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [openPanel]);
+  useDismissiblePopover(footerRef, openPanel !== null, () => setOpenPanel(null));
 
   const handleTapTempo = () => {
     const now = performance.now();
@@ -191,44 +178,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
   const taalName = getTaalNameInScript(taal, script);
   const lehraActive = state.lehraTimbre !== 'off';
-
-  const layerItems = [
-    {
-      id: 'tabla',
-      label: t.layerTabla,
-      active: state.tablaEnabled,
-      onClick: onToggleTabla,
-      icon: <Drum className="w-3.5 h-3.5" />,
-    },
-    {
-      id: 'lehra',
-      label: t.layerLehra,
-      active: lehraActive,
-      onClick: onToggleLehra,
-      icon: <Radio className="w-3.5 h-3.5" />,
-    },
-    {
-      id: 'tanpura',
-      label: t.layerTanpura,
-      active: state.tanpuraOn,
-      onClick: onToggleTanpura,
-      icon: <Music2 className="w-3.5 h-3.5" />,
-    },
-    {
-      id: 'claps',
-      label: t.layerClaps,
-      active: state.clapsEnabled,
-      onClick: onToggleClaps,
-      icon: <Hand className="w-3.5 h-3.5" />,
-    },
-    {
-      id: 'padhant',
-      label: t.layerPadhant,
-      active: state.padhantEnabled,
-      onClick: onTogglePadhant,
-      icon: <Speech className="w-3.5 h-3.5" />,
-    },
-  ];
+  const timbreOptions = getLehraTimbreOptions(t);
 
   return (
     <footer
@@ -309,26 +259,17 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
               </div>
 
               {/* 5 Independent Layer Toggle Pills (Especially Handy on Mobile/Tablet!) */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {layerItems.map((ly) => (
-                  <button
-                    key={ly.id}
-                    type="button"
-                    onClick={ly.onClick}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
-                    style={{
-                      backgroundColor: ly.active
-                        ? 'var(--accent-sam)'
-                        : 'var(--bg-elevated)',
-                      color: ly.active ? '#ffffff' : 'var(--text-muted)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    {ly.icon}
-                    <span>{ly.label}</span>
-                  </button>
-                ))}
-              </div>
+              <LayerIsolationStrip
+                t={t}
+                state={state}
+                scriptClass={scriptClass}
+                variant="popover_wrap"
+                onToggleTabla={onToggleTabla}
+                onToggleLehra={onToggleLehra}
+                onToggleTanpura={onToggleTanpura}
+                onToggleClaps={onToggleClaps}
+                onTogglePadhant={onTogglePadhant}
+              />
 
               {/* Lehra Instrument, Raga, Sa Pitch & Padhant Voice */}
               <div className="grid grid-cols-2 gap-2">
@@ -348,12 +289,11 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       color: 'var(--text-primary)',
                     }}
                   >
-                    <option value="off">{t.lehraOff}</option>
-                    <option value="harmonium">{t.lehraHarmonium}</option>
-                    <option value="sarangi">{t.lehraSarangi}</option>
-                    <option value="bansuri">{t.lehraBansuri}</option>
-                    <option value="santoor">{t.lehraSantoor}</option>
-                    <option value="sitar">{t.lehraSitar}</option>
+                    {timbreOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -417,10 +357,11 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     color: 'var(--text-primary)',
                   }}
                 >
-                  <option value="PA">{t.tanpuraLabel}: Pa–Sa</option>
-                  <option value="MA">{t.tanpuraLabel}: Ma–Sa</option>
-                  <option value="NI">{t.tanpuraLabel}: Ni–Sa</option>
-                  <option value="SA">{t.tanpuraLabel}: Sa–Sa</option>
+                  {TANPURA_TUNING_OPTIONS.map((tn) => (
+                    <option key={tn.id} value={tn.id}>
+                      {t.tanpuraLabel}: {tn.shortLabel}
+                    </option>
+                  ))}
                 </select>
 
                 <select
@@ -549,9 +490,11 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       color: 'var(--text-primary)',
                     }}
                   >
-                    <option value="slow">Tanpura Speed: Slow</option>
-                    <option value="medium">Tanpura Speed: Med</option>
-                    <option value="fast">Tanpura Speed: Fast</option>
+                    {TANPURA_SPEED_OPTIONS.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        Tanpura Speed: {sp.label}
+                      </option>
+                    ))}
                   </select>
 
                   <label
@@ -1334,30 +1277,17 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
           </button>
 
           {/* Desktop 5-Layer Direct Isolation Pills! */}
-          <div
-            className="hidden lg:inline-flex items-center rounded-xl p-0.5 gap-0.5 ml-1"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {layerItems.map((ly) => (
-              <button
-                key={ly.id}
-                type="button"
-                onClick={ly.onClick}
-                title={ly.label}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${scriptClass}`}
-                style={{
-                  backgroundColor: ly.active ? 'var(--accent-sam)' : 'transparent',
-                  color: ly.active ? '#ffffff' : 'var(--text-muted)',
-                }}
-              >
-                {ly.icon}
-                <span className="hidden xl:inline">{ly.label}</span>
-              </button>
-            ))}
-          </div>
+          <LayerIsolationStrip
+            t={t}
+            state={state}
+            scriptClass={scriptClass}
+            variant="desktop_pills"
+            onToggleTabla={onToggleTabla}
+            onToggleLehra={onToggleLehra}
+            onToggleTanpura={onToggleTanpura}
+            onToggleClaps={onToggleClaps}
+            onTogglePadhant={onTogglePadhant}
+          />
         </div>
 
         {/* Right: Sa Pitch + Trainer + Studio Mixer + Mic Coach + Stage Mode */}

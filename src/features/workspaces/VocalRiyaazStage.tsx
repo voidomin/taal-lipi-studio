@@ -19,12 +19,16 @@ import { PlaybackState } from '../../audio/riyaazEngine';
 import { SwarmandalMode } from '../../audio/swarmandalSynth';
 import {
   formatPitchShrutiSummary,
-  PITCH_FREQUENCIES,
+  PITCH_NAMES,
   PitchName,
   SHRUTI_REFERENCE_BY_PITCH,
   TanpuraSpeed,
   TanpuraTuning,
 } from '../../audio/tanpuraDrone';
+import {
+  TANPURA_SPEED_OPTIONS,
+  TANPURA_TUNING_OPTIONS,
+} from '../shared/audioOptionConfigs';
 import {
   getSwaraLabel,
   HINDUSTANI_SWARAS,
@@ -93,21 +97,6 @@ interface VocalRiyaazStageProps {
   ) => void;
   onOpenDailyRoutines?: () => void;
 }
-
-const PITCH_LIST = Object.keys(PITCH_FREQUENCIES) as PitchName[];
-
-const TANPURA_TUNINGS: { id: TanpuraTuning; label: string }[] = [
-  { id: 'PA', label: 'Pa – Sa' },
-  { id: 'MA', label: 'Ma – Sa' },
-  { id: 'NI', label: 'Ni – Sa' },
-  { id: 'SA', label: 'Sa – Sa' },
-];
-
-const TANPURA_SPEEDS: { id: TanpuraSpeed; label: string }[] = [
-  { id: 'slow', label: 'Slow' },
-  { id: 'medium', label: 'Med' },
-  { id: 'fast', label: 'Fast' },
-];
 
 export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   allTaals,
@@ -1153,7 +1142,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               </div>
             </div>
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
-              {PITCH_LIST.map((p) => {
+              {PITCH_NAMES.map((p) => {
                 const active = playbackState.pitch === p;
                 const sh = SHRUTI_REFERENCE_BY_PITCH[p];
                 return (
@@ -1191,7 +1180,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
           {/* Tuning + Speed + Dual Tanpura Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-1">
-              {TANPURA_TUNINGS.map((tn) => {
+              {TANPURA_TUNING_OPTIONS.map((tn) => {
                 const active = playbackState.tanpuraTuning === tn.id;
                 return (
                   <button
@@ -1207,14 +1196,14 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    {tn.label}
+                    {tn.intervalLabel}
                   </button>
                 );
               })}
             </div>
 
             <div className="flex items-center gap-1">
-              {TANPURA_SPEEDS.map((sp) => {
+              {TANPURA_SPEED_OPTIONS.map((sp) => {
                 const active = playbackState.tanpuraSpeed === sp.id;
                 return (
                   <button

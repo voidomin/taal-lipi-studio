@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveBolStrokeEvents } from '../../audio/bolStrokePlan';
 import {
   formatPitchShrutiSummary,
   getFineTunedPitchHz,
@@ -13,6 +14,7 @@ import {
   adaptNagmaCellsForTempo,
   buildRagaAlankarSequence,
   getRagaArohaTokens,
+  getSwaraJustRatio,
   LEHRA_RAGA_LIST,
   renderSwaraInScript,
   resolveLehraForTaal,
@@ -39,6 +41,7 @@ import {
   COMPOSED_TIHAIS,
   computeEndingTriggerStep,
   getPrakarLayaMeta,
+  resolveCanonicalPreset,
   THEKA_ENDINGS,
   THEKA_PRAKARS,
 } from '../taals/prakarsAndRepertoire';
@@ -533,5 +536,32 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
         }
       }
     }
+  });
+
+  it('verifies shared bolStrokePlan parity, just-intonation ratios, and canonical preset lookup', () => {
+    // Parity cases that previously differed between live engine and offline WAV exporter:
+    const dhumkita = resolveBolStrokeEvents('dhumkita', 0.6, 0.9, 0.9);
+    expect(dhumkita.map((e) => e.category)).toEqual(['ge', 'tun', 'ke', 'tta']);
+
+    const dhete = resolveBolStrokeEvents('dhete', 0.5, 0.9, 0.9);
+    expect(dhete.map((e) => e.category)).toEqual(['ge', 'ti', 'tta']);
+
+    const kda = resolveBolStrokeEvents('kda', 0.5, 0.9, 0.9);
+    expect(kda.map((e) => e.category)).toEqual(['kat', 'ge', 'na']);
+
+    const take = resolveBolStrokeEvents('take', 0.5, 0.9, 0.9);
+    expect(take.map((e) => e.category)).toEqual(['ta', 'ke']);
+
+    expect(resolveBolStrokeEvents('avagraha', 0.5, 1, 1)).toHaveLength(0);
+
+    // Just-intonation ratios shared across Lehra and Swarmandal
+    expect(getSwaraJustRatio('S')).toBe(1.0);
+    expect(getSwaraJustRatio('P')).toBeCloseTo(1.5, 5);
+    expect(getSwaraJustRatio('G')).toBeCloseTo(1.25, 5);
+
+    // Canonical preset lookup strips versioned seed prefix reliably
+    const firstPreset = COMPOSED_KAYDA_PRESETS[0];
+    expect(resolveCanonicalPreset({ id: `seed-v7-${firstPreset.id}` })?.id).toBe(firstPreset.id);
+    expect(resolveCanonicalPreset('non-existent-id')).toBeUndefined();
   });
 });

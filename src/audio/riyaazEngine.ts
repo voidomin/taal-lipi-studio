@@ -1,4 +1,4 @@
-import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
+import { computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import {
   computeEndingTriggerStep,
   getPrakarLayaMeta,
@@ -8,6 +8,7 @@ import { AngMarker, getTaalMatraMap, TaalDefinition } from '../core/taals/taals'
 import { compositionRepo, db } from '../db/repository';
 import { CompositionSection, TablaComposition } from '../db/schema';
 import { AcousticStrokeId, AcousticTablaBank } from './acousticTablaSynth';
+import { resolveBolStrokeEvents } from './bolStrokePlan';
 import { LehraRagaId, LehraSynth, LehraTimbre } from './lehraEngine';
 import { PadhantAndClapEngine, PadhantVoice } from './padhantSynth';
 import { RealTablaSampleBank, SampleStrokeCategory } from './realSampleBank';
@@ -642,6 +643,7 @@ export class RiyaazAudioEngine {
       fallbackBank: this.fallbackBank,
       lehra: this.lehra,
       padhant: this.padhant,
+      swarmandal: this.swarmandal,
     };
   }
 
@@ -1839,298 +1841,14 @@ export class RiyaazAudioEngine {
     rawToken: string,
     accent: number
   ) {
-    const id =
-      ALIAS_TO_BOL_ID[rawToken] ??
-      ALIAS_TO_BOL_ID[rawToken.toLowerCase()] ??
-      rawToken.toLowerCase();
-
-    if (id === 'avagraha' || !id) return;
-
-    const dVol = this.state.dayanVolume * accent;
-    const bVol = this.state.bayanVolume * accent;
-
-    if (id === 'tirakita') {
-      const step = slotDuration / 4;
-      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
-      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.74);
-      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.72);
-      this.fireStroke('tta', 'dayan_closed', time + step * 3, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'tirakitataka') {
-      const step = slotDuration / 6;
-      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.78);
-      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.72);
-      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.70);
-      this.fireStroke('tta', 'dayan_closed', time + step * 3, dVol * 0.80);
-      this.fireStroke('tta', 'dayan_closed', time + step * 4, dVol * 0.76);
-      this.fireStroke('ke', 'bayan_closed', time + step * 5, bVol * 0.72);
-      return;
-    }
-
-    if (id === 'traka') {
-      // Crisp T-Ra double-snap flam on start + flat Bayan Ka on the 2nd half of the slot
-      const flamDelay = Math.min(0.032, slotDuration * 0.16);
-      this.fireStroke('tta', 'dayan_closed', time, dVol * 0.88);
-      this.fireStroke('ra', 'dayan_closed', time + flamDelay, dVol * 0.78);
-      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.84);
-      return;
-    }
-
-    if (id === 'dhitita') {
-      const step = slotDuration / 3;
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
-      this.fireStroke('tin', 'dayan_open', time + 0.004, dVol * 0.90);
-      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.80);
-      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'titita') {
-      const step = slotDuration / 3;
-      this.fireStroke('tin', 'dayan_open', time, dVol * 0.90);
-      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.80);
-      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'diradira') {
-      const step = slotDuration / 4;
-      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.82);
-      this.fireStroke('ra', 'dayan_closed', time + step, dVol * 0.74);
-      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.80);
-      this.fireStroke('ra', 'dayan_closed', time + step * 3, dVol * 0.74);
-      return;
-    }
-
-    if (id === 'gidataga') {
-      const step = slotDuration / 4;
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.88);
-      this.fireStroke('tta', 'dayan_closed', time + step, dVol * 0.78);
-      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.76);
-      this.fireStroke('ga', 'bayan_open', time + step * 3, bVol * 0.84);
-      return;
-    }
-
-    if (id === 'kitataka') {
-      const step = slotDuration / 4;
-      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.74);
-      this.fireStroke('tta', 'dayan_closed', time + step, dVol * 0.80);
-      this.fireStroke('ti', 'dayan_closed', time + step * 2, dVol * 0.76);
-      this.fireStroke('ke', 'bayan_closed', time + step * 3, bVol * 0.72);
-      return;
-    }
-
-    if (id === 'dhumkita') {
-      const step = slotDuration / 3;
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
-      this.fireStroke('tun', 'dayan_open', time + 0.004, dVol * 0.90);
-      this.fireStroke('ke', 'bayan_closed', time + step, bVol * 0.74);
-      this.fireStroke('tta', 'dayan_closed', time + step * 2, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'taka') {
-      this.fireStroke('tta', 'dayan_closed', time, dVol * 0.80);
-      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.74);
-      return;
-    }
-
-    if (id === 'tita' || id === 'tete' || id === 'tere') {
-      this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
-      this.fireStroke('tta', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.78);
-      return;
-    }
-
-    if (id === 'dhete' || id === 'dhere') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
-      this.fireStroke('ti', 'dayan_closed', time + 0.004, dVol * 0.82);
-      this.fireStroke('tta', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.84);
-      return;
-    }
-
-    if (id === 'dhage') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
-      this.fireStroke('na', 'dayan_open', time + 0.004, dVol * 0.90);
-      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.84);
-      return;
-    }
-
-    if (id === 'dhati') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
-      this.fireStroke('na', 'dayan_open', time + 0.004, dVol * 0.90);
-      this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'take') {
-      this.fireStroke('ta', 'dayan_open', time, dVol * 0.92);
-      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.78);
-      return;
-    }
-
-    if (id === 'tage') {
-      this.fireStroke('ta', 'dayan_open', time, dVol * 0.92);
-      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
-      return;
-    }
-
-    if (id === 'tati') {
-      this.fireStroke('ta', 'dayan_open', time, dVol * 0.90);
-      this.fireStroke('ti', 'dayan_closed', time + slotDuration * 0.5, dVol * 0.82);
-      return;
-    }
-
-    if (id === 'nadha') {
-      this.fireStroke('na', 'dayan_open', time, dVol * 0.90);
-      this.fireStroke('ge', 'bayan_open', time + slotDuration * 0.5, bVol * 0.94);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5 + 0.0045, dVol * 0.92);
-      return;
-    }
-
-    if (id === 'nata') {
-      this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
-      this.fireStroke('ta', 'dayan_open', time + slotDuration * 0.5, dVol * 0.92);
-      return;
-    }
-
-    if (id === 'dhinna') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
-      this.fireStroke('tin', 'dayan_open', time + 0.004, dVol * 0.90);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.86);
-      return;
-    }
-
-    if (id === 'tinna') {
-      this.fireStroke('tin', 'dayan_open', time, dVol * 0.90);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.86);
-      return;
-    }
-
-    if (id === 'tunna') {
-      this.fireStroke('tun', 'dayan_open', time, dVol * 0.92);
-      this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
-      return;
-    }
-
-    if (id === 'gena' || id === 'gina' || id === 'naga') {
-      if (id === 'naga') {
-        this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
-        this.fireStroke('ga', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
-      } else {
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.90);
-        this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.88);
-      }
-      return;
-    }
-
-    if (id === 'kena' || id === 'kina' || id === 'naka') {
-      if (id === 'naka') {
-        this.fireStroke('na', 'dayan_open', time, dVol * 0.88);
-        this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.76);
-      } else {
-        this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
-        this.fireStroke('na', 'dayan_open', time + slotDuration * 0.5, dVol * 0.90);
-      }
-      return;
-    }
-
-    if (id === 'gheghe') {
-      this.fireStroke('ge', 'bayan_open', time, bVol * 0.92);
-      this.fireStroke('ga', 'bayan_open', time + slotDuration * 0.5, bVol * 0.88);
-      return;
-    }
-
-    if (id === 'keke') {
-      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.78);
-      this.fireStroke('ke', 'bayan_closed', time + slotDuration * 0.5, bVol * 0.74);
-      return;
-    }
-
-    if (id === 'gadigana') {
-      const step = slotDuration / 4;
-      this.fireStroke('ga', 'bayan_open', time, bVol * 0.86);
-      this.fireStroke('tin', 'dayan_open', time + step, dVol * 0.84);
-      this.fireStroke('ge', 'bayan_open', time + step * 2, bVol * 0.84);
-      this.fireStroke('na', 'dayan_open', time + step * 3, dVol * 0.90);
-      return;
-    }
-
-    if (id === 'katikana') {
-      const step = slotDuration / 4;
-      this.fireStroke('ke', 'bayan_closed', time, bVol * 0.76);
-      this.fireStroke('ti', 'dayan_closed', time + step, dVol * 0.78);
-      this.fireStroke('ke', 'bayan_closed', time + step * 2, bVol * 0.74);
-      this.fireStroke('na', 'dayan_open', time + step * 3, dVol * 0.88);
-      return;
-    }
-
-    if (id === 'kda') {
-      this.fireStroke('kat', 'bayan_closed', time, bVol * 0.78);
-      this.fireStroke('ge', 'bayan_open', time + 0.024, bVol * 0.92);
-      this.fireStroke('na', 'dayan_open', time + 0.028, dVol * 0.92);
-      return;
-    }
-
-    switch (id) {
-      case 'dha':
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.96);
-        this.fireStroke('na', 'dayan_open', time + 0.0045, dVol * 0.94);
-        break;
-      case 'dhin':
-      case 'dhi':
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.95);
-        this.fireStroke('tin', 'dayan_open', time + 0.0045, dVol * 0.94);
-        break;
-      case 'dhum':
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.98);
-        this.fireStroke('tun', 'dayan_open', time + 0.004, dVol * 0.94);
-        break;
-      case 'dhet':
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
-        this.fireStroke('tta', 'dayan_closed', time + 0.003, dVol * 0.90);
-        break;
-      case 'na':
-        this.fireStroke('na', 'dayan_open', time, dVol * 0.94);
-        break;
-      case 'ta':
-        this.fireStroke('ta', 'dayan_open', time, dVol * 0.94);
-        break;
-      case 'tin':
-      case 'din':
-      case 'di':
-        this.fireStroke('tin', 'dayan_open', time, dVol * 0.92);
-        break;
-      case 'tun':
-        this.fireStroke('tun', 'dayan_open', time, dVol * 0.94);
-        break;
-      case 'ge':
-      case 'gi':
-        this.fireStroke('ge', 'bayan_open', time, bVol * 0.94);
-        break;
-      case 'ga':
-        this.fireStroke('ga', 'bayan_open', time, bVol * 0.92);
-        break;
-      case 'ke':
-      case 'ka':
-      case 'ki':
-        this.fireStroke('ke', 'bayan_closed', time, bVol * 0.80);
-        break;
-      case 'kat':
-        this.fireStroke('kat', 'bayan_closed', time, bVol * 0.88);
-        break;
-      case 'ra':
-        this.fireStroke('ra', 'dayan_closed', time, dVol * 0.76);
-        break;
-      case 'tta':
-        this.fireStroke('tta', 'dayan_closed', time, dVol * 0.82);
-        break;
-      case 'ti':
-      case 'te':
-      default:
-        this.fireStroke('ti', 'dayan_closed', time, dVol * 0.80);
-        break;
+    const events = resolveBolStrokeEvents(
+      rawToken,
+      slotDuration,
+      this.state.dayanVolume * accent,
+      this.state.bayanVolume * accent
+    );
+    for (const ev of events) {
+      this.fireStroke(ev.category, ev.chokeGroup, time + ev.delaySec, ev.gain);
     }
   }
 

@@ -17,7 +17,7 @@ import {
 } from '../../core/i18n/i18n';
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { renderBol } from '../../core/scripts/transliterate';
-import { COMPOSED_KAYDA_PRESETS } from '../../core/taals/prakarsAndRepertoire';
+import { resolveCanonicalPreset } from '../../core/taals/prakarsAndRepertoire';
 import { getTaalNameInScript, TAAL_BY_ID, TAALS } from '../../core/taals/taals';
 import { TablaComposition } from '../../db/schema';
 import { TaalMatraGrid } from '../composition/TaalMatraGrid';
@@ -212,8 +212,7 @@ export const FullBandishScoreModal: React.FC<FullBandishScoreModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {allCompositions.map((c) => {
               const checked = selectedIds.includes(c.id);
-              const rawPresetId = c.id.replace(/^seed-v\d+-/, '');
-              const pMatch = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawPresetId);
+              const pMatch = resolveCanonicalPreset(c);
               const cTitle =
                 pMatch && c.title === pMatch.titles.en ? pMatch.titles[script] : c.title;
               return (
@@ -245,8 +244,7 @@ export const FullBandishScoreModal: React.FC<FullBandishScoreModalProps> = ({
       <div className="space-y-10">
         {compositionsToRender.map((comp) => {
           const cTaal = TAAL_BY_ID[comp.taalId] ?? TAALS[0];
-          const rawPresetId = comp.id.replace(/^seed-v\d+-/, '');
-          const pMatch = COMPOSED_KAYDA_PRESETS.find((p) => p.id === rawPresetId);
+          const pMatch = resolveCanonicalPreset(comp);
           const compTitle =
             pMatch && comp.title === pMatch.titles.en
               ? pMatch.titles[script]

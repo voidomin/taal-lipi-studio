@@ -1,7 +1,8 @@
-import { ALIAS_TO_BOL_ID, computeMatraSubSlots } from '../core/scripts/bolDictionary';
+import { computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import { computeEndingTriggerStep } from '../core/taals/prakarsAndRepertoire';
 import { getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { TablaComposition } from '../db/schema';
+import { resolveBolStrokeEvents } from './bolStrokePlan';
 import { LehraRagaId, LehraTimbre } from './lehraEngine';
 import { PlaybackState, riyaazEngine } from './riyaazEngine';
 import { SampleStrokeCategory } from './realSampleBank';
@@ -75,7 +76,7 @@ export async function renderStudioAudioToWav(
   opts: WavRenderOptions
 ): Promise<{ blob: Blob; filename: string }> {
   const liveCtx = riyaazEngine.getAudioContext();
-  const { realBank, lehra, padhant } = riyaazEngine.getEngineModules();
+  const { realBank, lehra, padhant, swarmandal } = riyaazEngine.getEngineModules();
 
   await Promise.all([
     realBank.preloadAll(liveCtx),
@@ -218,6 +219,7 @@ export async function renderStudioAudioToWav(
   cellsToRender.forEach((bolTokens, idx) => {
     const tStart = idx * matraDur;
     const matraOneBased = (idx % taal.matras) + 1;
+    const avartanOneBased = Math.floor(idx / taal.matras) + 1;
     const meta = matraMap[matraOneBased - 1];
 
     if (effectiveLehraTimbre !== 'off') {
@@ -236,8 +238,42 @@ export async function renderStudioAudioToWav(
       );
     }
 
+    if (
+      meta?.marker?.kind === 'sam' &&
+      state.swarmandalMode !== 'off' &&
+      state.swarmandalVolume > 0.01
+    ) {
+      const cycleInterval =
+        state.swarmandalMode === 'every_sam'
+          ? 1
+          : state.swarmandalMode === 'every_2'
+            ? 2
+            : 4;
+      if ((avartanOneBased - 1) % cycleInterval === 0) {
+        swarmandal.triggerSwarmandalSweep(
+          offline as unknown as AudioContext,
+          centerBus,
+          tStart,
+          effectiveLehraRaga,
+          state.pitch,
+          effectiveFineCents,
+          state.swarmandalVolume
+        );
+      }
+    }
+
     if (meta?.marker?.kind === 'sam' && state.metronomeBell) {
       fireOfflineTabla('ghungroo', tStart, 0.25, 0);
+    }
+
+    if (state.manjeeraEnabled && meta?.marker) {
+      swarmandal.triggerManjeera(
+        offline as unknown as AudioContext,
+        centerBus,
+        tStart,
+        meta.marker,
+        0.52
+      );
     }
 
     if (meta?.marker && state.clapsEnabled) {
@@ -254,132 +290,12 @@ export async function renderStudioAudioToWav(
       const slots = computeMatraSubSlots(bolTokens, matraDur);
       slots.forEach(({ rawToken: rawTok, offsetSec, durationSec: subDur }) => {
         const subT = tStart + offsetSec;
-        const id =
-          ALIAS_TO_BOL_ID[rawTok] ??
-          ALIAS_TO_BOL_ID[rawTok.toLowerCase()] ??
-          rawTok.toLowerCase();
-        if (!id || id === 'avagraha') return;
-
         const dVol = state.dayanVolume * 0.92;
         const bVol = state.bayanVolume * 0.94;
-
-        if (id === 'dha' || id === 'dhin' || id === 'dhi') {
-          fireOfflineTabla('ge', subT, bVol, -0.08);
-          fireOfflineTabla(id === 'dha' ? 'na' : 'tin', subT + 0.004, dVol, 0.08);
-        } else if (id === 'tirakita') {
-          const st = subDur / 4;
-          fireOfflineTabla('ti', subT, dVol * 0.84, 0.08);
-          fireOfflineTabla('ra', subT + st, dVol * 0.8, 0.08);
-          fireOfflineTabla('ke', subT + st * 2, bVol * 0.82, -0.08);
-          fireOfflineTabla('tta', subT + st * 3, dVol * 0.88, 0.08);
-        } else if (id === 'tirakitataka') {
-          const st = subDur / 6;
-          fireOfflineTabla('ti', subT, dVol * 0.8, 0.08);
-          fireOfflineTabla('ra', subT + st, dVol * 0.74, 0.08);
-          fireOfflineTabla('ke', subT + st * 2, bVol * 0.72, -0.08);
-          fireOfflineTabla('tta', subT + st * 3, dVol * 0.82, 0.08);
-          fireOfflineTabla('tta', subT + st * 4, dVol * 0.78, 0.08);
-          fireOfflineTabla('ke', subT + st * 5, bVol * 0.74, -0.08);
-        } else if (id === 'traka') {
-          const flamDelay = Math.min(0.032, subDur * 0.16);
-          fireOfflineTabla('tta', subT, dVol * 0.88, 0.08);
-          fireOfflineTabla('ra', subT + flamDelay, dVol * 0.78, 0.08);
-          fireOfflineTabla('ke', subT + subDur * 0.5, bVol * 0.84, -0.08);
-        } else if (id === 'dhitita') {
-          const st = subDur / 3;
-          fireOfflineTabla('ge', subT, bVol * 0.94, -0.08);
-          fireOfflineTabla('tin', subT + 0.004, dVol * 0.9, 0.08);
-          fireOfflineTabla('ti', subT + st, dVol * 0.8, 0.08);
-          fireOfflineTabla('tta', subT + st * 2, dVol * 0.82, 0.08);
-        } else if (id === 'titita') {
-          const st = subDur / 3;
-          fireOfflineTabla('tin', subT, dVol * 0.9, 0.08);
-          fireOfflineTabla('ti', subT + st, dVol * 0.8, 0.08);
-          fireOfflineTabla('tta', subT + st * 2, dVol * 0.82, 0.08);
-        } else if (id === 'nadha') {
-          fireOfflineTabla('na', subT, dVol * 0.9, 0.08);
-          fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.94, -0.08);
-          fireOfflineTabla('na', subT + subDur * 0.5 + 0.004, dVol * 0.92, 0.08);
-        } else if (id === 'nata') {
-          fireOfflineTabla('na', subT, dVol * 0.88, 0.08);
-          fireOfflineTabla('ta', subT + subDur * 0.5, dVol * 0.92, 0.08);
-        } else if (id === 'diradira') {
-          const st = subDur / 4;
-          fireOfflineTabla('ti', subT, dVol * 0.82, 0.08);
-          fireOfflineTabla('ra', subT + st, dVol * 0.74, 0.08);
-          fireOfflineTabla('ti', subT + st * 2, dVol * 0.8, 0.08);
-          fireOfflineTabla('ra', subT + st * 3, dVol * 0.74, 0.08);
-        } else if (id === 'gidataga') {
-          const st = subDur / 4;
-          fireOfflineTabla('ge', subT, bVol * 0.88, -0.08);
-          fireOfflineTabla('tta', subT + st, dVol * 0.78, 0.08);
-          fireOfflineTabla('ti', subT + st * 2, dVol * 0.76, 0.08);
-          fireOfflineTabla('ga', subT + st * 3, bVol * 0.84, -0.08);
-        } else if (id === 'kitataka') {
-          const st = subDur / 4;
-          fireOfflineTabla('ke', subT, bVol * 0.74, -0.08);
-          fireOfflineTabla('tta', subT + st, dVol * 0.8, 0.08);
-          fireOfflineTabla('ti', subT + st * 2, dVol * 0.76, 0.08);
-          fireOfflineTabla('ke', subT + st * 3, bVol * 0.72, -0.08);
-        } else if (id === 'gadigana') {
-          const st = subDur / 4;
-          fireOfflineTabla('ga', subT, bVol * 0.86, -0.08);
-          fireOfflineTabla('tin', subT + st, dVol * 0.84, 0.08);
-          fireOfflineTabla('ge', subT + st * 2, bVol * 0.84, -0.08);
-          fireOfflineTabla('na', subT + st * 3, dVol * 0.9, 0.08);
-        } else if (id === 'katikana') {
-          const st = subDur / 4;
-          fireOfflineTabla('ke', subT, bVol * 0.76, -0.08);
-          fireOfflineTabla('ti', subT + st, dVol * 0.78, 0.08);
-          fireOfflineTabla('ke', subT + st * 2, bVol * 0.74, -0.08);
-          fireOfflineTabla('na', subT + st * 3, dVol * 0.88, 0.08);
-        } else if (id === 'dhage') {
-          fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
-          fireOfflineTabla('na', subT + 0.004, dVol * 0.88, 0.08);
-          fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.84, -0.08);
-        } else if (id === 'dhati') {
-          fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
-          fireOfflineTabla('na', subT + 0.004, dVol * 0.88, 0.08);
-          fireOfflineTabla('ti', subT + subDur * 0.5, dVol * 0.82, 0.08);
-        } else if (id === 'tati') {
-          fireOfflineTabla('ta', subT, dVol * 0.9, 0.08);
-          fireOfflineTabla('ti', subT + subDur * 0.5, dVol * 0.82, 0.08);
-        } else if (id === 'tage') {
-          fireOfflineTabla('ta', subT, dVol * 0.9, 0.08);
-          fireOfflineTabla('ge', subT + subDur * 0.5, bVol * 0.88, -0.08);
-        } else if (id === 'dhinna') {
-          fireOfflineTabla('ge', subT, bVol * 0.92, -0.08);
-          fireOfflineTabla('tin', subT + 0.004, dVol * 0.88, 0.08);
-          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.86, 0.08);
-        } else if (id === 'tinna') {
-          fireOfflineTabla('tin', subT, dVol * 0.9, 0.08);
-          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.86, 0.08);
-        } else if (id === 'gena' || id === 'gina') {
-          fireOfflineTabla('ge', subT, bVol * 0.9, -0.08);
-          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.88, 0.08);
-        } else if (id === 'kena' || id === 'kina') {
-          fireOfflineTabla('ke', subT, bVol * 0.78, -0.08);
-          fireOfflineTabla('na', subT + subDur * 0.5, dVol * 0.88, 0.08);
-        } else if (id === 'taka') {
-          fireOfflineTabla('tta', subT, dVol * 0.82, 0.08);
-          fireOfflineTabla('ke', subT + subDur * 0.5, bVol * 0.74, -0.08);
-        } else if (id === 'tete' || id === 'tita') {
-          fireOfflineTabla('ti', subT, dVol * 0.85, 0.08);
-          fireOfflineTabla('tta', subT + subDur * 0.5, dVol * 0.84, 0.08);
-        } else if (id === 'na' || id === 'ta') {
-          fireOfflineTabla(id, subT, dVol, 0.08);
-        } else if (id === 'tin' || id === 'din' || id === 'di') {
-          fireOfflineTabla('tin', subT, dVol, 0.08);
-        } else if (id === 'tun') {
-          fireOfflineTabla('tun', subT, dVol, 0.08);
-        } else if (id === 'ge' || id === 'gi' || id === 'ga') {
-          fireOfflineTabla('ge', subT, bVol, -0.08);
-        } else if (id === 'ke' || id === 'ka' || id === 'ki') {
-          fireOfflineTabla('ke', subT, bVol * 0.86, -0.08);
-        } else if (id === 'kat') {
-          fireOfflineTabla('kat', subT, bVol, -0.08);
-        } else {
-          fireOfflineTabla('ti', subT, dVol * 0.86, 0.08);
+        const events = resolveBolStrokeEvents(rawTok, subDur, dVol, bVol);
+        for (const ev of events) {
+          const isBayan = ev.chokeGroup === 'bayan_open' || ev.chokeGroup === 'bayan_closed';
+          fireOfflineTabla(ev.category, subT + ev.delaySec, ev.gain, isBayan ? -0.08 : 0.08);
         }
       });
     }
