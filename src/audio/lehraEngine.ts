@@ -303,10 +303,11 @@ export class LehraSynth {
   }
 
   /**
-   * Generates a concert Hindustani Sitar baj-tar tone with:
-   * - Wire Mizrab plectrum pluck excitation
-   * - Parabolic jawari bridge grazing saturation (harmonic bloom shortly after attack)
-   * - Warm tumba gourd body resonance + subtle jodi/tarab sympathetic shimmer
+   * Generates an authentic Hindustani Concert Sitar baj-tar tone:
+   * - Exact 0-cent stiffness-stretched harmonic series (coupled main baj + jodi wire)
+   * - Curved parabolic Jawari bridge harmonic bloom (15–140ms upper partial swell)
+   * - Multi-mode wooden Tumba gourd & dand neck acoustic formants (~195 Hz, ~540 Hz, ~1380 Hz)
+   * - Fast recursive phasor resonators (zero per-sample sin/exp) & RMS leveling
    */
   private getSitarBuffer(ctx: AudioContext, freq: number): AudioBuffer {
     const key = `${Math.round(freq * 10)}_${ctx.sampleRate}`;
@@ -314,73 +315,169 @@ export class LehraSynth {
     if (existing) return existing;
 
     const sr = ctx.sampleRate;
-    const dur = 2.15;
+    const dur = 1.65;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const d = buf.getChannelData(0);
 
-    const period = Math.max(8, Math.round(sr / freq));
-    const ring = new Float32Array(period);
-    let lpInit = 0;
-    for (let i = 0; i < period; i++) {
-      const w = Math.random() * 2 - 1;
-      // Steel mizrab edge mixed with warm fingerboard fundamental curve
-      lpInit = lpInit * 0.44 + w * 0.56;
-      const phase = (2 * Math.PI * i) / period;
-      ring[i] =
-        0.52 * lpInit * Math.sin(Math.PI * (i / period)) +
-        0.34 * Math.sin(phase) +
-        0.18 * Math.sin(2 * phase) +
-        0.11 * Math.sin(3 * phase);
-    }
+    // Classic open-jawari harmonic spectrum + stiffness stretching + parabolic bridge bloom
+    const specs: Array<{
+      n: number;
+      amp: number;
+      decay: number;
+      bloomMs: number;
+      stiffness: number;
+    }> = [
+      { n: 1, amp: 0.62, decay: 1.25, bloomMs: 0, stiffness: 0.0 },
+      { n: 2, amp: 0.48, decay: 1.45, bloomMs: 9, stiffness: 0.0005 },
+      { n: 3, amp: 0.42, decay: 1.65, bloomMs: 17, stiffness: 0.0011 },
+      { n: 4, amp: 0.36, decay: 1.85, bloomMs: 24, stiffness: 0.0020 },
+      { n: 5, amp: 0.30, decay: 2.15, bloomMs: 30, stiffness: 0.0031 },
+      { n: 6, amp: 0.25, decay: 2.50, bloomMs: 34, stiffness: 0.0044 },
+      { n: 7, amp: 0.19, decay: 2.95, bloomMs: 36, stiffness: 0.0060 },
+      { n: 8, amp: 0.14, decay: 3.45, bloomMs: 38, stiffness: 0.0078 },
+      { n: 9, amp: 0.10, decay: 4.00, bloomMs: 35, stiffness: 0.0098 },
+      { n: 10, amp: 0.065, decay: 4.70, bloomMs: 28, stiffness: 0.012 },
+      { n: 11, amp: 0.04, decay: 5.50, bloomMs: 22, stiffness: 0.0145 },
+    ];
 
-    let cursor = 0;
-    const damping = Math.min(0.9968, 0.9922 + freq / 260000);
-    // Simple 1-pole body resonators (tumba gourd warmth ~210 Hz, jawari bridge ~1180 Hz)
-    const wJawari = (2 * Math.PI * 1180) / sr;
-    let bpJawari = 0;
-    let lpJawari = 0;
-    let rawMax = 0.001;
+    const voices = specs
+      .filter((p) => freq * p.n * (1 + p.stiffness) < sr * 0.42)
+      .map((p) => {
+        const pf = freq * p.n * (1 + p.stiffness);
+        const w = (2 * Math.PI * pf) / sr;
+        const r = Math.exp(-p.decay / sr);
+        const cRe = r * Math.cos(w);
+        const cIm = r * Math.sin(w);
+
+        const hasJodi = p.n <= 3;
+        const wJ = (2 * Math.PI * (pf * 1.00095)) / sr;
+        const cJRe = r * Math.cos(wJ);
+        const cJIm = r * Math.sin(wJ);
+
+        const bloomDecayStep = p.bloomMs > 0 ? Math.exp(-1 / (p.bloomMs * 0.001 * sr)) : 0;
+
+        return {
+          cRe,
+          cIm,
+          re: 0.0,
+          im: -p.amp,
+          hasJodi,
+          cJRe,
+          cJIm,
+          jRe: 0.0,
+          jIm: -p.amp * 0.24,
+          bloomDecayStep,
+          bloomRem: p.bloomMs > 0 ? 1.0 : 0.0,
+        };
+      });
+
+    // Band-limited wooden gourd + dand neck + curved jawari bridge body formants
+    const formants = [
+      { fc: 195, q: 1.8, weight: 0.28 },
+      { fc: 540, q: 2.2, weight: 0.24 },
+      { fc: 1380, q: 2.4, weight: 0.34 },
+    ];
+    const biquads = formants.map((fm) => {
+      const w0 = (2 * Math.PI * fm.fc) / sr;
+      const alpha = Math.sin(w0) / (2 * fm.q);
+      const a0 = 1 + alpha;
+      return {
+        b0: alpha / a0,
+        b2: -alpha / a0,
+        a1: (-2 * Math.cos(w0)) / a0,
+        a2: (1 - alpha) / a0,
+        weight: fm.weight,
+        x1: 0,
+        x2: 0,
+        y1: 0,
+        y2: 0,
+      };
+    });
+
+    const attackStep = Math.exp(-900 / sr);
+    let attackRem = 1.0;
+    const pickStep = Math.exp(-380 / sr);
+    let pickEnv = 0.12;
+    let lpPick = 0;
+
+    let lpState = 0;
+    const lpCoeff = Math.exp((-2 * Math.PI * 4600) / sr);
+    const lpOneMinus = 1 - lpCoeff;
+
+    let sumSqRms = 0;
+    let rmsCount = 0;
+    const rmsStartIdx = Math.floor(0.025 * sr);
+    const rmsEndIdx = Math.floor(0.45 * sr);
 
     for (let i = 0; i < len; i++) {
-      const next = (cursor + 1) % period;
-      const s0 = ring[cursor];
-      const nextRaw = (0.58 * s0 + 0.42 * ring[next]) * damping;
-      ring[cursor] = nextRaw;
-      cursor = next;
+      attackRem *= attackStep;
+      const attack = 1 - attackRem;
 
-      const t = i / sr;
-      // Curved jawari bridge grazing blooms ~20..120ms after the mizrab attack
-      const jawariSwell = (1 - Math.exp(-t * 95)) * Math.exp(-t * 2.1);
-      const bridgeDrive = 1.2 + jawariSwell * 1.55;
-      const grazed = Math.tanh(s0 * bridgeDrive) / Math.tanh(bridgeDrive);
+      let harmonicSum = 0;
+      for (let v = 0; v < voices.length; v++) {
+        const vc = voices[v];
+        const nextRe = vc.re * vc.cRe - vc.im * vc.cIm;
+        const nextIm = vc.re * vc.cIm + vc.im * vc.cRe;
+        vc.re = nextRe;
+        vc.im = nextIm;
 
-      // Sympathetic tarab octave + subtle jodi detuned shimmer
-      const tarab =
-        0.16 * jawariSwell * Math.sin(2 * Math.PI * (freq * 2.0015) * t) +
-        0.11 * Math.exp(-t * 1.65) * Math.sin(2 * Math.PI * (freq * 1.0011) * t);
+        let contribution = nextRe;
+        if (vc.hasJodi) {
+          const njRe = vc.jRe * vc.cJRe - vc.jIm * vc.cJIm;
+          const njIm = vc.jRe * vc.cJIm + vc.jIm * vc.cJRe;
+          vc.jRe = njRe;
+          vc.jIm = njIm;
+          contribution += njRe;
+        }
 
-      // Steel mizrab plectrum transient click in first ~6ms
-      const mizrab = (Math.random() * 2 - 1) * Math.exp(-t * 360) * 0.22;
+        if (vc.bloomDecayStep > 0) {
+          vc.bloomRem *= vc.bloomDecayStep;
+          const bloomEnv = 1.0 - 0.55 * vc.bloomRem;
+          harmonicSum += contribution * bloomEnv;
+        } else {
+          harmonicSum += contribution;
+        }
+      }
 
-      const sum = grazed * 0.78 + tarab + mizrab;
-      // Gentle state-variable jawari formant emphasis without brittle hiss
-      const hpJ = sum - lpJawari - 0.55 * bpJawari;
-      bpJawari += wJawari * hpJ;
-      lpJawari += wJawari * bpJawari;
+      // Delicate steel mizrab wire-pluck onset (first ~5ms)
+      pickEnv *= pickStep;
+      const white = Math.random() * 2 - 1;
+      lpPick = lpPick * 0.55 + white * 0.45;
+      const mizrabTransient = lpPick * pickEnv;
 
-      const outSample = (sum * 0.72 + bpJawari * 0.34) * Math.exp(-t * 1.28);
-      d[i] = outSample;
-      const absV = Math.abs(outSample);
-      if (absV > rawMax) rawMax = absV;
+      const raw = harmonicSum * 0.36 * attack + mizrabTransient;
+
+      let body = 0;
+      for (let f = 0; f < biquads.length; f++) {
+        const bq = biquads[f];
+        const y = bq.b0 * raw + bq.b2 * bq.x2 - bq.a1 * bq.y1 - bq.a2 * bq.y2;
+        bq.x2 = bq.x1;
+        bq.x1 = raw;
+        bq.y2 = bq.y1;
+        bq.y1 = y;
+        body += y * bq.weight;
+      }
+
+      const blended = raw * 0.72 + body * 0.52;
+      lpState = lpState * lpCoeff + blended * lpOneMinus;
+      const shaped = Math.tanh(lpState * 1.15);
+      d[i] = shaped;
+
+      if (i >= rmsStartIdx && i < rmsEndIdx) {
+        sumSqRms += shaped * shaped;
+        rmsCount += 1;
+      }
     }
 
-    const norm = Math.min(1.6, 0.80 / rawMax);
+    // Calibrate body loudness by steady RMS (~0.24) so Sitar balances evenly with Harmonium/Bansuri
+    const measuredRms = Math.sqrt(sumSqRms / Math.max(1, rmsCount));
+    const norm = Math.max(0.45, Math.min(2.1, 0.24 / Math.max(0.03, measuredRms)));
     for (let i = 0; i < len; i++) {
-      d[i] *= norm;
+      d[i] = Math.max(-0.92, Math.min(0.92, d[i] * norm));
     }
 
-    if (this.sitarCache.size > 160) {
+    if (this.sitarCache.size >= MAX_PROCEDURAL_CACHE_ENTRIES) {
       this.sitarCache.clear();
     }
     this.sitarCache.set(key, buf);
@@ -404,25 +501,26 @@ export class LehraSynth {
     const src = ctx.createBufferSource();
     src.buffer = buf;
 
-    // Subtle baj-tar meend slide across 1-3 semitone legato steps for Sitar
+    // Expressive baj-tar meend glide across connected stepwise swaras (1-4 semitones) for Sitar
     if (timbre === 'sitar' && isLegatoContinuation && this.lastPlayedFreqHz !== null) {
       const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / freq);
-      if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 350) {
-        src.detune.setValueAtTime(intervalCents * 0.42, startTime);
-        src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.042, durationSec * 0.25));
+      if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 450) {
+        src.detune.setValueAtTime(intervalCents * 0.48, startTime);
+        src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.065, durationSec * 0.28));
       }
     }
 
-    const levelScale = timbre === 'sitar' ? 0.44 : 0.42;
+    const levelScale = timbre === 'sitar' ? 0.56 : 0.42;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(volume * levelScale * samBoost, startTime);
+    g.gain.setValueAtTime(0.0005, startTime);
+    g.gain.linearRampToValueAtTime(volume * levelScale * samBoost, startTime + 0.005);
 
     let stopTime: number | undefined;
     if (timbre === 'sitar') {
-      // Let sustained notes bloom, but trim neatly past the beat so rapid tans stay crisp
-      const tailDur = Math.min(1.95, Math.max(durationSec + 0.16, 0.28));
+      // Allow natural ring past beat boundaries while smoothly releasing before clashing
+      const tailDur = Math.min(2.15, Math.max(durationSec + 0.22, 0.34));
       stopTime = startTime + tailDur;
-      const fadeStart = startTime + Math.max(0.04, tailDur - 0.055);
+      const fadeStart = startTime + Math.max(0.05, tailDur - 0.08);
       g.gain.setValueAtTime(volume * levelScale * samBoost, fadeStart);
       g.gain.linearRampToValueAtTime(0.0005, stopTime);
     }
@@ -436,18 +534,18 @@ export class LehraSynth {
     this.activeSources.add(src);
     src.onended = () => this.activeSources.delete(src);
 
-    // Subtle high-octave Chikari wire flick on Sam for Sitar!
+    // Subtle high-octave Chikari wire shimmer on Sam for Sitar!
     if (timbre === 'sitar' && isSamAttack) {
       const chikariFreq = freq < 440 ? freq * 2 : freq;
       const chikariSrc = ctx.createBufferSource();
       chikariSrc.buffer = this.getSitarBuffer(ctx, chikariFreq);
       const cg = ctx.createGain();
-      cg.gain.setValueAtTime(volume * 0.11, startTime + 0.006);
-      cg.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.24);
+      cg.gain.setValueAtTime(volume * 0.14, startTime + 0.008);
+      cg.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.32);
       chikariSrc.connect(cg);
       cg.connect(destination);
-      chikariSrc.start(startTime + 0.006);
-      chikariSrc.stop(startTime + 0.26);
+      chikariSrc.start(startTime + 0.008);
+      chikariSrc.stop(startTime + 0.34);
       this.activeSources.add(chikariSrc);
       chikariSrc.onended = () => this.activeSources.delete(chikariSrc);
     }
