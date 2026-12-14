@@ -540,17 +540,17 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
           >
             <div>
               <label
-                className="block text-[10.5px] font-bold mb-1"
+                className={`block text-[10.5px] font-bold mb-1 ${scriptClass}`}
                 style={{ color: 'var(--text-muted)' }}
               >
-                Taal Name
+                {t.customTaalNameLabel}
               </label>
               <input
                 type="text"
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
-                placeholder="e.g. Pancham Sawari"
-                className="w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none"
+                placeholder={t.customTaalNamePlaceholder}
+                className={`w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none ${scriptClass}`}
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
@@ -559,10 +559,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             </div>
             <div>
               <label
-                className="block text-[10.5px] font-bold mb-1"
+                className={`block text-[10.5px] font-bold mb-1 ${scriptClass}`}
                 style={{ color: 'var(--text-muted)' }}
               >
-                Vibhag Pattern (e.g. 3+4+4+4)
+                {t.customTaalPatternLabel}
               </label>
               <input
                 type="text"
@@ -578,10 +578,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             </div>
             <div>
               <label
-                className="block text-[10.5px] font-bold mb-1"
+                className={`block text-[10.5px] font-bold mb-1 ${scriptClass}`}
                 style={{ color: 'var(--text-muted)' }}
               >
-                Khali on Vibhag #
+                {t.customTaalKhaliLabel}
               </label>
               <input
                 type="number"
@@ -601,7 +601,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 type="button"
                 onClick={handleCreateCustomTaal}
                 disabled={!customName.trim()}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-45 ${scriptClass}`}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-60 disabled:text-white/80 ${scriptClass}`}
                 style={{ backgroundColor: 'var(--accent-sam)' }}
               >
                 {t.saveTaalBtn}
@@ -960,7 +960,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('prakars')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
                 style={{
                   backgroundColor:
                     rightPaneTab === 'prakars' ? 'var(--bg-surface)' : 'transparent',
@@ -980,7 +980,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('endings')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
                 style={{
                   backgroundColor:
                     rightPaneTab === 'endings' ? 'var(--bg-surface)' : 'transparent',
@@ -999,7 +999,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('layakari')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
                 style={{
                   backgroundColor:
                     rightPaneTab === 'layakari' ? 'var(--bg-surface)' : 'transparent',
@@ -1016,7 +1016,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('lehra')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
                 style={{
                   backgroundColor:
                     rightPaneTab === 'lehra' ? 'var(--bg-surface)' : 'transparent',
@@ -1681,7 +1681,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                             onPlayTaalCells(selectedTaal, demoCells, lbl);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                        className={`px-2 py-1 rounded-lg text-[11.5px] font-bold transition-all ${scriptClass}`}
                         style={{
                           backgroundColor: active
                             ? 'var(--accent-tali)'

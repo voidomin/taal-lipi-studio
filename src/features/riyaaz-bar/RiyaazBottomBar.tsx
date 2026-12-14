@@ -1102,7 +1102,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
             ) : (
               <>
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{t.playTaalBtn}</span>
+                <span className="sm:hidden">{t.playShortBtn}</span>
+                <span className="hidden sm:inline">{t.playTaalBtn}</span>
               </>
             )}
           </button>

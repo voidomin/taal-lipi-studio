@@ -276,6 +276,20 @@ export interface StudioTranslations {
   loadStarterSetBtn: string;
   addToSetlistTitle: string;
   audioProfilePhone: string;
+  ws1NavShort: string;
+  ws2NavShort: string;
+  ws3NavShort: string;
+  vocalNav1: string;
+  vocalNav1Short: string;
+  vocalNav2: string;
+  vocalNav2Short: string;
+  roleTabla: string;
+  roleVocal: string;
+  playShortBtn: string;
+  customTaalNameLabel: string;
+  customTaalNamePlaceholder: string;
+  customTaalPatternLabel: string;
+  customTaalKhaliLabel: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -553,6 +567,20 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     loadStarterSetBtn: 'Load Beginner Trio (#1→#3)',
     addToSetlistTitle: 'Add / Remove from Setlist',
     audioProfilePhone: 'Phone Speaker',
+    ws1NavShort: '1. Taal',
+    ws2NavShort: '2. Bandish',
+    ws3NavShort: '3. Tools',
+    vocalNav1: '1. Vocal Riyaaz Stage',
+    vocalNav1Short: '1. Vocal',
+    vocalNav2: '2. Recorder & Diary',
+    vocalNav2Short: '2. Diary',
+    roleTabla: 'Tabla',
+    roleVocal: 'Vocal',
+    playShortBtn: 'Play',
+    customTaalNameLabel: 'Taal Name',
+    customTaalNamePlaceholder: 'e.g. Pancham Sawari',
+    customTaalPatternLabel: 'Vibhag Pattern (e.g. 3+4+4+4)',
+    customTaalKhaliLabel: 'Khali on Vibhag #',
   },
 
   kn: {
@@ -574,7 +602,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     newCustomTaalBtn: 'ಹೊಸ ತಾಳ',
     baseTheka: 'ಶುದ್ಧ ಥೇಕಾ',
     thekaPrakarsHeading: 'ಥೇಕಾ ಮತ್ತು ಪ್ರಕಾರಗಳು',
-    subdivisionExplorerHeading: '೧೨ ಲಯಕಾರಿ ಮತ್ತು ಜಾತಿ ವಿಭಾಗಗಳು',
+    subdivisionExplorerHeading: '೧೨ ಲಯಕಾರಿ ವಿಭಾಗಗಳು',
     playTaalTheka: 'ತಾಳ ನುಡಿಸಿ',
     stopPlayback: 'ನಿಲ್ಲಿಸಿ',
     taalChakraLabel: 'ತಾಳ ಚಕ್ರ',
@@ -655,7 +683,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     ws1Nav: '೧. ತಾಳ ಮತ್ತು ರಿಯಾಜ್',
     ws2Nav: '೨. ಬಂದಿಶ್ ಸ್ಟುಡಿಯೋ',
     ws3Nav: '೩. ಪರಿಕರಗಳು & ಡೈರಿ',
-    lehraStripHeading: 'ನೈಜ ಲೆಹ್ರಾ (ನಗ್ಮಾ) ಸಾಥ್',
+    lehraStripHeading: 'ಲೆಹ್ರಾ (ನಗ್ಮಾ) ಸಾಥ್',
     repertoireSidebarTitle: 'ರಚನೆಗಳ ಸಂಗ್ರಹ',
     allTaalsFilter: 'ಎಲ್ಲಾ ತಾಳಗಳು',
     allFormsFilter: 'ಎಲ್ಲಾ ಪ್ರಕಾರಗಳು',
@@ -696,7 +724,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     ocrHeading: 'ಕೈಬರಹದ ತಬಲಾ ನೋಟ್ಸ್ ಡಿಜಿಟೈಸ್ ಮಾಡಿ',
     ocrSubtitle:
       'ನಿಮ್ಮ ಕೈಬರಹದ ಕನ್ನಡ ತಬಲಾ ಡೈರಿಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ — ತಾಳ, ಕಾಯ್ದಾ, ಪಲ್ಟಾ ಮತ್ತು ತಿಹಾಯಿಗಳನ್ನು ನೇರವಾಗಿ ಗ್ರಿಡ್‌ಗೆ ಪಡೆಯಿರಿ.',
-    ocrApiKeyPlaceholder: 'ನಿಮ್ಮ Gemini API ಕೀಲಿಯನ್ನು ಇಲ್ಲಿ ನಮೂದಿಸಿ...',
+    ocrApiKeyPlaceholder: 'Gemini API ಕೀಲಿ (ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತ)...',
     ocrPhotoStep: '೧. ಡೈರಿ ಪುಟದ ಫೋಟೋ',
     ocrChoosePhoto: 'ಡೈರಿ ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಲು ಇಲ್ಲಿ ಒತ್ತಿ (JPG, PNG, WEBP)',
     ocrExtractBtn: 'ಬೋಲ್‌ಗಳನ್ನು ಗ್ರಿಡ್‌ಗೆ ತೆಗೆಯಿರಿ',
@@ -829,6 +857,20 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     loadStarterSetBtn: 'ಪ್ರಾರಂಭಿಕ ತ್ರಯ (#೧→#೩) ಲೋಡ್ ಮಾಡಿ',
     addToSetlistTitle: 'ಸೆಟ್‌ಲಿಸ್ಟ್‌ಗೆ ಸೇರಿಸಿ / ತೆಗೆಯಿರಿ',
     audioProfilePhone: 'ಫೋನ್ ಸ್ಪೀಕರ್',
+    ws1NavShort: '೧. ತಾಳ',
+    ws2NavShort: '೨. ಬಂದಿಶ್',
+    ws3NavShort: '೩. ಸಾಧನ',
+    vocalNav1: '೧. ಗಾಯನ ವೇದಿಕೆ',
+    vocalNav1Short: '೧. ಗಾಯನ',
+    vocalNav2: '೨. ರೆಕಾರ್ಡರ್ & ಡೈರಿ',
+    vocalNav2Short: '೨. ಡೈರಿ',
+    roleTabla: 'ತಬಲಾ',
+    roleVocal: 'ಗಾಯನ',
+    playShortBtn: 'ನುಡಿಸಿ',
+    customTaalNameLabel: 'ತಾಳದ ಹೆಸರು',
+    customTaalNamePlaceholder: 'ಉದಾ: ಪಂಚಮ ಸವಾರಿ',
+    customTaalPatternLabel: 'ವಿಭಾಗ ವಿನ್ಯಾಸ (3+4+4+4)',
+    customTaalKhaliLabel: 'ಖಾಲಿ ವಿಭಾಗ #',
   },
 
   hi: {
@@ -972,7 +1014,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     ocrHeading: 'हस्तलिखित तबला नोट्स डिजिटाइज़ करें',
     ocrSubtitle:
       'अपनी हस्तलिखित तबला डायरी का फ़ोटो अपलोड करें और ताल, कायदा, पलटे व तिहाई सीधे ग्रिड में प्राप्त करें।',
-    ocrApiKeyPlaceholder: 'अपनी Gemini API कुंजी यहाँ लिखें...',
+    ocrApiKeyPlaceholder: 'Gemini API Key...',
     ocrPhotoStep: '१. डायरी पृष्ठ का फ़ोटो',
     ocrChoosePhoto: 'डायरी फ़ोटो चुनने के लिए क्लिक करें (JPG, PNG, WEBP)',
     ocrExtractBtn: 'बोल ग्रिड में निकालें',
@@ -1105,6 +1147,20 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     loadStarterSetBtn: 'प्रारंभिक त्रयी (#१→#३) लोड करें',
     addToSetlistTitle: 'सेटलिस्ट में जोड़ें / हटाएँ',
     audioProfilePhone: 'फ़ोन स्पीकर',
+    ws1NavShort: '१. ताल',
+    ws2NavShort: '२. बंदिश',
+    ws3NavShort: '३. उपकरण',
+    vocalNav1: '१. गायन मंच',
+    vocalNav1Short: '१. गायन',
+    vocalNav2: '२. रिकॉर्डर व डायरी',
+    vocalNav2Short: '२. डायरी',
+    roleTabla: 'तबला',
+    roleVocal: 'गायन',
+    playShortBtn: 'बजाएँ',
+    customTaalNameLabel: 'ताल का नाम',
+    customTaalNamePlaceholder: 'जैसे पंचम सवारी',
+    customTaalPatternLabel: 'विभाग क्रम (जैसे 3+4+4+4)',
+    customTaalKhaliLabel: 'खाली विभाग #',
   },
 };
 

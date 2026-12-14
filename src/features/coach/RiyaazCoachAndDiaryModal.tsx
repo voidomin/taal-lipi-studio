@@ -114,7 +114,7 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
       {/* Header & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex flex-wrap rounded-xl p-1 gap-1"
+          className="grid grid-cols-3 sm:inline-flex items-center rounded-xl p-1 gap-1 w-full sm:w-auto"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             border: '1px solid var(--border-subtle)',
@@ -123,39 +123,39 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
           <button
             type="button"
             onClick={() => setTab('mic')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold ${scriptClass}`}
+            className={`inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold leading-tight text-center ${scriptClass}`}
             style={{
               backgroundColor: tab === 'mic' ? 'var(--bg-surface)' : 'transparent',
               color: tab === 'mic' ? 'var(--accent-sam)' : 'var(--text-secondary)',
             }}
           >
-            <Mic className="w-3.5 h-3.5" />
+            <Mic className="w-3.5 h-3.5 shrink-0" />
             <span>{t.coachSubMic}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab('diary')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold ${scriptClass}`}
+            className={`inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold leading-tight text-center ${scriptClass}`}
             style={{
               backgroundColor: tab === 'diary' ? 'var(--bg-surface)' : 'transparent',
               color: tab === 'diary' ? 'var(--accent-sam)' : 'var(--text-secondary)',
             }}
           >
-            <Flame className="w-3.5 h-3.5" />
+            <Flame className="w-3.5 h-3.5 shrink-0" />
             <span>{t.coachSubDiary}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab('strokes')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold ${scriptClass}`}
+            className={`inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold leading-tight text-center ${scriptClass}`}
             style={{
               backgroundColor: tab === 'strokes' ? 'var(--bg-surface)' : 'transparent',
               color: tab === 'strokes' ? 'var(--accent-sam)' : 'var(--text-secondary)',
             }}
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-3.5 h-3.5 shrink-0" />
             <span>{t.coachSubStrokes}</span>
           </button>
         </div>
@@ -218,10 +218,16 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span style={{ color: 'var(--accent-tali)' }}>← Early (Rushing)</span>
-                <span style={{ color: 'var(--accent-sam)' }}>0ms · Sam Lock</span>
-                <span style={{ color: 'var(--accent-khali)' }}>Late (Dragging) →</span>
+              <div className="flex items-center justify-between gap-2 text-[10.5px] sm:text-[11px] font-bold">
+                <span className="whitespace-nowrap" style={{ color: 'var(--accent-tali)' }}>
+                  ← Early <span className="hidden sm:inline">(Rushing)</span>
+                </span>
+                <span className="whitespace-nowrap" style={{ color: 'var(--accent-sam)' }}>
+                  0ms · Sam
+                </span>
+                <span className="whitespace-nowrap" style={{ color: 'var(--accent-khali)' }}>
+                  Late <span className="hidden sm:inline">(Dragging)</span> →
+                </span>
               </div>
 
               <div

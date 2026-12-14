@@ -124,14 +124,14 @@ export const OcrImportView: React.FC<OcrImportViewProps> = ({
 
         {/* BYO Gemini API Key Row */}
         <div
-          className="rounded-xl p-3.5 flex flex-wrap items-center gap-3"
+          className="rounded-xl p-3 sm:p-3.5 flex items-center gap-2 sm:gap-3"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             border: '1px solid var(--border-subtle)',
           }}
         >
           <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-tali)' }} />
-          <div className="flex-1 min-w-[220px]">
+          <div className="flex-1 min-w-0">
             <input
               type={showKey ? 'text' : 'password'}
               value={apiKey}
@@ -147,7 +147,7 @@ export const OcrImportView: React.FC<OcrImportViewProps> = ({
           <button
             type="button"
             onClick={() => setShowKey((s) => !s)}
-            className="p-1.5 rounded-lg text-xs"
+            className="p-1.5 rounded-lg text-xs shrink-0"
             style={{ color: 'var(--text-muted)' }}
             title={showKey ? 'Hide API Key' : 'Show API Key'}
           >

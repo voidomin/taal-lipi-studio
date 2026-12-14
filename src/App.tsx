@@ -744,18 +744,21 @@ export const App: React.FC = () => {
   const workspaceNavItems: Array<{
     id: StudioWorkspace;
     label: string;
+    shortLabel: string;
     icon: React.ReactNode;
   }> =
     role === 'vocal'
       ? [
           {
             id: 'taal_room',
-            label: '1. Vocal Riyaaz Stage',
+            label: t.vocalNav1,
+            shortLabel: t.vocalNav1Short,
             icon: <Mic className="w-3.5 h-3.5 shrink-0" />,
           },
           {
             id: 'tools_hub',
-            label: '2. Recorder & Diary',
+            label: t.vocalNav2,
+            shortLabel: t.vocalNav2Short,
             icon: <Disc3 className="w-3.5 h-3.5 shrink-0" />,
           },
         ]
@@ -763,16 +766,19 @@ export const App: React.FC = () => {
           {
             id: 'taal_room',
             label: t.ws1Nav,
+            shortLabel: t.ws1NavShort,
             icon: <Compass className="w-3.5 h-3.5 shrink-0" />,
           },
           {
             id: 'bandish_studio',
             label: t.ws2Nav,
+            shortLabel: t.ws2NavShort,
             icon: <BookOpen className="w-3.5 h-3.5 shrink-0" />,
           },
           {
             id: 'tools_hub',
             label: t.ws3Nav,
+            shortLabel: t.ws3NavShort,
             icon: <Wrench className="w-3.5 h-3.5 shrink-0" />,
           },
         ];
@@ -851,63 +857,32 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSelectRole('tabla')}
-                  className="px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  className={`px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all ${scriptClass}`}
                   style={{
                     backgroundColor:
                       role === 'tabla' ? 'var(--accent-sam)' : 'transparent',
                     color: role === 'tabla' ? '#fff' : 'var(--text-secondary)',
                   }}
                 >
-                  Tabla
+                  {t.roleTabla}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelectRole('vocal')}
-                  className="px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all"
+                  className={`px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all ${scriptClass}`}
                   style={{
                     backgroundColor:
                       role === 'vocal' ? 'var(--accent-sam)' : 'transparent',
                     color: role === 'vocal' ? '#fff' : 'var(--text-secondary)',
                   }}
                 >
-                  Vocal
+                  {t.roleVocal}
                 </button>
               </div>
             </div>
 
             {/* Mobile/Tablet Right Controls (Hidden on lg+ because rendered at far right on lg+) */}
             <div className="flex lg:hidden items-center gap-1">
-              {workspace === 'bandish_studio' && activeComposition && (
-                <>
-                  <button
-                    type="button"
-                    disabled={!history.canUndo(activeComposition.id)}
-                    onClick={() => history.undo(activeComposition)}
-                    className="p-1.5 rounded-lg disabled:opacity-35"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-secondary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!history.canRedo(activeComposition.id)}
-                    onClick={() => history.redo(activeComposition)}
-                    className="p-1.5 rounded-lg disabled:opacity-35"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-secondary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-
               <div
                 className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
                 style={{
@@ -1006,7 +981,8 @@ export const App: React.FC = () => {
                   }}
                 >
                   {item.icon}
-                  <span className="truncate">{item.label}</span>
+                  <span className="sm:hidden truncate">{item.shortLabel}</span>
+                  <span className="hidden sm:inline truncate">{item.label}</span>
                 </button>
               );
             })}
@@ -1468,6 +1444,10 @@ export const App: React.FC = () => {
             onSetSectionSpeedScale={(scale) =>
               riyaazEngine.setSectionSpeedScale(scale)
             }
+            canUndo={history.canUndo(activeComposition.id)}
+            canRedo={history.canRedo(activeComposition.id)}
+            onUndo={() => history.undo(activeComposition)}
+            onRedo={() => history.redo(activeComposition)}
           />
         )}
 

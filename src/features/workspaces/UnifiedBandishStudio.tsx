@@ -18,6 +18,7 @@ import {
   Printer,
   Radio,
   RotateCcw,
+  RotateCw,
   Search,
   Share2,
   Sparkles,
@@ -113,6 +114,10 @@ interface UnifiedBandishStudioProps {
   onStopPlayback: () => void;
   onSetLoopRange: (range: LoopRange | null) => void;
   onSetSectionSpeedScale: (scale: 0.5 | 1 | 2) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const PALTA_NATIVE_FORMS: TablaCompositionType[] = [
@@ -150,6 +155,10 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   onStopPlayback,
   onSetLoopRange,
   onSetSectionSpeedScale,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -1717,6 +1726,39 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                   <span>{isEditMode ? t.doneEditingBtn : t.editModeToggle}</span>
                 </button>
 
+                {onUndo && onRedo && (
+                  <div className="inline-flex lg:hidden items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!canUndo}
+                      onClick={onUndo}
+                      className="p-2 rounded-xl disabled:opacity-35"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                      title={t.undoBtn}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canRedo}
+                      onClick={onRedo}
+                      className="p-2 rounded-xl disabled:opacity-35"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                      title={t.redoBtn}
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {/* Unified Export ▾ Dropdown (WAV · Share · Print/PDF) */}
                 <div className="relative" ref={exportMenuRef}>
                   <button
@@ -2105,10 +2147,10 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               </div>
             )}
 
-          {/* CONTEXTUAL STICKY BOL PALETTE (ONLY SHOWN WHEN EDIT MODE IS ON!) */}
+          {/* CONTEXTUAL INLINE BOL PALETTE (ONLY SHOWN WHEN EDIT MODE IS ON!) */}
           {isEditMode && (
             <div
-              className="sticky top-24 z-20 rounded-2xl p-3.5 space-y-2.5 shadow-md no-print"
+              className="rounded-2xl p-3.5 space-y-2.5 shadow-sm no-print"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 border: '1.5px solid var(--accent-tali)',
@@ -2607,9 +2649,9 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+                <div className={`flex items-center gap-2 min-w-0 ${isEditMode ? 'w-full' : 'flex-1'}`}>
                   <span
-                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${scriptClass}`}
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full shrink-0 ${scriptClass}`}
                     style={{
                       backgroundColor: 'var(--accent-sam-soft)',
                       color: 'var(--accent-sam)',
@@ -2627,7 +2669,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                           title: livePhoneticTransformOnSpace(e.target.value, script),
                         }))
                       }
-                      className={`font-classic text-xl font-bold bg-transparent outline-none ${scriptClass}`}
+                      className={`font-classic text-xl font-bold bg-transparent outline-none flex-1 min-w-0 w-full ${scriptClass}`}
                       style={{ color: 'var(--text-primary)' }}
                     />
                   ) : (

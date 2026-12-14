@@ -961,15 +961,15 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Music2 className="w-3.5 h-3.5" style={{ color: 'var(--accent-tali)' }} />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Music2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-tali)' }} />
                   <h4 className={`text-xs font-bold ${scriptClass}`}>
                     {t.alankarHeading}
                   </h4>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${scriptClass}`}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${scriptClass}`}
                     style={{
                       backgroundColor: 'var(--accent-tali-soft)',
                       color: 'var(--accent-tali)',
@@ -986,7 +986,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               <button
                 type="button"
                 onClick={() => setAlankarPlaying((p) => !p)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white ${scriptClass}`}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white whitespace-nowrap shrink-0 self-start sm:self-auto ${scriptClass}`}
                 style={{
                   backgroundColor: alankarPlaying ? '#b91c1c' : 'var(--accent-tali)',
                 }}
@@ -1287,7 +1287,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             <button
               type="button"
               onClick={onStrumSwarmandal}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--accent-sam)',
@@ -1370,7 +1370,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             <button
               type="button"
               onClick={() => onSetManjeera(!playbackState.manjeeraEnabled)}
-              className="px-3 py-1 rounded-xl text-xs font-bold"
+              className="px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: playbackState.manjeeraEnabled
                   ? 'var(--accent-sam)'

@@ -132,7 +132,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
           border: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
           {tabs.map((item) => {
             const active = tab === item.id;
             return (
@@ -140,7 +140,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${scriptClass}`}
                 style={{
                   backgroundColor: active
                     ? 'var(--accent-sam)'

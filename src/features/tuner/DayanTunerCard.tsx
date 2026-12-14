@@ -418,15 +418,17 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
         >
           {/* Strobe Cents Gauge (-50c .. -25c .. 0c .. +25c .. +50c) */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span style={{ color: 'var(--accent-sam)' }}>
-                ← Flat (−50c · Raise Pitch ↓)
+            <div className="flex items-center justify-between gap-1 text-[10.5px] sm:text-[11px] font-bold">
+              <span className="whitespace-nowrap" style={{ color: 'var(--accent-sam)' }}>
+                ← Flat <span className="hidden sm:inline">(−50c · Raise Pitch ↓)</span>
+                <span className="sm:hidden">−50c</span>
               </span>
-              <span style={{ color: reading.inTune ? '#16A34A' : 'var(--text-primary)' }}>
+              <span className="whitespace-nowrap" style={{ color: reading.inTune ? '#16A34A' : 'var(--text-primary)' }}>
                 0c · {t.tonicSa} ({pitch})
               </span>
-              <span style={{ color: 'var(--accent-khali)' }}>
-                Sharp (+50c · Lower Pitch ↑) →
+              <span className="whitespace-nowrap" style={{ color: 'var(--accent-khali)' }}>
+                <span className="hidden sm:inline">Sharp (+50c · Lower Pitch ↑)</span>
+                <span className="sm:hidden">+50c Sharp</span> →
               </span>
             </div>
 
@@ -474,12 +476,16 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-semibold px-1" style={{ color: 'var(--text-muted)' }}>
-              <span>Major (&lt; −25c): Gatta Peg</span>
-              <span style={{ color: 'var(--accent-tali)' }}>
-                Fine (−25c .. +25c): Gajra Rim
+            <div className="flex items-center justify-between gap-1 text-[10px] font-semibold px-1" style={{ color: 'var(--text-muted)' }}>
+              <span className="whitespace-nowrap">
+                <span className="hidden sm:inline">Major (&lt; −25c): </span>Gatta Peg
               </span>
-              <span>Major (&gt; +25c): Gatta Peg</span>
+              <span className="whitespace-nowrap" style={{ color: 'var(--accent-tali)' }}>
+                <span className="hidden sm:inline">Fine (−25c..+25c): </span>Gajra Rim
+              </span>
+              <span className="whitespace-nowrap">
+                <span className="hidden sm:inline">Major (&gt; +25c): </span>Gatta Peg
+              </span>
             </div>
           </div>
 
