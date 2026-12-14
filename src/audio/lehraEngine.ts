@@ -303,11 +303,12 @@ export class LehraSynth {
   }
 
   /**
-   * Generates an authentic Hindustani Concert Sitar baj-tar tone:
-   * - Exact 0-cent stiffness-stretched harmonic series (coupled main baj + jodi wire)
-   * - Curved parabolic Jawari bridge harmonic bloom (15–140ms upper partial swell)
-   * - Multi-mode wooden Tumba gourd & dand neck acoustic formants (~195 Hz, ~540 Hz, ~1380 Hz)
-   * - Fast recursive phasor resonators (zero per-sample sin/exp) & RMS leveling
+   * Physical-Modeled Hindustani Concert Sitar Synthesizer:
+   * - Exact 0-cent Thiran fractional-delay steel Baj-Tar string waveguide
+   * - In-loop stiffness dispersion allpass + frequency-compensated T60 sustain
+   * - Asymmetric Parabolic *Jawari* Horn Bridge grazing pickup (sweeping even+odd nasal partials)
+   * - Wooden Tumba gourd (~210 Hz), Dand neck (~640 Hz), & Horn Jawari (~1480 Hz, ~2650 Hz) body formants
+   * - Sympathetic Octave *Tarab* halo + RMS leveling matched to Harmonium/Sarangi/Bansuri
    */
   private getSitarBuffer(ctx: AudioContext, freq: number): AudioBuffer {
     const key = `${Math.round(freq * 10)}_${ctx.sampleRate}`;
@@ -315,77 +316,70 @@ export class LehraSynth {
     if (existing) return existing;
 
     const sr = ctx.sampleRate;
-    const dur = 1.65;
+    const dur = 1.85;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const d = buf.getChannelData(0);
 
-    // Classic open-jawari harmonic spectrum + stiffness stretching + parabolic bridge bloom
-    const specs: Array<{
-      n: number;
-      amp: number;
-      decay: number;
-      bloomMs: number;
-      stiffness: number;
-    }> = [
-      { n: 1, amp: 0.62, decay: 1.25, bloomMs: 0, stiffness: 0.0 },
-      { n: 2, amp: 0.48, decay: 1.45, bloomMs: 9, stiffness: 0.0005 },
-      { n: 3, amp: 0.42, decay: 1.65, bloomMs: 17, stiffness: 0.0011 },
-      { n: 4, amp: 0.36, decay: 1.85, bloomMs: 24, stiffness: 0.0020 },
-      { n: 5, amp: 0.30, decay: 2.15, bloomMs: 30, stiffness: 0.0031 },
-      { n: 6, amp: 0.25, decay: 2.50, bloomMs: 34, stiffness: 0.0044 },
-      { n: 7, amp: 0.19, decay: 2.95, bloomMs: 36, stiffness: 0.0060 },
-      { n: 8, amp: 0.14, decay: 3.45, bloomMs: 38, stiffness: 0.0078 },
-      { n: 9, amp: 0.10, decay: 4.00, bloomMs: 35, stiffness: 0.0098 },
-      { n: 10, amp: 0.065, decay: 4.70, bloomMs: 28, stiffness: 0.012 },
-      { n: 11, amp: 0.04, decay: 5.50, bloomMs: 22, stiffness: 0.0145 },
-    ];
+    // 1. Exact phase-delay compensation for 2-tap bridge damping & stiffness allpass
+    const gLp = Math.min(0.11, Math.max(0.035, 22 / freq));
+    const w0 = (2 * Math.PI * freq) / sr;
+    const lpDelay = -Math.atan2(-gLp * Math.sin(w0), 1 - gLp + gLp * Math.cos(w0)) / w0;
+    const apC = 0.14;
+    const apDelay =
+      -(
+        Math.atan2(-Math.sin(w0), apC + Math.cos(w0)) -
+        Math.atan2(-apC * Math.sin(w0), 1 + apC * Math.cos(w0))
+      ) / w0;
 
-    const voices = specs
-      .filter((p) => freq * p.n * (1 + p.stiffness) < sr * 0.42)
-      .map((p) => {
-        const pf = freq * p.n * (1 + p.stiffness);
-        const w = (2 * Math.PI * pf) / sr;
-        const r = Math.exp(-p.decay / sr);
-        const cRe = r * Math.cos(w);
-        const cIm = r * Math.sin(w);
+    const targetDelay = Math.max(8, sr / freq - lpDelay - apDelay);
+    const N = Math.floor(targetDelay);
+    const frac = targetDelay - N;
+    const thiranC = (1 - frac) / (1 + frac);
 
-        const hasJodi = p.n <= 3;
-        const wJ = (2 * Math.PI * (pf * 1.00095)) / sr;
-        const cJRe = r * Math.cos(wJ);
-        const cJIm = r * Math.sin(wJ);
+    // 2. Pluck baj-tar at ~1/6th fingerboard length + deterministic steel wire excitation
+    const delay = new Float32Array(N);
+    let seed = 4242;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed / 0x100000000) * 2 - 1;
+    };
+    const pluck = Math.max(2, Math.floor(N / 6));
+    let mean = 0;
+    for (let i = 0; i < N; i++) {
+      const tri = i < pluck ? i / pluck : 1 - (i - pluck) / Math.max(1, N - pluck);
+      delay[i] = (tri - 0.5) * 1.6 + nextRand() * 0.32;
+      mean += delay[i];
+    }
+    mean /= N;
+    for (let i = 0; i < N; i++) {
+      delay[i] -= mean;
+    }
 
-        const bloomDecayStep = p.bloomMs > 0 ? Math.exp(-1 / (p.bloomMs * 0.001 * sr)) : 0;
+    const loopGain = Math.pow(0.001, 1 / (freq * 2.2));
+    let cursor = 0;
+    let prevCur = delay[N - 1];
+    let apX = 0;
+    let apY = 0;
+    let thX = 0;
+    let thY = 0;
+    let dcX = 0;
+    let dcY = 0;
 
-        return {
-          cRe,
-          cIm,
-          re: 0.0,
-          im: -p.amp,
-          hasJodi,
-          cJRe,
-          cJIm,
-          jRe: 0.0,
-          jIm: -p.amp * 0.24,
-          bloomDecayStep,
-          bloomRem: p.bloomMs > 0 ? 1.0 : 0.0,
-        };
-      });
-
-    // Band-limited wooden gourd + dand neck + curved jawari bridge body formants
+    // 3. Tumba gourd + hollow neck + nasal curved Jawari bridge resonators
     const formants = [
-      { fc: 195, q: 1.8, weight: 0.28 },
-      { fc: 540, q: 2.2, weight: 0.24 },
-      { fc: 1380, q: 2.4, weight: 0.34 },
-    ];
-    const biquads = formants.map((fm) => {
-      const w0 = (2 * Math.PI * fm.fc) / sr;
-      const alpha = Math.sin(w0) / (2 * fm.q);
+      { fc: 210, q: 1.6, weight: 0.35 },
+      { fc: 640, q: 2.0, weight: 0.25 },
+      { fc: 1480, q: 3.0, weight: 0.65 },
+      { fc: 2650, q: 2.4, weight: 0.38 },
+    ].map((fm) => {
+      const w = (2 * Math.PI * fm.fc) / sr;
+      const alpha = Math.sin(w) / (2 * fm.q);
       const a0 = 1 + alpha;
       return {
         b0: alpha / a0,
         b2: -alpha / a0,
-        a1: (-2 * Math.cos(w0)) / a0,
+        a1: (-2 * Math.cos(w)) / a0,
         a2: (1 - alpha) / a0,
         weight: fm.weight,
         x1: 0,
@@ -395,84 +389,110 @@ export class LehraSynth {
       };
     });
 
-    const attackStep = Math.exp(-900 / sr);
-    let attackRem = 1.0;
-    const pickStep = Math.exp(-380 / sr);
-    let pickEnv = 0.12;
-    let lpPick = 0;
+    // Fast recursive phasors for sympathetic octave + fifth Tarab halo (0 trig inside loop!)
+    const wT1 = (2 * Math.PI * (freq * 2.0012)) / sr;
+    const cT1Re = Math.cos(wT1);
+    const cT1Im = Math.sin(wT1);
+    let t1Re = 0.0;
+    let t1Im = -1.0;
 
-    let lpState = 0;
-    const lpCoeff = Math.exp((-2 * Math.PI * 4600) / sr);
-    const lpOneMinus = 1 - lpCoeff;
+    const wT2 = (2 * Math.PI * (freq * 3.002)) / sr;
+    const cT2Re = Math.cos(wT2);
+    const cT2Im = Math.sin(wT2);
+    let t2Re = 0.0;
+    let t2Im = -1.0;
 
+    const tarabAttackStep = Math.exp(-28 / sr);
+    const tarabDecayStep = Math.exp(-1.4 / sr);
+    let tarabAttRem = 1.0;
+    let tarabDec = 1.0;
+
+    const mizrabStep = Math.exp(-480 / sr);
+    let mizrabEnv = 0.22;
+    const atkStep = Math.exp(-800 / sr);
+    let atkRem = 1.0;
+
+    const fadeOutLen = Math.floor(0.06 * sr);
+    const t1Idx = Math.floor(0.03 * sr);
+    const t2Idx = Math.floor(0.45 * sr);
     let sumSqRms = 0;
     let rmsCount = 0;
-    const rmsStartIdx = Math.floor(0.025 * sr);
-    const rmsEndIdx = Math.floor(0.45 * sr);
 
     for (let i = 0; i < len; i++) {
-      attackRem *= attackStep;
-      const attack = 1 - attackRem;
+      const cur = delay[cursor];
+      const lp = (1 - gLp) * cur + gLp * prevCur;
+      prevCur = cur;
 
-      let harmonicSum = 0;
-      for (let v = 0; v < voices.length; v++) {
-        const vc = voices[v];
-        const nextRe = vc.re * vc.cRe - vc.im * vc.cIm;
-        const nextIm = vc.re * vc.cIm + vc.im * vc.cRe;
-        vc.re = nextRe;
-        vc.im = nextIm;
+      const ap = apC * lp + apX - apC * apY;
+      apX = lp;
+      apY = ap;
 
-        let contribution = nextRe;
-        if (vc.hasJodi) {
-          const njRe = vc.jRe * vc.cJRe - vc.jIm * vc.cJIm;
-          const njIm = vc.jRe * vc.cJIm + vc.jIm * vc.cJRe;
-          vc.jRe = njRe;
-          vc.jIm = njIm;
-          contribution += njRe;
-        }
+      const th = thiranC * ap + thX - thiranC * thY;
+      thX = ap;
+      thY = th;
 
-        if (vc.bloomDecayStep > 0) {
-          vc.bloomRem *= vc.bloomDecayStep;
-          const bloomEnv = 1.0 - 0.55 * vc.bloomRem;
-          harmonicSum += contribution * bloomEnv;
-        } else {
-          harmonicSum += contribution;
-        }
+      const nextVal = th * loopGain;
+      delay[cursor] = nextVal;
+      cursor = (cursor + 1) % N;
+
+      // Asymmetric parabolic Jawari horn-bridge grazing pickup (sweeping even+odd buzz -> warm sustain)
+      const hornHeight = 0.085;
+      let jawariWave = nextVal;
+      if (nextVal > hornHeight) {
+        const over = nextVal - hornHeight;
+        jawariWave =
+          hornHeight + over * 0.16 - 0.85 * Math.sin(Math.min(1.4, over * 4.5)) * 0.06;
+      } else if (nextVal < -0.22) {
+        jawariWave = -0.22 + (nextVal + 0.22) * 0.45;
       }
+      const buzzComponent = (jawariWave - nextVal) * 2.4;
 
-      // Delicate steel mizrab wire-pluck onset (first ~5ms)
-      pickEnv *= pickStep;
-      const white = Math.random() * 2 - 1;
-      lpPick = lpPick * 0.55 + white * 0.45;
-      const mizrabTransient = lpPick * pickEnv;
+      mizrabEnv *= mizrabStep;
+      const mizrab = nextRand() * mizrabEnv;
+      const rawSig = nextVal * 0.52 + buzzComponent + mizrab;
 
-      const raw = harmonicSum * 0.36 * attack + mizrabTransient;
+      const dcSig = rawSig - dcX + 0.996 * dcY;
+      dcX = rawSig;
+      dcY = dcSig;
 
       let body = 0;
-      for (let f = 0; f < biquads.length; f++) {
-        const bq = biquads[f];
-        const y = bq.b0 * raw + bq.b2 * bq.x2 - bq.a1 * bq.y1 - bq.a2 * bq.y2;
+      for (let f = 0; f < formants.length; f++) {
+        const bq = formants[f];
+        const y = bq.b0 * dcSig + bq.b2 * bq.x2 - bq.a1 * bq.y1 - bq.a2 * bq.y2;
         bq.x2 = bq.x1;
-        bq.x1 = raw;
+        bq.x1 = dcSig;
         bq.y2 = bq.y1;
         bq.y1 = y;
         body += y * bq.weight;
       }
 
-      const blended = raw * 0.72 + body * 0.52;
-      lpState = lpState * lpCoeff + blended * lpOneMinus;
-      const shaped = Math.tanh(lpState * 1.15);
-      d[i] = shaped;
+      const n1Re = t1Re * cT1Re - t1Im * cT1Im;
+      const n1Im = t1Re * cT1Im + t1Im * cT1Re;
+      t1Re = n1Re;
+      t1Im = n1Im;
 
-      if (i >= rmsStartIdx && i < rmsEndIdx) {
-        sumSqRms += shaped * shaped;
+      const n2Re = t2Re * cT2Re - t2Im * cT2Im;
+      const n2Im = t2Re * cT2Im + t2Im * cT2Re;
+      t2Re = n2Re;
+      t2Im = n2Im;
+
+      tarabAttRem *= tarabAttackStep;
+      tarabDec *= tarabDecayStep;
+      const tarab = 0.065 * (1 - tarabAttRem) * tarabDec * (n1Re + 0.55 * n2Re);
+
+      atkRem *= atkStep;
+      const fadeOut = i > len - fadeOutLen ? (len - i) / fadeOutLen : 1;
+      const val = (dcSig * 0.35 + body * 0.80 + tarab) * (1 - atkRem) * fadeOut;
+      d[i] = val;
+
+      if (i >= t1Idx && i < t2Idx) {
+        sumSqRms += val * val;
         rmsCount += 1;
       }
     }
 
-    // Calibrate body loudness by steady RMS (~0.24) so Sitar balances evenly with Harmonium/Bansuri
     const measuredRms = Math.sqrt(sumSqRms / Math.max(1, rmsCount));
-    const norm = Math.max(0.45, Math.min(2.1, 0.24 / Math.max(0.03, measuredRms)));
+    const norm = Math.max(0.45, Math.min(2.6, 0.24 / Math.max(0.02, measuredRms)));
     for (let i = 0; i < len; i++) {
       d[i] = Math.max(-0.92, Math.min(0.92, d[i] * norm));
     }
@@ -502,11 +522,18 @@ export class LehraSynth {
     src.buffer = buf;
 
     // Expressive baj-tar meend glide across connected stepwise swaras (1-4 semitones) for Sitar
-    if (timbre === 'sitar' && isLegatoContinuation && this.lastPlayedFreqHz !== null) {
-      const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / freq);
-      if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 450) {
-        src.detune.setValueAtTime(intervalCents * 0.48, startTime);
-        src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.065, durationSec * 0.28));
+    if (timbre === 'sitar') {
+      if (isLegatoContinuation && this.lastPlayedFreqHz !== null) {
+        // Left-hand fret Meend glide across stepwise swaras
+        const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / freq);
+        if (Math.abs(intervalCents) >= 50 && Math.abs(intervalCents) <= 450) {
+          src.detune.setValueAtTime(intervalCents * 0.50, startTime);
+          src.detune.linearRampToValueAtTime(0, startTime + Math.min(0.072, durationSec * 0.30));
+        }
+      } else {
+        // Crisp steel wire Mizrab tension sag (+16c -> 0c in 28ms — non-keyboard string snap!)
+        src.detune.setValueAtTime(16, startTime);
+        src.detune.linearRampToValueAtTime(0, startTime + 0.028);
       }
     }
 
@@ -518,7 +545,7 @@ export class LehraSynth {
     let stopTime: number | undefined;
     if (timbre === 'sitar') {
       // Allow natural ring past beat boundaries while smoothly releasing before clashing
-      const tailDur = Math.min(2.15, Math.max(durationSec + 0.22, 0.34));
+      const tailDur = Math.min(1.82, Math.max(durationSec + 0.24, 0.36));
       stopTime = startTime + tailDur;
       const fadeStart = startTime + Math.max(0.05, tailDur - 0.08);
       g.gain.setValueAtTime(volume * levelScale * samBoost, fadeStart);
