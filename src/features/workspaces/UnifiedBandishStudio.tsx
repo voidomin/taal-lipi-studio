@@ -103,6 +103,7 @@ interface UnifiedBandishStudioProps {
   onPlaySection: (section: CompositionSection) => void;
   onAuditionCells: (cells: string[][], label: string) => void;
   onPlayFullSolo: () => void;
+  onPlaySetlist?: (comps: TablaComposition[]) => void;
   onPlayBaseTaal: () => void;
   onPlayLehraOnly: () => void;
   onExportSoloWav: () => void;
@@ -139,6 +140,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   onPlaySection,
   onAuditionCells,
   onPlayFullSolo,
+  onPlaySetlist,
   onPlayBaseTaal,
   onPlayLehraOnly,
   onExportSoloWav,
@@ -185,6 +187,62 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [warmupRunning, setWarmupRunning] = useState<boolean>(false);
   const [warmupCyclesDone, setWarmupCyclesDone] = useState<number>(0);
   const lastWarmupAvartanRef = useRef<number>(-1);
+
+  // Lesson / Concert Setlist Queue State (persisted across reloads)
+  const [setlistOpen, setSetlistOpen] = useState<boolean>(false);
+  const [setlistIds, setSetlistIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('taal_lipi_setlist_v1');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('taal_lipi_setlist_v1', JSON.stringify(setlistIds));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [setlistIds]);
+
+  const setlistComps = useMemo(
+    () =>
+      setlistIds
+        .map((id) => allCompositions.find((c) => c.id === id))
+        .filter((c): c is TablaComposition => Boolean(c)),
+    [setlistIds, allCompositions]
+  );
+
+  const toggleInSetlist = (compId: string) => {
+    setSetlistIds((prev) =>
+      prev.includes(compId) ? prev.filter((id) => id !== compId) : [...prev, compId]
+    );
+  };
+
+  const moveSetlistIdx = (idx: number, dir: -1 | 1) => {
+    const nextIdx = idx + dir;
+    setSetlistIds((prev) => {
+      if (nextIdx < 0 || nextIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, moved);
+      return copy;
+    });
+  };
+
+  const handleLoadStarterSetlist = () => {
+    const starterIds = [
+      'seed-v2-preset-prarambhik-teentaal-step0-open',
+      'seed-v2-preset-prarambhik-teentaal-dhadhatete',
+      'seed-v2-preset-prarambhik-teentaal-dhagenatin',
+    ].filter((id) => allCompositions.some((c) => c.id === id));
+    if (starterIds.length > 0) {
+      setSetlistIds(starterIds);
+      setSetlistOpen(true);
+    }
+  };
 
   const activeWarmup: WarmUpDrillPreset =
     NOTEBOOK_WARMUP_DRILLS.find((d) => d.id === selectedWarmupId) ??
@@ -1206,6 +1264,24 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                             <Star
                               className={`w-3.5 h-3.5 ${comp.isFavorite ? 'fill-current' : ''}`}
                             />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleInSetlist(comp.id);
+                            }}
+                            className="p-1 rounded transition-transform active:scale-90"
+                            style={{
+                              color: setlistIds.includes(comp.id)
+                                ? 'var(--accent-tali)'
+                                : 'var(--text-muted)',
+                            }}
+                            aria-label={t.addToSetlistTitle}
+                            title={t.addToSetlistTitle}
+                          >
+                            <ListMusic className="w-3.5 h-3.5" />
                           </button>
 
                           {allCompositions.length > 1 && (
@@ -2284,6 +2360,208 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               <span>{t.slowRiyazGuideHint}</span>
             </div>
           )}
+
+          {/* COLLAPSIBLE LESSON / CONCERT SETLIST QUEUE */}
+          <div
+            className="rounded-2xl overflow-hidden no-print"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setSetlistOpen((v) => !v)}
+              className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left"
+              style={{ backgroundColor: 'var(--bg-elevated)' }}
+            >
+              <div className="flex items-center gap-2">
+                <ListMusic className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-tali)' }} />
+                <span className={`text-xs font-bold ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                  {t.setlistHeading}
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  style={{
+                    backgroundColor:
+                      isPlayingFullSolo && setlistComps.some((c) => c.id === playbackState.activeSetlistCompId)
+                        ? 'var(--accent-tali)'
+                        : 'var(--bg-surface)',
+                    color:
+                      isPlayingFullSolo && setlistComps.some((c) => c.id === playbackState.activeSetlistCompId)
+                        ? '#fff'
+                        : 'var(--accent-tali)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {formatNumberInScript(setlistComps.length, script)}
+                </span>
+              </div>
+              {setlistOpen ? (
+                <ChevronUp className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+              ) : (
+                <ChevronDown className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+              )}
+            </button>
+
+            {setlistOpen && (
+              <div className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!setlistIds.includes(activeComposition.id)) {
+                          toggleInSetlist(activeComposition.id);
+                        }
+                      }}
+                      disabled={setlistIds.includes(activeComposition.id)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold disabled:opacity-45 ${scriptClass}`}
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Queue Active</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleLoadStarterSetlist}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${scriptClass}`}
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--accent-tali)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {t.loadStarterSetBtn}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {setlistComps.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSetlistIds([])}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
+
+                    {onPlaySetlist && setlistComps.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isPlayingFullSolo) onStopPlayback();
+                          else onPlaySetlist(setlistComps);
+                        }}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold text-white ${scriptClass}`}
+                        style={{
+                          backgroundColor: isPlayingFullSolo ? '#b91c1c' : 'var(--accent-sam)',
+                        }}
+                      >
+                        {isPlayingFullSolo ? (
+                          <>
+                            <Square className="w-3 h-3 fill-current" />
+                            <span>{t.stopPlayback}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>{t.playSetlistBtn}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {setlistComps.length === 0 ? (
+                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    Tap the list icon on any composition card in the left sidebar (or click &ldquo;{t.loadStarterSetBtn}&rdquo;) to queue pieces for uninterrupted solo flow.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {setlistComps.map((sc, idx) => {
+                      const isLive = isPlayingFullSolo && playbackState.activeSetlistCompId === sc.id;
+                      const scTaal = TAAL_BY_ID[sc.taalId];
+                      return (
+                        <div
+                          key={sc.id}
+                          onClick={() => onSelectComposition(sc)}
+                          className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
+                          style={{
+                            backgroundColor: isLive ? 'var(--accent-sam-soft)' : 'var(--bg-elevated)',
+                            border: `1px solid ${isLive ? 'var(--accent-sam)' : 'var(--border-subtle)'}`,
+                          }}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-5 h-5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: isLive ? 'var(--accent-sam)' : 'var(--bg-surface)',
+                                color: isLive ? '#fff' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {formatNumberInScript(idx + 1, script)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className={`text-xs font-bold truncate ${scriptClass}`} style={{ color: 'var(--text-primary)' }}>
+                                {sc.title}
+                              </div>
+                              <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                                {scTaal ? getTaalNameInScript(scTaal, script) : sc.taalId} · {sc.defaultBpm} BPM · {sc.sections.length} parts
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveSetlistIdx(idx, -1)}
+                              className="p-1 rounded disabled:opacity-30"
+                              style={{ color: 'var(--text-secondary)' }}
+                              title="Move Up"
+                            >
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === setlistComps.length - 1}
+                              onClick={() => moveSetlistIdx(idx, 1)}
+                              className="p-1 rounded disabled:opacity-30"
+                              style={{ color: 'var(--text-secondary)' }}
+                              title="Move Down"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleInSetlist(sc.id)}
+                              className="p-1 rounded"
+                              style={{ color: 'var(--accent-sam)' }}
+                              title="Remove from Setlist"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* SECTION 1: THEME / BODY */}
           {primarySection &&

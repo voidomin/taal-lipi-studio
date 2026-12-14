@@ -1435,6 +1435,16 @@ export const App: React.FC = () => {
             onPlayFullSolo={() =>
               riyaazEngine.playFullSoloSequence(activeCompTaal, activeComposition)
             }
+            onPlaySetlist={(comps) =>
+              riyaazEngine.playConcertSetlist(
+                activeCompTaal,
+                comps.map((c) => ({
+                  taal: TAAL_BY_ID[c.taalId] ?? activeCompTaal,
+                  comp: c,
+                })),
+                true
+              )
+            }
             onPlayBaseTaal={() => {
               if (!playbackState.tablaEnabled && !playbackState.padhantEnabled) {
                 riyaazEngine.setTablaEnabled(true);

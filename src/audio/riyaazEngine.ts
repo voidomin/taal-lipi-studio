@@ -45,6 +45,8 @@ export interface LoopRange {
 export interface SoloQueueItem {
   id: string;
   sectionId: string | null;
+  compId?: string;
+  taal?: TaalDefinition;
   label: string;
   cells: string[][];
 }
@@ -89,6 +91,7 @@ export interface PlaybackState {
   loopRange: LoopRange | null;
   activeLabel: string;
   activeSectionId: string | null;
+  activeSetlistCompId?: string | null;
   pitch: PitchName;
   fineTuneCents: number; // -50c .. +50c global micro-pitch shruti adjustment!
   concertRefHz: 440 | 432;
@@ -207,6 +210,7 @@ export class RiyaazAudioEngine {
     loopRange: null,
     activeLabel: '',
     activeSectionId: null,
+    activeSetlistCompId: null,
     pitch: 'C#',
     fineTuneCents: 0,
     concertRefHz: 440,
@@ -836,7 +840,97 @@ export class RiyaazAudioEngine {
     });
   }
 
+  private buildQueueItemsForComp(
+    taal: TaalDefinition,
+    comp: TablaComposition,
+    includeOpeningTheka: boolean
+  ): SoloQueueItem[] {
+    const queue: SoloQueueItem[] = [];
+    if (includeOpeningTheka) {
+      queue.push({
+        id: `solo-${comp.id}-intro-theka`,
+        sectionId: null,
+        compId: comp.id,
+        taal,
+        label: `${taal.name} — Opening Theka`,
+        cells: taal.theka.map((c) => [...c]),
+      });
+    }
+
+    const kaydaSec = comp.sections.find((s) => s.role === 'kayda') ?? comp.sections[0];
+    if (kaydaSec) {
+      const allPairs = kaydaSec.cells.every((c) => c.length === 2);
+      if (allPairs) {
+        const thahCells: string[][] = [];
+        kaydaSec.cells.forEach((pair) => {
+          thahCells.push([pair[0]]);
+          thahCells.push([pair[1]]);
+        });
+        queue.push({
+          id: `${kaydaSec.id}-thah`,
+          sectionId: kaydaSec.id,
+          compId: comp.id,
+          taal,
+          label: `${comp.title} · ${kaydaSec.title} (Barabar / Thah)`,
+          cells: thahCells,
+        });
+      }
+
+      queue.push({
+        id: `${kaydaSec.id}-main`,
+        sectionId: kaydaSec.id,
+        compId: comp.id,
+        taal,
+        label: `${comp.title} · ${kaydaSec.title}`,
+        cells: kaydaSec.cells.map((c) => [...c]),
+      });
+    }
+
+    comp.sections
+      .filter((s) => s.id !== kaydaSec?.id && s.role !== 'tihai')
+      .forEach((palta: CompositionSection) => {
+        queue.push({
+          id: palta.id,
+          sectionId: palta.id,
+          compId: comp.id,
+          taal,
+          label: `${comp.title} · ${palta.title}`,
+          cells: palta.cells.map((c) => [...c]),
+        });
+      });
+
+    const tihaiSec = comp.sections.find((s) => s.role === 'tihai');
+    if (tihaiSec) {
+      const tCells = tihaiSec.cells.map((c) => [...c]);
+      const remainder = tCells.length % taal.matras;
+      if (remainder === 1) {
+        for (let m = 1; m < taal.matras; m++) {
+          tCells.push(taal.theka[m] ?? ['avagraha']);
+        }
+      }
+      queue.push({
+        id: tihaiSec.id,
+        sectionId: tihaiSec.id,
+        compId: comp.id,
+        taal,
+        label: `${comp.title} · ${tihaiSec.title}`,
+        cells: tCells,
+      });
+    }
+
+    return queue;
+  }
+
   public playFullSoloSequence(taal: TaalDefinition, comp: TablaComposition) {
+    this.playConcertSetlist(taal, [{ taal, comp }], true);
+  }
+
+  public playConcertSetlist(
+    initialTaal: TaalDefinition,
+    entries: Array<{ taal: TaalDefinition; comp: TablaComposition }>,
+    includeIntroTheka = false
+  ) {
+    if (entries.length === 0) return;
     this.stop();
     const ctx = this.ensureContext();
     void Promise.all([
@@ -846,76 +940,29 @@ export class RiyaazAudioEngine {
     ]).then(() => {
       this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
       this.state.samplesReady = true;
-      this.taal = taal;
-      this.activeCompIdForLog = comp.id;
+      const first = entries[0];
+      this.taal = first.taal ?? initialTaal;
+      this.activeCompIdForLog = first.comp.id;
+      this.state.bpm = Math.max(12, Math.min(420, first.comp.defaultBpm || this.state.bpm));
 
       const queue: SoloQueueItem[] = [];
-      queue.push({
-        id: 'solo-intro-theka',
-        sectionId: null,
-        label: `${taal.name} — Opening Theka`,
-        cells: taal.theka.map((c) => [...c]),
+      entries.forEach((entry, idx) => {
+        queue.push(
+          ...this.buildQueueItemsForComp(
+            entry.taal,
+            entry.comp,
+            includeIntroTheka && idx === 0
+          )
+        );
       });
-
-      const kaydaSec = comp.sections.find((s) => s.role === 'kayda') ?? comp.sections[0];
-      if (kaydaSec) {
-        const allPairs = kaydaSec.cells.every((c) => c.length === 2);
-        if (allPairs) {
-          const thahCells: string[][] = [];
-          kaydaSec.cells.forEach((pair) => {
-            thahCells.push([pair[0]]);
-            thahCells.push([pair[1]]);
-          });
-          queue.push({
-            id: `${kaydaSec.id}-thah`,
-            sectionId: kaydaSec.id,
-            label: `${kaydaSec.title} (Barabar / Thah)`,
-            cells: thahCells,
-          });
-        }
-
-        queue.push({
-          id: `${kaydaSec.id}-main`,
-          sectionId: kaydaSec.id,
-          label: kaydaSec.title,
-          cells: kaydaSec.cells.map((c) => [...c]),
-        });
-      }
-
-      comp.sections
-        .filter((s) => s.id !== kaydaSec?.id && s.role !== 'tihai')
-        .forEach((palta: CompositionSection) => {
-          queue.push({
-            id: palta.id,
-            sectionId: palta.id,
-            label: palta.title,
-            cells: palta.cells.map((c) => [...c]),
-          });
-        });
-
-      const tihaiSec = comp.sections.find((s) => s.role === 'tihai');
-      if (tihaiSec) {
-        const tCells = tihaiSec.cells.map((c) => [...c]);
-        const remainder = tCells.length % taal.matras;
-        if (remainder === 1) {
-          for (let m = 1; m < taal.matras; m++) {
-            tCells.push(taal.theka[m] ?? ['avagraha']);
-          }
-        }
-        queue.push({
-          id: tihaiSec.id,
-          sectionId: tihaiSec.id,
-          label: tihaiSec.title,
-          cells: tCells,
-        });
-      }
 
       this.soloQueue = queue;
       this.soloQueueIdx = 0;
       this.soloCellCursor = 0;
       this.state.mode = 'solo_sequence';
       this.state.activeSectionId = queue[0]?.sectionId ?? null;
-      this.state.activeLabel = queue[0]?.label ?? comp.title;
+      this.state.activeSetlistCompId = queue[0]?.compId ?? first.comp.id;
+      this.state.activeLabel = queue[0]?.label ?? first.comp.title;
       this.startInternal();
     });
   }
@@ -1362,6 +1409,13 @@ export class RiyaazAudioEngine {
 
       if (this.activeEnding?.stopScheduled) break;
 
+      if (this.state.mode === 'solo_sequence') {
+        const curSoloItem = this.soloQueue[this.soloQueueIdx];
+        if (curSoloItem?.taal && this.taal.id !== curSoloItem.taal.id) {
+          this.taal = curSoloItem.taal;
+        }
+      }
+
       const taalLen = this.taal.matras;
       let matraInTaal = (this.scheduledMatraIdx % taalLen) + 1;
 
@@ -1421,8 +1475,12 @@ export class RiyaazAudioEngine {
       } else if (this.state.mode === 'solo_sequence') {
         const item = this.soloQueue[this.soloQueueIdx];
         if (!item) break;
+        if (item.taal && this.taal?.id !== item.taal.id) {
+          this.taal = item.taal;
+        }
+        const itemTaalLen = item.taal?.matras ?? taalLen;
         bolTokens = item.cells[this.soloCellCursor] ?? ['avagraha'];
-        matraInTaal = (this.soloCellCursor % taalLen) + 1;
+        matraInTaal = (this.soloCellCursor % itemTaalLen) + 1;
         activeSecId = item.sectionId;
         activeLbl = item.label;
 
@@ -1560,6 +1618,10 @@ export class RiyaazAudioEngine {
         const capAvartan = avartan;
         const capSecId = activeSecId;
         const capLbl = activeLbl;
+        const capSetlistCompId =
+          this.state.mode === 'solo_sequence'
+            ? this.soloQueue[this.soloQueueIdx]?.compId ?? this.state.activeSetlistCompId ?? null
+            : null;
         const capGap = isGapMuteNow;
 
         const tid = window.setTimeout(() => {
@@ -1570,6 +1632,7 @@ export class RiyaazAudioEngine {
           this.state.currentSubBeat = capSub;
           this.state.avartanCount = capAvartan;
           this.state.activeSectionId = capSecId;
+          this.state.activeSetlistCompId = capSetlistCompId;
           this.state.activeLabel = capLbl;
           this.state.inGapCycle = capGap;
           if (

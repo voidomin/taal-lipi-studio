@@ -270,6 +270,10 @@ export interface StudioTranslations {
   stopRoutineBtn: string;
   finishRoutineToast: string;
   hapticSamLabel: string;
+  setlistHeading: string;
+  playSetlistBtn: string;
+  loadStarterSetBtn: string;
+  addToSetlistTitle: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -541,6 +545,10 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     stopRoutineBtn: 'End Routine',
     finishRoutineToast: '✓ Daily Riyaaz routine complete & saved to Diary!',
     hapticSamLabel: 'Haptic Sam',
+    setlistHeading: 'Lesson / Concert Setlist Queue',
+    playSetlistBtn: 'Play Setlist',
+    loadStarterSetBtn: 'Load Beginner Trio (#1→#3)',
+    addToSetlistTitle: 'Add / Remove from Setlist',
   },
 
   kn: {
@@ -811,6 +819,10 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     stopRoutineBtn: 'ಮುಗಿಸಿ',
     finishRoutineToast: '✓ ದೈನಂದಿನ ರಿಯಾಜ್ ಪೂರ್ಣಗೊಂಡು ಡೈರಿಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ!',
     hapticSamLabel: 'ಸಮ್ ಕಂಪನ',
+    setlistHeading: 'ಪಾಠ / ಕನ್ಸರ್ಟ್ ಸೆಟ್‌ಲಿಸ್ಟ್',
+    playSetlistBtn: 'ಸೆಟ್‌ಲಿಸ್ಟ್ ನುಡಿಸಿ',
+    loadStarterSetBtn: 'ಪ್ರಾರಂಭಿಕ ತ್ರಯ (#೧→#೩) ಲೋಡ್ ಮಾಡಿ',
+    addToSetlistTitle: 'ಸೆಟ್‌ಲಿಸ್ಟ್‌ಗೆ ಸೇರಿಸಿ / ತೆಗೆಯಿರಿ',
   },
 
   hi: {
@@ -1081,6 +1093,10 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     stopRoutineBtn: 'समाप्त करें',
     finishRoutineToast: '✓ दैनिक रियाज़ पूर्ण हुआ और डायरी में सहेजा गया!',
     hapticSamLabel: 'सम कम्पन',
+    setlistHeading: 'पाठ / कंसर्ट सेटलिस्ट क्रम',
+    playSetlistBtn: 'सेटलिस्ट चलाएँ',
+    loadStarterSetBtn: 'प्रारंभिक त्रयी (#१→#३) लोड करें',
+    addToSetlistTitle: 'सेटलिस्ट में जोड़ें / हटाएँ',
   },
 };
 
