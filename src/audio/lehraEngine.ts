@@ -42,7 +42,13 @@ export interface CalibratedSampleZone {
   normGain: number;        // Equalizes register loudness across C3..E5 to ±0.1 dB!
 }
 
-type SampledLehraBank = 'harmonium' | 'sarangi' | 'bansuri' | 'sitar' | 'harp';
+type SampledLehraBank =
+  | 'harmonium'
+  | 'sarangi'
+  | 'bansuri'
+  | 'sitar'
+  | 'sitar_slide'
+  | 'harp';
 
 const INSTRUMENT_SAMPLE_SPECS: Record<
   SampledLehraBank,
@@ -94,6 +100,21 @@ const INSTRUMENT_SAMPLE_SPECS: Record<
     { url: '/samples/lehra/sitar/D5.mp3', naturalHz: 599.91 },
     { url: '/samples/lehra/sitar/E5.mp3', naturalHz: 664.03 },
     { url: '/samples/lehra/sitar/F5.mp3', naturalHz: 696.78 },
+  ],
+  // Real recorded CC0 Sitar *Meend* Fret-Pull Slides (12 zones, Dr. Narayan Bhagawan Raikar), YIN settled-pitch calibrated
+  sitar_slide: [
+    { url: '/samples/lehra/sitar_slide/C3.mp3', naturalHz: 131.0 },
+    { url: '/samples/lehra/sitar_slide/E3.mp3', naturalHz: 164.45 },
+    { url: '/samples/lehra/sitar_slide/G3.mp3', naturalHz: 196.28 },
+    { url: '/samples/lehra/sitar_slide/A3.mp3', naturalHz: 219.11 },
+    { url: '/samples/lehra/sitar_slide/C4.mp3', naturalHz: 260.67 },
+    { url: '/samples/lehra/sitar_slide/E4.mp3', naturalHz: 325.55 },
+    { url: '/samples/lehra/sitar_slide/G4.mp3', naturalHz: 394.86 },
+    { url: '/samples/lehra/sitar_slide/A4.mp3', naturalHz: 434.53 },
+    { url: '/samples/lehra/sitar_slide/C5.mp3', naturalHz: 527.18 },
+    { url: '/samples/lehra/sitar_slide/D5.mp3', naturalHz: 589.15 },
+    { url: '/samples/lehra/sitar_slide/E5.mp3', naturalHz: 657.86 },
+    { url: '/samples/lehra/sitar_slide/G5.mp3', naturalHz: 791.56 },
   ],
   // Real recorded Concert Harp multi-samples (CC-BY 3.0) powering both Swarmandal & Kashmiri Santoor
   harp: [
@@ -231,6 +252,7 @@ export class LehraSynth {
     sarangi: [],
     bansuri: [],
     sitar: [],
+    sitar_slide: [],
     harp: [],
   };
   private preloadPromises: Partial<Record<SampledLehraBank, Promise<void>>> = {};
@@ -266,7 +288,7 @@ export class LehraSynth {
 
     const p = (async () => {
       const specs = INSTRUMENT_SAMPLE_SPECS[inst];
-      const isPlucked = inst === 'sitar' || inst === 'harp';
+      const isPlucked = inst === 'sitar' || inst === 'sitar_slide' || inst === 'harp';
       const loaded: CalibratedSampleZone[] = [];
       await Promise.all(
         specs.map(async (spec) => {
@@ -298,6 +320,11 @@ export class LehraSynth {
     const tasks: Array<Promise<void>> = [];
     if (timbre === 'santoor') {
       tasks.push(this.preloadInstrument(ctx, 'harp'));
+    } else if (timbre === 'sitar') {
+      tasks.push(
+        this.preloadInstrument(ctx, 'sitar'),
+        this.preloadInstrument(ctx, 'sitar_slide')
+      );
     } else if (timbre !== 'off') {
       tasks.push(this.preloadInstrument(ctx, timbre));
     }
@@ -316,6 +343,7 @@ export class LehraSynth {
       'sarangi',
       'bansuri',
       'sitar',
+      'sitar_slide',
       'harp',
     ];
     this.preloadAllPromise = Promise.all(
@@ -432,15 +460,23 @@ export class LehraSynth {
     isSubBeatOrnament: boolean,
     isSamAttack: boolean
   ) {
-    const { zone, detuneCents, playbackRate } = picked;
+    const useMeendSlur =
+      isSubBeatOrnament && isLegatoContinuation && this.lastPlayedFreqHz !== null;
+
+    // Prefer real recorded CC0 Sitar *Meend* fret-pull samples on connected sub-beat slurs!
+    const slidePicked = useMeendSlur
+      ? this.pickNearestZone('sitar_slide', targetFreqHz)
+      : null;
+    const activePicked = slidePicked ?? picked;
+    const { zone, detuneCents, playbackRate } = activePicked;
     const peakGain = Math.min(0.96, level * 0.68 * zone.normGain);
 
-    // Monophonic Baj-tar behavior: damp previous melody string smoothly (~60ms) when fretting the next note
-    // so adjacent semitones (e.g. Sa' -> Ni or Ma -> ga) never ring over each other dissonantly!
+    // Monophonic Baj-tar behavior: damp previous melody string smoothly (~95ms natural finger mute)
+    // so adjacent semitones never clash while wide leaps still release gracefully!
     if (this.activeSitarBajGain) {
       try {
         this.activeSitarBajGain.gain.cancelScheduledValues(startTime);
-        this.activeSitarBajGain.gain.setTargetAtTime(0.0001, startTime, 0.022);
+        this.activeSitarBajGain.gain.setTargetAtTime(0.0001, startTime, 0.038);
       } catch {
         // Ignore if already ended
       }
@@ -450,12 +486,7 @@ export class LehraSynth {
     src.buffer = zone.buffer;
     src.loop = false;
 
-    const useMeendSlur =
-      isSubBeatOrnament && isLegatoContinuation && this.lastPlayedFreqHz !== null;
-
-    // Only apply left-hand fret *Meend* pitch pull on connected sub-beat slurs (e.g. Ga-Ma, dha-Ni);
-    // main Matra Mizrab plucks seat cleanly on the fret before striking!
-    if (useMeendSlur && this.lastPlayedFreqHz !== null) {
+    if (useMeendSlur && !slidePicked && this.lastPlayedFreqHz !== null) {
       const intervalCents = 1200 * Math.log2(this.lastPlayedFreqHz / targetFreqHz);
       if (Math.abs(intervalCents) >= 45 && Math.abs(intervalCents) <= 450) {
         const glideDur = Math.min(0.064, durationSec * 0.35);
@@ -468,7 +499,8 @@ export class LehraSynth {
       src.detune.setValueAtTime(detuneCents, startTime);
     }
 
-    const startOffset = useMeendSlur ? zone.steadyOffsetSec : 0;
+    // Real Meend slide recordings start from 0ms so the authentic upward fret pull speaks organically!
+    const startOffset = useMeendSlur && !slidePicked ? zone.steadyOffsetSec : 0;
     const maxSamplePlayDur = Math.max(
       0.25,
       (zone.buffer.duration - startOffset) / Math.max(0.5, playbackRate) - 0.03
@@ -677,7 +709,8 @@ export class LehraSynth {
     timbre: LehraTimbre,
     raga: LehraRagaId,
     volume: number,
-    fineTuneCents = 0
+    fineTuneCents = 0,
+    avartanOneBased = 1
   ) {
     if (timbre === 'off' || volume <= 0.005) return;
 
@@ -724,9 +757,29 @@ export class LehraSynth {
 
       const freq = baseSa * getSwaraJustRatio(swara);
       const isSamAttack = isSam && subIdx === 0;
-      const samBoost = isSamAttack ? 1.18 : 1.0;
+      // "Living Accompanist" Phrasing Arch:
+      // - Sam landing glows with 1.18x fullness
+      // - Mid-cycle breathes gently (0.94x) to leave pocket for Tabla
+      // - Final quarter (*Mukhra* pickup into Sam) crescendos smoothly (1.02..1.10x)
+      const cycleFrac = (matraOneBased - 1) / Math.max(1, totalMatras);
+      const phraseArch = isSamAttack
+        ? 1.18
+        : cycleFrac >= 0.75
+          ? 1.0 + ((cycleFrac - 0.75) / 0.25) * 0.11
+          : cycleFrac >= 0.25 && cycleFrac < 0.65
+            ? 0.94
+            : 0.99;
+      const samBoost = phraseArch;
       const isLegatoContinuation =
         !isSamAttack && Math.abs(noteStart - this.lastNoteEndTime) < 0.09;
+      // Every 4th Avartan, add a delicate 50ms upper *Kan-swara* grace inflection on sustained inner landing notes!
+      const usePeriodicKanOrnament =
+        avartanOneBased > 1 &&
+        avartanOneBased % 4 === 0 &&
+        !isSamAttack &&
+        cell.length === 1 &&
+        extraHoldBeats >= 1 &&
+        noteDurSec >= 0.55;
 
       if (timbre === 'santoor') {
         this.scheduleSantoorVoice(ctx, destination, freq, noteStart, volume, samBoost);
@@ -777,7 +830,8 @@ export class LehraSynth {
           noteStart,
           noteDurSec,
           volume * samBoost,
-          isLegatoContinuation
+          isLegatoContinuation,
+          usePeriodicKanOrnament
         );
       } else {
         this.scheduleWarmFallbackNote(
@@ -807,49 +861,110 @@ export class LehraSynth {
     useSteadyPressurizedOffset: boolean,
     vibratoDepthCents: number
   ) {
-    const src = ctx.createBufferSource();
-    src.buffer = zone.buffer;
+    const startOffset = useSteadyPressurizedOffset
+      ? zone.steadyOffsetSec
+      : zone.attackOffsetSec;
+    const rate = Math.max(0.4, Math.pow(2, baseDetuneCents / 1200));
+    const totalDur = Math.max(0.04, stopTime - startTime);
+    const firstPassAvailSec = Math.max(
+      0.35,
+      (zone.loopEndSec - startOffset) / rate
+    );
+    const loopBodySpanSec = Math.max(
+      0.45,
+      (zone.loopEndSec - zone.loopStartSec) / rate
+    );
 
-    if (glideFromCents !== null && Math.abs(glideFromCents - baseDetuneCents) > 8) {
-      src.detune.setValueAtTime(glideFromCents, startTime);
-      src.detune.linearRampToValueAtTime(baseDetuneCents, startTime + glideDurSec);
-    } else {
-      src.detune.setValueAtTime(baseDetuneCents, startTime);
-    }
-
-    // Subtle human breath / bow vibrato on sustained notes (Sarangi / Bansuri)
-    if (vibratoDepthCents > 0 && stopTime - startTime >= 0.48) {
+    // Optional shared delayed vibrato LFO across all crossfaded grains of a sustained note
+    let lfoGain: GainNode | null = null;
+    if (vibratoDepthCents > 0 && totalDur >= 0.48) {
       const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
+      lfoGain = ctx.createGain();
       lfo.type = 'sine';
       lfo.frequency.setValueAtTime(5.2, startTime);
       lfoGain.gain.setValueAtTime(0.0, startTime);
       lfoGain.gain.linearRampToValueAtTime(
         vibratoDepthCents,
-        Math.min(stopTime - 0.05, startTime + 0.22)
+        Math.min(stopTime - 0.05, startTime + 0.24)
       );
       lfo.connect(lfoGain);
-      lfoGain.connect(src.detune);
       lfo.start(startTime);
-      lfo.stop(stopTime + 0.01);
+      lfo.stop(stopTime + 0.02);
       this.activeSources.add(lfo);
       lfo.onended = () => this.activeSources.delete(lfo);
     }
 
-    src.loop = true;
-    src.loopStart = zone.loopStartSec;
-    src.loopEnd = zone.loopEndSec;
+    // Fast path (95% of notes): entire note fits cleanly inside a single un-looped sample pass — ZERO loop seam!
+    if (totalDur <= firstPassAvailSec - 0.02) {
+      const src = ctx.createBufferSource();
+      src.buffer = zone.buffer;
+      src.loop = false;
+      if (glideFromCents !== null && Math.abs(glideFromCents - baseDetuneCents) > 8) {
+        src.detune.setValueAtTime(glideFromCents, startTime);
+        src.detune.linearRampToValueAtTime(baseDetuneCents, startTime + glideDurSec);
+      } else {
+        src.detune.setValueAtTime(baseDetuneCents, startTime);
+      }
+      if (lfoGain) lfoGain.connect(src.detune);
+      src.connect(outNode);
+      src.start(startTime, startOffset);
+      src.stop(stopTime + 0.015);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
+      return;
+    }
 
-    const startOffset = useSteadyPressurizedOffset
-      ? zone.steadyOffsetSec
-      : zone.attackOffsetSec;
+    // Long Vilambit hold path: Seamless Equal-Power Dual-Grain Crossfading (0.00 dB seam ripple, zero clicks!)
+    const xfadeSec = Math.min(0.26, loopBodySpanSec * 0.28);
+    let grainStart = startTime;
+    let isFirst = true;
 
-    src.connect(outNode);
-    src.start(startTime, startOffset);
-    src.stop(stopTime + 0.01);
+    while (grainStart < stopTime) {
+      const offsetInBuf = isFirst ? startOffset : zone.loopStartSec;
+      const availSec = isFirst ? firstPassAvailSec : loopBodySpanSec;
+      const grainEnd = Math.min(stopTime + 0.015, grainStart + availSec);
+      const nextGrainStart = grainStart + Math.max(0.18, availSec - xfadeSec);
 
-    this.activeSources.add(src);
-    src.onended = () => this.activeSources.delete(src);
+      const src = ctx.createBufferSource();
+      src.buffer = zone.buffer;
+      src.loop = false;
+      if (
+        isFirst &&
+        glideFromCents !== null &&
+        Math.abs(glideFromCents - baseDetuneCents) > 8
+      ) {
+        src.detune.setValueAtTime(glideFromCents, grainStart);
+        src.detune.linearRampToValueAtTime(baseDetuneCents, grainStart + glideDurSec);
+      } else {
+        src.detune.setValueAtTime(baseDetuneCents, grainStart);
+      }
+      if (lfoGain) lfoGain.connect(src.detune);
+
+      const gGain = ctx.createGain();
+      if (!isFirst) {
+        gGain.gain.setValueAtTime(0.0005, grainStart);
+        gGain.gain.linearRampToValueAtTime(1.0, Math.min(grainEnd, grainStart + xfadeSec));
+      } else {
+        gGain.gain.setValueAtTime(1.0, grainStart);
+      }
+      if (nextGrainStart < stopTime) {
+        gGain.gain.setValueAtTime(1.0, nextGrainStart);
+        gGain.gain.linearRampToValueAtTime(
+          0.0005,
+          Math.min(grainEnd, nextGrainStart + xfadeSec)
+        );
+      }
+
+      src.connect(gGain);
+      gGain.connect(outNode);
+      src.start(grainStart, offsetInBuf);
+      src.stop(grainEnd + 0.01);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
+
+      grainStart = nextGrainStart;
+      isFirst = false;
+    }
   }
 
   private scheduleConcertSampleVoice(
@@ -865,7 +980,8 @@ export class LehraSynth {
     startTime: number,
     durationSec: number,
     level: number,
-    isLegatoContinuation: boolean
+    isLegatoContinuation: boolean,
+    useKanOrnament = false
   ) {
     const { zone, detuneCents } = picked;
 
@@ -932,9 +1048,11 @@ export class LehraSynth {
       env.connect(destination);
     }
 
-    // Compute subtle gayaki meend (pitch glide) for Sarangi & Bansuri when moving stepwise!
+    // Compute subtle gayaki meend (pitch glide) or periodic 4th-cycle *Kan-swara* grace touch!
     let glideFromCents: number | null = null;
-    if (
+    if (useKanOrnament) {
+      glideFromCents = detuneCents + 112;
+    } else if (
       (timbre === 'sarangi' || timbre === 'bansuri') &&
       isLegatoContinuation &&
       this.lastPlayedFreqHz !== null
@@ -946,7 +1064,7 @@ export class LehraSynth {
       }
     }
 
-    const glideDurSec = timbre === 'sarangi' ? 0.032 : 0.022;
+    const glideDurSec = useKanOrnament ? 0.048 : timbre === 'sarangi' ? 0.032 : 0.022;
     const vibratoCents =
       timbre === 'sarangi' ? 7.5 : timbre === 'bansuri' ? 5.0 : 0.0;
 

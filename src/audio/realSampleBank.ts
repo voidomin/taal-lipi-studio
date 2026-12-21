@@ -73,6 +73,13 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
   ghungroo: [
     { file: 'ghungroo.wav' },
   ],
+  manjeera: [
+    { file: 'manjeera_open.mp3' },
+    { file: 'manjeera_closed.mp3' },
+  ],
+  ir: [
+    { file: 'baithak_ir.wav' },
+  ],
   tanpura: [
     { file: 'tanpura_g.mp3', naturalHz: 131.25 },  // Pa-Sa-Sa-Sa (G3-C4-C4-C3, Sa = C3)
     { file: 'tanpura_ma.mp3', naturalHz: 131.25 }, // Ma-Sa-Sa-Sa (F3-C4-C4-C3, Sa = C3)
@@ -169,21 +176,42 @@ export class RealTablaSampleBank {
     return out;
   }
 
+  public getManjeeraBuffers(): { open: AudioBuffer | null; closed: AudioBuffer | null } {
+    return {
+      open: this.buffers.get('manjeera_open.mp3') ?? null,
+      closed: this.buffers.get('manjeera_closed.mp3') ?? null,
+    };
+  }
+
   public getRoomImpulse(ctx: AudioContext): AudioBuffer {
+    const realIr = this.buffers.get('baithak_ir.wav');
+    if (realIr) {
+      return realIr;
+    }
     if (this.roomImpulse && this.roomImpulse.sampleRate === ctx.sampleRate) {
       return this.roomImpulse;
     }
     const sr = ctx.sampleRate;
-    const len = Math.floor(sr * 0.26);
+    const len = Math.floor(sr * 0.36);
     const buf = ctx.createBuffer(2, len, sr);
+    const earlyReflections = [
+      { ms: 7.5, gainL: 0.32, gainR: 0.18 },
+      { ms: 12.8, gainL: -0.16, gainR: 0.28 },
+      { ms: 18.4, gainL: 0.22, gainR: -0.19 },
+      { ms: 26.2, gainL: -0.14, gainR: 0.15 },
+    ];
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
+      for (const er of earlyReflections) {
+        const idx = Math.min(len - 1, Math.floor((er.ms / 1000) * sr));
+        d[idx] += ch === 0 ? er.gainL : er.gainR;
+      }
       let lp = 0;
-      for (let i = 0; i < len; i++) {
+      for (let i = Math.floor(0.006 * sr); i < len; i++) {
         const t = i / sr;
         const w = Math.random() * 2 - 1;
-        lp = lp * 0.80 + w * 0.20;
-        d[i] = lp * Math.exp(-t * 16.0) * 0.30;
+        lp = lp * 0.84 + w * 0.16;
+        d[i] += lp * Math.exp(-t * 11.5) * 0.22;
       }
     }
     this.roomImpulse = buf;

@@ -20,13 +20,24 @@ export type SwarmandalMode = 'off' | 'every_sam' | 'every_2' | 'every_4';
 export class SwarmandalAndManjeeraEngine {
   private stringCache = new Map<string, AudioBuffer>();
   private harpZonesProvider: (() => CalibratedSampleZone[]) | null = null;
+  private realManjeeraProvider:
+    | (() => { open: AudioBuffer | null; closed: AudioBuffer | null })
+    | null = null;
   private manjeeraOpenBuf: AudioBuffer | null = null;
   private manjeeraClosedBuf: AudioBuffer | null = null;
   private sweepToggle = 0;
+  private manjeeraRr = 0;
 
   /** Connects shared decoded Concert Harp buffers from LehraSynth (zero duplicate RAM). */
   public setHarpZonesProvider(provider: () => CalibratedSampleZone[]) {
     this.harpZonesProvider = provider;
+  }
+
+  /** Connects real CC0 recorded Himalayan Kansa-bronze Manjeera buffers from RealTablaSampleBank. */
+  public setRealManjeeraProvider(
+    provider: () => { open: AudioBuffer | null; closed: AudioBuffer | null }
+  ) {
+    this.realManjeeraProvider = provider;
   }
 
   private pickNearestHarpZone(targetHz: number): {
@@ -165,9 +176,14 @@ export class SwarmandalAndManjeeraEngine {
         : [...ragaMeta.swarmandalScale].reverse();
 
     const stepSec = 0.042; // Graceful 42ms finger harp glissando across Raga strings
+    let cumulativeOffset = 0;
     scale.forEach((swara, idx) => {
       const freq = baseSa * getSwaraJustRatio(swara);
-      const t = startTime + idx * stepSec;
+      const t = startTime + cumulativeOffset;
+      // Natural human finger acceleration curve across the harp strings (slightly faster through middle strings, poised landing)
+      const accel =
+        idx === scale.length - 2 ? 1.18 : idx > 1 && idx < scale.length - 2 ? 0.88 : 1.04;
+      cumulativeOffset += stepSec * accel;
       const picked = this.pickNearestHarpZone(freq);
 
       const src = ctx.createBufferSource();
@@ -210,17 +226,25 @@ export class SwarmandalAndManjeeraEngine {
     volume = 0.48
   ) {
     if (volume <= 0.005) return;
-    this.ensureManjeeraBuffers(ctx);
 
     const isKhali = marker.kind === 'khali';
-    const buf = isKhali ? this.manjeeraClosedBuf : this.manjeeraOpenBuf;
+    const real = this.realManjeeraProvider?.();
+    let buf: AudioBuffer | null = isKhali ? real?.closed ?? null : real?.open ?? null;
+    if (!buf) {
+      this.ensureManjeeraBuffers(ctx);
+      buf = isKhali ? this.manjeeraClosedBuf : this.manjeeraOpenBuf;
+    }
     if (!buf) return;
+
+    this.manjeeraRr = (this.manjeeraRr + 1) % 5;
+    const microCents = [-11, 7, -4, 12, -8][this.manjeeraRr];
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    src.detune.setValueAtTime(microCents, time);
 
     const gainMul =
-      marker.kind === 'sam' ? 0.72 : marker.kind === 'tali' ? 0.50 : 0.30;
+      marker.kind === 'sam' ? 0.68 : marker.kind === 'tali' ? 0.48 : 0.34;
     const g = ctx.createGain();
     g.gain.setValueAtTime(Math.min(0.95, volume * gainMul), time);
 

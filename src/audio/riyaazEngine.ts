@@ -147,10 +147,13 @@ export class RiyaazAudioEngine {
   private bayanTruePan: StereoPannerNode | null = null;
   private lehraBus: GainNode | null = null;
   private padhantBus: GainNode | null = null;
-  private tanpuraPanner: StereoPannerNode | null = null;
+  private tanpuraBus: GainNode | null = null;
   private profileLowShelf: BiquadFilterNode | null = null;
   private profileMidNotch: BiquadFilterNode | null = null;
   private profileHighShelf: BiquadFilterNode | null = null;
+  private crossfeedDirectGain: GainNode | null = null;
+  private crossfeedBlendGain: GainNode | null = null;
+  private flamHumanCounter = 0;
 
   private realBank = new RealTablaSampleBank();
   private fallbackBank = new AcousticTablaBank();
@@ -272,6 +275,7 @@ export class RiyaazAudioEngine {
   constructor() {
     this.restoreSavedPrefs();
     this.swarmandal.setHarpZonesProvider(() => this.lehra.getHarpZones());
+    this.swarmandal.setRealManjeeraProvider(() => this.realBank.getManjeeraBuffers());
   }
 
   private restoreSavedPrefs() {
@@ -486,7 +490,45 @@ export class RiyaazAudioEngine {
 
       profileLowShelf.connect(profileMidNotch);
       profileMidNotch.connect(profileHighShelf);
-      profileHighShelf.connect(this.masterCompressor);
+
+      // Binaural IEM Speaker-Simulation Crossfeed Network (active in Dry Earphones profile):
+      // Blends ~22% head-shadowed (< 720 Hz) + 0.34 ms interaural-delayed opposite-ear signal so
+      // Tabla, Tanpura, and Lehra sit naturally 5 ft in front of you instead of hard-isolated inside the skull!
+      const crossfeedDirectGain = this.ctx.createGain();
+      crossfeedDirectGain.gain.value = isDry ? 0.90 : 1.0;
+      this.crossfeedDirectGain = crossfeedDirectGain;
+
+      const crossfeedBlendGain = this.ctx.createGain();
+      crossfeedBlendGain.gain.value = isDry ? 0.22 : 0.0;
+      this.crossfeedBlendGain = crossfeedBlendGain;
+
+      const cfSplit = this.ctx.createChannelSplitter(2);
+      const cfMerge = this.ctx.createChannelMerger(2);
+      const cfDelayLtoR = this.ctx.createDelay(0.01);
+      cfDelayLtoR.delayTime.value = 0.00034;
+      const cfDelayRtoL = this.ctx.createDelay(0.01);
+      cfDelayRtoL.delayTime.value = 0.00034;
+      const cfShadowLtoR = this.ctx.createBiquadFilter();
+      cfShadowLtoR.type = 'lowpass';
+      cfShadowLtoR.frequency.value = 720;
+      const cfShadowRtoL = this.ctx.createBiquadFilter();
+      cfShadowRtoL.type = 'lowpass';
+      cfShadowRtoL.frequency.value = 720;
+
+      profileHighShelf.connect(crossfeedDirectGain);
+      crossfeedDirectGain.connect(this.masterCompressor);
+
+      profileHighShelf.connect(cfSplit);
+      cfSplit.connect(cfDelayLtoR, 0);
+      cfDelayLtoR.connect(cfShadowLtoR);
+      cfShadowLtoR.connect(cfMerge, 0, 1);
+
+      cfSplit.connect(cfDelayRtoL, 1);
+      cfDelayRtoL.connect(cfShadowRtoL);
+      cfShadowRtoL.connect(cfMerge, 0, 0);
+
+      cfMerge.connect(crossfeedBlendGain);
+      crossfeedBlendGain.connect(this.masterCompressor);
 
       this.dryBus = this.ctx.createGain();
       this.wetBus = this.ctx.createGain();
@@ -674,9 +716,15 @@ export class RiyaazAudioEngine {
       lehraPanner.connect(lehraReverbSend);
       lehraReverbSend.connect(this.convolver);
 
-      this.tanpuraPanner = this.ctx.createStereoPanner();
-      this.tanpuraPanner.pan.value = 0.34;
-      this.tanpuraPanner.connect(this.masterCompressor);
+      // Route Tanpura through dryBus (+ gentle room reflection send) so it receives
+      // Master Profile EQ & Binaural IEM Crossfeed without double-panning skew!
+      this.tanpuraBus = this.ctx.createGain();
+      this.tanpuraBus.gain.value = 1.0;
+      const tanpuraRoomSend = this.ctx.createGain();
+      tanpuraRoomSend.gain.value = 0.09;
+      this.tanpuraBus.connect(this.dryBus);
+      this.tanpuraBus.connect(tanpuraRoomSend);
+      tanpuraRoomSend.connect(this.convolver);
 
       // Dedicated 160 Hz high-pass Padhant bus so spoken vocal plosives never muddy Bayan or pump compressor
       this.padhantBus = this.ctx.createGain();
@@ -696,6 +744,9 @@ export class RiyaazAudioEngine {
         ),
         this.padhant.preloadAll(this.ctx),
       ]).then(async () => {
+        if (this.convolver && this.ctx) {
+          this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
+        }
         this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
         await this.loadSavedCustomStrokes();
         this.state.samplesReady = true;
@@ -1298,6 +1349,12 @@ export class RiyaazAudioEngine {
       if (this.profileHighShelf) {
         this.profileHighShelf.gain.setTargetAtTime(isDry ? -2.4 : isPhone ? -1.0 : 0.6, now, 0.04);
       }
+      if (this.crossfeedDirectGain) {
+        this.crossfeedDirectGain.gain.setTargetAtTime(isDry ? 0.90 : 1.0, now, 0.04);
+      }
+      if (this.crossfeedBlendGain) {
+        this.crossfeedBlendGain.gain.setTargetAtTime(isDry ? 0.22 : 0.0, now, 0.04);
+      }
       if (this.masterCompressor) {
         this.masterCompressor.threshold.setValueAtTime(isDry ? -9.5 : isPhone ? -10 : -7.5, now);
         this.masterCompressor.ratio.setValueAtTime(isDry ? 2.0 : isPhone ? 2.2 : 2.5, now);
@@ -1362,7 +1419,10 @@ export class RiyaazAudioEngine {
   public setRoomReverb(enabled: boolean) {
     this.state.roomReverbOn = enabled;
     if (this.wetBus && this.ctx) {
-      this.wetBus.gain.setTargetAtTime(enabled ? 0.18 : 0.0, this.ctx.currentTime, 0.04);
+      const isDry = this.state.audioProfile === 'dry_earphones';
+      const isPhone = this.state.audioProfile === 'phone_speaker';
+      const targetWet = enabled ? (isDry ? 0.06 : isPhone ? 0.05 : 0.28) : 0.0;
+      this.wetBus.gain.setTargetAtTime(targetWet, this.ctx.currentTime, 0.04);
     }
     this.emit();
   }
@@ -1505,6 +1565,9 @@ export class RiyaazAudioEngine {
   public toggleTanpura() {
     const ctx = this.ensureContext();
     void this.realBank.preloadAll(ctx).then(() => {
+      if (this.convolver && this.ctx) {
+        this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
+      }
       this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
       if (this.state.tanpuraOn) {
         this.tanpura.stop();
@@ -1517,7 +1580,7 @@ export class RiyaazAudioEngine {
           speed: this.state.tanpuraSpeed,
           dualEnabled: this.state.dualTanpuraEnabled,
           volume: this.state.tanpuraVolume,
-          destination: this.tanpuraPanner ?? ctx.destination,
+          destination: this.tanpuraBus ?? this.dryBus ?? ctx.destination,
         });
         this.state.tanpuraOn = true;
       }
@@ -1833,6 +1896,9 @@ export class RiyaazAudioEngine {
 
       const matraMap = getTaalMatraMap(this.taal);
       const meta = matraMap[matraInTaal - 1];
+      const isKhaliVibhag = Boolean(
+        meta && this.taal.vibhags[meta.vibhagIndex]?.marker.kind === 'khali'
+      );
 
       // Store timestamp for Mic Laya Timing Coach!
       this.recentGridTimestamps.push(this.nextMatraTime);
@@ -1847,7 +1913,8 @@ export class RiyaazAudioEngine {
         avartan,
         bolTokens,
         meta?.marker,
-        isGapMuteNow
+        isGapMuteNow,
+        isKhaliVibhag
       );
 
       const capEnding = this.activeEnding;
@@ -1932,7 +1999,8 @@ export class RiyaazAudioEngine {
     avartanOneBased: number,
     bolTokens: string[],
     marker?: AngMarker,
-    isGapMuteNow = false
+    isGapMuteNow = false,
+    isKhaliVibhag = false
   ) {
     if (!this.ctx || !this.dryBus || !this.taal) return;
 
@@ -1950,7 +2018,8 @@ export class RiyaazAudioEngine {
         this.state.lehraTimbre,
         this.state.lehraRaga,
         this.state.lehraVolume,
-        effCents
+        effCents,
+        avartanOneBased
       );
     }
 
@@ -1973,7 +2042,7 @@ export class RiyaazAudioEngine {
           startTime,
           this.state.lehraRaga,
           this.state.pitch,
-          this.state.fineTuneCents,
+          this.getEffectiveFineCents(),
           this.state.swarmandalVolume
         );
       }
@@ -2010,15 +2079,36 @@ export class RiyaazAudioEngine {
         this.recentGridTimestamps.push(t);
       }
 
-      const accent =
-        idx === 0 && marker?.kind === 'sam'
-          ? 1.15
-          : idx === 0 && marker?.kind === 'tali'
-            ? 1.05
-            : 0.96;
+      // Authentic Hindustani *Theka Vazan* (Vibhag breathing contour):
+      // - Sam: authoritative 1.15 weight
+      // - Tali (Bhari vibhag head): 1.06
+      // - Pre-Sam pickup beat (Amad / Mukhra lead-in): 1.03
+      // - Khali vibhag beats: 0.88 airy *bandh* lightness
+      // - Bhari inner beats: 0.98 buoyant pulse (with subtle 0.94 off-beat sub-slot pocket)
+      const isSamHit = idx === 0 && marker?.kind === 'sam';
+      const isPreSamPickup = matraOneBased === this.taal!.matras && idx === slots.length - 1;
+      const accent = isSamHit
+        ? 1.15
+        : idx === 0 && marker?.kind === 'tali'
+          ? 1.06
+          : isPreSamPickup
+            ? 1.03
+            : isKhaliVibhag
+              ? idx === 0
+                ? 0.89
+                : 0.85
+              : idx === 0
+                ? 0.98
+                : 0.94;
+
+      // Subtle ±1.4 ms human micro-timing breath on non-Sam beats (Sam stays locked at 0.000 ms!)
+      const microGrooveSec =
+        isSamHit || this.state.bpm >= 240
+          ? 0
+          : ((((matraOneBased * 3 + idx + avartanOneBased) % 5) - 2) * 0.0007);
 
       if (this.state.tablaEnabled) {
-        this.triggerBolSequence(t, subDuration, rawTok, accent);
+        this.triggerBolSequence(Math.max(startTime, t + microGrooveSec), subDuration, rawTok, accent, isSamHit);
       }
 
       // Clarity Guard at Ati-Drut (260–420 BPM): speak beat-head clearly instead of overlapping sub-syllables
@@ -2042,7 +2132,8 @@ export class RiyaazAudioEngine {
     time: number,
     slotDuration: number,
     rawToken: string,
-    accent: number
+    accent: number,
+    isSamHit = false
   ) {
     const events = resolveBolStrokeEvents(
       rawToken,
@@ -2050,8 +2141,15 @@ export class RiyaazAudioEngine {
       this.state.dayanVolume * accent,
       this.state.bayanVolume * accent
     );
+    // Tempo-aware Dayan-Bayan flam breathing (3.2–6.2 ms instead of robotic fixed 4.500 ms)
+    this.flamHumanCounter = (this.flamHumanCounter + 1) % 5;
+    const flamJitter = [-0.0011, 0.0008, -0.0005, 0.0014, 0.0003][this.flamHumanCounter];
     for (const ev of events) {
-      this.fireStroke(ev.category, ev.chokeGroup, time + ev.delaySec, ev.gain);
+      let dSec = ev.delaySec;
+      if (dSec > 0 && dSec <= 0.006) {
+        dSec = Math.max(0.0022, dSec + (isSamHit ? 0.0012 : flamJitter));
+      }
+      this.fireStroke(ev.category, ev.chokeGroup, time + dSec, ev.gain);
     }
   }
 
@@ -2113,13 +2211,15 @@ export class RiyaazAudioEngine {
 
       src.detune.setValueAtTime(detuneVal, time);
 
-      // Phrase-Aware Bayan Meend / Gumak (disabled above 220 BPM so fast strokes stay punchy)
+      // Post-Attack Phrase-Aware Bayan Meend / Gumak:
+      // Preserves 100% natural un-warped leather attack for the first 28 ms, then slides wrist pressure!
       if (chokeGroup === 'bayan_open' && this.state.bpm < 220) {
         const dt = time - this.lastBayanOpenTime;
-        if (dt > 0.04 && dt < 0.65) {
-          src.detune.setValueAtTime(picked.detuneCents - 35, time);
-          src.detune.linearRampToValueAtTime(picked.detuneCents + 145, time + 0.14);
-          src.detune.linearRampToValueAtTime(picked.detuneCents, time + 0.42);
+        if (dt > 0.04 && dt < 0.68) {
+          src.detune.setValueAtTime(detuneVal, time);
+          src.detune.setValueAtTime(detuneVal - 16, time + 0.028);
+          src.detune.linearRampToValueAtTime(detuneVal + 128, time + 0.165);
+          src.detune.linearRampToValueAtTime(detuneVal, time + 0.44);
         }
         this.lastBayanOpenTime = time;
       } else if (chokeGroup === 'bayan_open') {
@@ -2202,7 +2302,7 @@ export class RiyaazAudioEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = ghungroo.buffer;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.28, time);
+      g.gain.setValueAtTime(0.18, time);
       src.connect(g);
       g.connect(this.dryBus);
       src.start(time);

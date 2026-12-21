@@ -1,6 +1,6 @@
 const CACHE_VERSION = 'taal-lipi-v10-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v3';
+const AUDIO_CACHE = 'taal-lipi-audio-v4';
 
 // Automatically populated at build time by vite.config.ts with hashed /assets/*.js & *.css bundles
 const BUILD_ASSET_URLS = /* __VITE_PRECACHE_ASSETS__ */ [];
@@ -18,6 +18,7 @@ const APP_SHELL_URLS = [
 
 const CORE_AUDIO_URLS = [
   // Tabla & Acoustic Tanpura
+  '/samples/tabla/baithak_ir.wav',
   '/samples/tabla/ga_1.wav',
   '/samples/tabla/ga_2.wav',
   '/samples/tabla/ge_1.wav',
@@ -25,6 +26,8 @@ const CORE_AUDIO_URLS = [
   '/samples/tabla/ge_3.wav',
   '/samples/tabla/ge_4.wav',
   '/samples/tabla/ghungroo.wav',
+  '/samples/tabla/manjeera_closed.mp3',
+  '/samples/tabla/manjeera_open.mp3',
   '/samples/tabla/kat_1.wav',
   '/samples/tabla/kat_2.wav',
   '/samples/tabla/ke_1.wav',
@@ -101,6 +104,19 @@ const CORE_AUDIO_URLS = [
   '/samples/lehra/sitar/D5.mp3',
   '/samples/lehra/sitar/E5.mp3',
   '/samples/lehra/sitar/F5.mp3',
+  // CC0 Sitar Meend Fret-Pull Slides
+  '/samples/lehra/sitar_slide/C3.mp3',
+  '/samples/lehra/sitar_slide/E3.mp3',
+  '/samples/lehra/sitar_slide/G3.mp3',
+  '/samples/lehra/sitar_slide/A3.mp3',
+  '/samples/lehra/sitar_slide/C4.mp3',
+  '/samples/lehra/sitar_slide/E4.mp3',
+  '/samples/lehra/sitar_slide/G4.mp3',
+  '/samples/lehra/sitar_slide/A4.mp3',
+  '/samples/lehra/sitar_slide/C5.mp3',
+  '/samples/lehra/sitar_slide/D5.mp3',
+  '/samples/lehra/sitar_slide/E5.mp3',
+  '/samples/lehra/sitar_slide/G5.mp3',
   // Concert Harp (Swarmandal & Kashmiri Santoor)
   '/samples/lehra/harp/C3.mp3',
   '/samples/lehra/harp/E3.mp3',

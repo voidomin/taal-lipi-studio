@@ -9,4 +9,6 @@ Credits:
 - Repository packaging: Nicholaus Brosowsky (https://github.com/nbrosowsky/tonejs-instruments)
 - Indian Harmonium samples: Recorded and contributed by Donya Quick (http://www.donyaquick.com)
 - Violin, Flute & Concert Harp samples (Sarangi, Bansuri, Swarmandal & Santoor): Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE)
-- Indian Concert Sitar 16-zone multi-samples (`public/samples/lehra/sitar/`): Recorded and contributed by Dr. Narayan Bhagawan Raikar (`sfzinstruments/Discord-SFZ-GM-Bank`) under CC0 1.0 Universal (Public Domain)
+- Indian Concert Sitar 16-zone & 12-zone Meend slide multi-samples (`public/samples/lehra/sitar/`, `sitar_slide/`): Recorded and contributed by Dr. Narayan Bhagawan Raikar (`sfzinstruments/Discord-SFZ-GM-Bank`) under CC0 1.0 Universal (Public Domain)
+- Himalayan Kansa Hand Bells (Manjeera), Brass Sleigh/Ankle Bells (Ghungroo), and Studio Hand Claps: Versilian Community Sample Library (`sgossner/VCSL`) under CC0 1.0 Universal (Public Domain)
+- True-Stereo Room Impulse Response (`baithak_ir.wav`): Web Audio Impulse Responses (`GoogleChromeLabs/web-audio-samples`, BSD/Apache-2.0)
