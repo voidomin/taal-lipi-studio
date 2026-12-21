@@ -234,8 +234,9 @@ export class TanpuraDrone {
   private masterGain: GainNode | null = null;
   private leftPanner: StereoPannerNode | null = null;
   private rightPanner: StereoPannerNode | null = null;
-  private primaryTimer: number | null = null;
-  private secondaryTimer: number | null = null;
+  private schedulerInterval: number | null = null;
+  private nextPrimaryTime = 0;
+  private nextSecondaryTime = 0;
   private activeSources = new Set<AudioScheduledSourceNode>();
   private samplesByTuning: Partial<Record<TanpuraTuning, TanpuraSampleEntry>> = {};
 
@@ -300,15 +301,33 @@ export class TanpuraDrone {
     this.leftPanner.connect(this.masterGain);
 
     this.isPlaying = true;
-    this.spawnStreamGrain('primary');
+    const now = ctx.currentTime;
+    this.nextPrimaryTime = now + 0.02;
+    // Stagger second Tanpura by ~1.85s so the two 4-string cycles interleave like two live players!
+    this.nextSecondaryTime = now + 1.87;
+
+    this.runLookaheadScheduler();
+    this.schedulerInterval = window.setInterval(() => {
+      this.runLookaheadScheduler();
+    }, 250);
+  }
+
+  private runLookaheadScheduler() {
+    if (!this.ctx || !this.isPlaying) return;
+    const horizon = this.ctx.currentTime + 1.6;
+
+    while (this.nextPrimaryTime < horizon) {
+      const step = this.spawnStreamGrain('primary', this.nextPrimaryTime);
+      if (step <= 0) break;
+      this.nextPrimaryTime += step;
+    }
 
     if (this.dualEnabled) {
-      // Stagger second Tanpura by ~1.85s so the two 4-string cycles interleave like two live players!
-      this.secondaryTimer = window.setTimeout(() => {
-        if (this.isPlaying && this.dualEnabled) {
-          this.spawnStreamGrain('secondary');
-        }
-      }, 1850);
+      while (this.nextSecondaryTime < horizon) {
+        const step = this.spawnStreamGrain('secondary', this.nextSecondaryTime);
+        if (step <= 0) break;
+        this.nextSecondaryTime += step;
+      }
     }
   }
 
@@ -326,11 +345,11 @@ export class TanpuraDrone {
     return 0.72;
   }
 
-  private spawnStreamGrain(which: 'primary' | 'secondary') {
+  private spawnStreamGrain(which: 'primary' | 'secondary', scheduledTime: number): number {
     const sample = this.getSampleFor(this.tuning);
-    if (!this.ctx || !this.masterGain || !sample || !this.isPlaying) return;
+    if (!this.ctx || !this.masterGain || !sample || !this.isPlaying) return 0;
 
-    const now = this.ctx.currentTime;
+    const startTime = Math.max(this.ctx.currentTime + 0.01, scheduledTime);
     const shimmerCents = which === 'secondary' ? 1.8 : 0;
     const rate = this.getPlaybackRate(sample, shimmerCents);
     const effectiveDur = sample.buffer.duration / rate;
@@ -338,17 +357,17 @@ export class TanpuraDrone {
 
     const src = this.ctx.createBufferSource();
     src.buffer = sample.buffer;
-    src.playbackRate.setValueAtTime(rate, now);
+    src.playbackRate.setValueAtTime(rate, startTime);
 
     const streamTrim = this.dualEnabled ? (which === 'primary' ? 0.78 : 0.68) : 1.0;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(streamTrim, now + fadeSec);
+    g.gain.setValueAtTime(0.0001, startTime);
+    g.gain.linearRampToValueAtTime(streamTrim, startTime + fadeSec);
     g.gain.setValueAtTime(
       streamTrim,
-      now + Math.max(fadeSec, effectiveDur - fadeSec)
+      startTime + Math.max(fadeSec, effectiveDur - fadeSec)
     );
-    g.gain.linearRampToValueAtTime(0.0001, now + effectiveDur);
+    g.gain.linearRampToValueAtTime(0.0001, startTime + effectiveDur);
 
     const targetOut =
       which === 'secondary'
@@ -357,28 +376,13 @@ export class TanpuraDrone {
 
     src.connect(g);
     g.connect(targetOut);
-    src.start(now);
-    src.stop(now + effectiveDur + 0.02);
+    src.start(startTime);
+    src.stop(startTime + effectiveDur + 0.02);
 
     this.activeSources.add(src);
     src.onended = () => this.activeSources.delete(src);
 
-    const nextTriggerMs = Math.max(
-      1100,
-      effectiveDur * this.getSpeedOverlapFactor() * 1000
-    );
-
-    const tid = window.setTimeout(() => {
-      if (!this.isPlaying) return;
-      if (which === 'secondary' && !this.dualEnabled) return;
-      this.spawnStreamGrain(which);
-    }, nextTriggerMs);
-
-    if (which === 'primary') {
-      this.primaryTimer = tid;
-    } else {
-      this.secondaryTimer = tid;
-    }
+    return Math.max(1.1, effectiveDur * this.getSpeedOverlapFactor());
   }
 
   public setVolume(vol: number) {
@@ -433,13 +437,9 @@ export class TanpuraDrone {
 
   public stop() {
     this.isPlaying = false;
-    if (this.primaryTimer !== null) {
-      clearTimeout(this.primaryTimer);
-      this.primaryTimer = null;
-    }
-    if (this.secondaryTimer !== null) {
-      clearTimeout(this.secondaryTimer);
-      this.secondaryTimer = null;
+    if (this.schedulerInterval !== null) {
+      clearInterval(this.schedulerInterval);
+      this.schedulerInterval = null;
     }
     this.activeSources.forEach((s) => {
       try {

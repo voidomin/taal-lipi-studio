@@ -43,7 +43,7 @@ function getHandRoleColor(role: HandColorRole, enabled: boolean): string {
   return 'var(--text-primary)';
 }
 
-export const TaalMatraGrid: React.FC<TaalMatraGridProps> = ({
+export const TaalMatraGrid: React.FC<TaalMatraGridProps> = React.memo(({
   taal,
   cells,
   script,
@@ -676,4 +676,5 @@ export const TaalMatraGrid: React.FC<TaalMatraGridProps> = ({
       })}
     </div>
   );
-};
+});
+TaalMatraGrid.displayName = 'TaalMatraGrid';

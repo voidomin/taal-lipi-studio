@@ -118,6 +118,29 @@ export const App: React.FC = () => {
 
   const toastTimerRef = useRef<number | null>(null);
 
+  // Android hardware / gesture Back-button bridge (called by MainActivity.java)
+  useEffect(() => {
+    const win = window as Window & { __taalLipiHandleBack?: () => boolean };
+    win.__taalLipiHandleBack = () => {
+      if (stageModeOpen) {
+        setStageModeOpen(false);
+        return true;
+      }
+      if (guideModalTab !== null) {
+        setGuideModalTab(null);
+        return true;
+      }
+      if (workspace !== 'taal_room') {
+        setWorkspace('taal_room');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete win.__taalLipiHandleBack;
+    };
+  }, [stageModeOpen, guideModalTab, workspace]);
+
   const showToast = useCallback((msg: string) => {
     setStatusToast(msg);
     if (toastTimerRef.current !== null) {

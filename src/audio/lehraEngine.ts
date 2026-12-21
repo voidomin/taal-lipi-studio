@@ -233,7 +233,8 @@ export class LehraSynth {
     sitar: [],
     harp: [],
   };
-  private preloadPromise: Promise<void> | null = null;
+  private preloadPromises: Partial<Record<SampledLehraBank, Promise<void>>> = {};
+  private preloadAllPromise: Promise<void> | null = null;
   private santoorCache = new Map<string, AudioBuffer>();
   private malletNoiseBuf: AudioBuffer | null = null;
   private activeSources = new Set<AudioScheduledSourceNode>();
@@ -250,47 +251,77 @@ export class LehraSynth {
   public createOfflineClone(): LehraSynth {
     const clone = new LehraSynth();
     clone.zones = this.zones;
-    clone.preloadPromise = this.preloadPromise;
+    clone.preloadPromises = this.preloadPromises;
+    clone.preloadAllPromise = this.preloadAllPromise;
     return clone;
   }
 
-  public async preloadAll(ctx: AudioContext): Promise<void> {
-    if (this.preloadPromise) return this.preloadPromise;
+  /** Lazily fetches & decodes only a single instrument bank (saves ~35 MB mobile PCM RAM!). */
+  public async preloadInstrument(
+    ctx: AudioContext,
+    inst: SampledLehraBank
+  ): Promise<void> {
+    const existing = this.preloadPromises[inst];
+    if (existing) return existing;
 
-    this.preloadPromise = (async () => {
-      const instruments: SampledLehraBank[] = [
-        'harmonium',
-        'sarangi',
-        'bansuri',
-        'sitar',
-        'harp',
-      ];
-
+    const p = (async () => {
+      const specs = INSTRUMENT_SAMPLE_SPECS[inst];
+      const isPlucked = inst === 'sitar' || inst === 'harp';
+      const loaded: CalibratedSampleZone[] = [];
       await Promise.all(
-        instruments.map(async (inst) => {
-          const specs = INSTRUMENT_SAMPLE_SPECS[inst];
-          const isPlucked = inst === 'sitar' || inst === 'harp';
-          const loaded: CalibratedSampleZone[] = [];
-          await Promise.all(
-            specs.map(async (spec) => {
-              try {
-                const res = await fetch(spec.url);
-                if (!res.ok) return;
-                const arr = await res.arrayBuffer();
-                const buffer = await ctx.decodeAudioData(arr);
-                loaded.push(calibrateSampleZone(buffer, spec.naturalHz, isPlucked));
-              } catch {
-                // Graceful fallback in headless/unit-test environments
-              }
-            })
-          );
-          loaded.sort((a, b) => a.naturalHz - b.naturalHz);
-          this.zones[inst] = loaded;
+        specs.map(async (spec) => {
+          try {
+            const res = await fetch(spec.url);
+            if (!res.ok) return;
+            const arr = await res.arrayBuffer();
+            const buffer = await ctx.decodeAudioData(arr);
+            loaded.push(calibrateSampleZone(buffer, spec.naturalHz, isPlucked));
+          } catch {
+            // Graceful fallback in headless/unit-test environments
+          }
         })
       );
+      loaded.sort((a, b) => a.naturalHz - b.naturalHz);
+      this.zones[inst] = loaded;
     })();
 
-    return this.preloadPromise;
+    this.preloadPromises[inst] = p;
+    return p;
+  }
+
+  /** Lazily preloads only the active Lehra timbre (and Concert Harp if Swarmandal/Santoor is active). */
+  public async preloadForTimbre(
+    ctx: AudioContext,
+    timbre: LehraTimbre,
+    includeHarp = false
+  ): Promise<void> {
+    const tasks: Array<Promise<void>> = [];
+    if (timbre === 'santoor') {
+      tasks.push(this.preloadInstrument(ctx, 'harp'));
+    } else if (timbre !== 'off') {
+      tasks.push(this.preloadInstrument(ctx, timbre));
+    }
+    if (includeHarp && timbre !== 'santoor') {
+      tasks.push(this.preloadInstrument(ctx, 'harp'));
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
+  }
+
+  public async preloadAll(ctx: AudioContext): Promise<void> {
+    if (this.preloadAllPromise) return this.preloadAllPromise;
+    const instruments: SampledLehraBank[] = [
+      'harmonium',
+      'sarangi',
+      'bansuri',
+      'sitar',
+      'harp',
+    ];
+    this.preloadAllPromise = Promise.all(
+      instruments.map((inst) => this.preloadInstrument(ctx, inst))
+    ).then(() => undefined);
+    return this.preloadAllPromise;
   }
 
   public stopAllActive(ctx?: AudioContext) {

@@ -1,6 +1,9 @@
-const CACHE_VERSION = 'taal-lipi-v9-offline';
+const CACHE_VERSION = 'taal-lipi-v10-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const AUDIO_CACHE = 'taal-lipi-audio-v3';
+
+// Automatically populated at build time by vite.config.ts with hashed /assets/*.js & *.css bundles
+const BUILD_ASSET_URLS = /* __VITE_PRECACHE_ASSETS__ */ [];
 
 const APP_SHELL_URLS = [
   '/',
@@ -165,7 +168,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const shellCache = await caches.open(SHELL_CACHE);
-      await shellCache.addAll(APP_SHELL_URLS).catch(() => {});
+      await shellCache.addAll([...APP_SHELL_URLS, ...BUILD_ASSET_URLS]).catch(() => {});
 
       // Pre-cache all Tabla, Tanpura, Claps & Lehra samples for 100% offline playback!
       const audioCache = await caches.open(AUDIO_CACHE);

@@ -689,7 +689,11 @@ export class RiyaazAudioEngine {
 
       void Promise.all([
         this.realBank.preloadAll(this.ctx),
-        this.lehra.preloadAll(this.ctx),
+        this.lehra.preloadForTimbre(
+          this.ctx,
+          this.state.lehraTimbre,
+          this.state.swarmandalMode !== 'off'
+        ),
         this.padhant.preloadAll(this.ctx),
       ]).then(async () => {
         this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
@@ -851,9 +855,19 @@ export class RiyaazAudioEngine {
 
   public applyRiyaazPreset(preset: RiyaazLayerPreset, taalOverride?: TaalDefinition) {
     const ctx = this.ensureContext();
+    const nextLehraTimbre =
+      preset === 'lehra_only' || preset === 'full_ensemble'
+        ? this.state.lehraTimbre === 'off'
+          ? this.lastActiveLehraTimbre
+          : this.state.lehraTimbre
+        : this.state.lehraTimbre;
     void Promise.all([
       this.realBank.preloadAll(ctx),
-      this.lehra.preloadAll(ctx),
+      this.lehra.preloadForTimbre(
+        ctx,
+        nextLehraTimbre,
+        this.state.swarmandalMode !== 'off'
+      ),
       this.padhant.preloadAll(ctx),
     ]);
 
@@ -921,7 +935,7 @@ export class RiyaazAudioEngine {
     }
     const chosenTimbre =
       this.state.lehraTimbre !== 'off' ? this.state.lehraTimbre : 'harmonium';
-    void this.lehra.preloadAll(ctx).then(() => {
+    void this.lehra.preloadForTimbre(ctx, chosenTimbre).then(() => {
       if (!this.ctx || !this.dryBus) return;
       this.lehra.playSingleSwaraReference(
         this.ctx,
@@ -947,7 +961,11 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
-      this.lehra.preloadAll(ctx),
+      this.lehra.preloadForTimbre(
+        ctx,
+        this.state.lehraTimbre,
+        this.state.swarmandalMode !== 'off'
+      ),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
@@ -981,7 +999,11 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
-      this.lehra.preloadAll(ctx),
+      this.lehra.preloadForTimbre(
+        ctx,
+        this.state.lehraTimbre,
+        this.state.swarmandalMode !== 'off'
+      ),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
@@ -1110,7 +1132,11 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
-      this.lehra.preloadAll(ctx),
+      this.lehra.preloadForTimbre(
+        ctx,
+        this.state.lehraTimbre,
+        this.state.swarmandalMode !== 'off'
+      ),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
@@ -1389,8 +1415,13 @@ export class RiyaazAudioEngine {
 
   public setSwarmandalMode(mode: SwarmandalMode) {
     this.state.swarmandalMode = mode;
-    if (mode !== 'off' && !this.state.isPlaying) {
-      this.strumSwarmandalNow();
+    if (mode !== 'off') {
+      const ctx = this.ensureContext();
+      void this.lehra.preloadInstrument(ctx, 'harp').then(() => {
+        if (!this.state.isPlaying && this.state.swarmandalMode !== 'off') {
+          this.strumSwarmandalNow();
+        }
+      });
     }
     this.emit();
   }
@@ -1403,15 +1434,18 @@ export class RiyaazAudioEngine {
   public strumSwarmandalNow() {
     const ctx = this.ensureContext();
     if (!this.dryBus) return;
-    this.swarmandal.triggerSwarmandalSweep(
-      ctx,
-      this.dryBus,
-      ctx.currentTime + 0.02,
-      this.state.lehraRaga,
-      this.state.pitch,
-      this.getEffectiveFineCents(),
-      Math.max(0.35, this.state.swarmandalVolume)
-    );
+    void this.lehra.preloadInstrument(ctx, 'harp').then(() => {
+      if (!this.ctx || !this.dryBus) return;
+      this.swarmandal.triggerSwarmandalSweep(
+        this.ctx,
+        this.dryBus,
+        this.ctx.currentTime + 0.02,
+        this.state.lehraRaga,
+        this.state.pitch,
+        this.getEffectiveFineCents(),
+        Math.max(0.35, this.state.swarmandalVolume)
+      );
+    });
   }
 
   public setManjeeraEnabled(enabled: boolean) {
@@ -1439,7 +1473,7 @@ export class RiyaazAudioEngine {
       this.lehra.stopAllActive(ctx);
     } else if (!this.state.isPlaying) {
       // Audition a gentle tonic Sa note when picking a Lehra instrument while stopped
-      void this.lehra.preloadAll(ctx).then(() => {
+      void this.lehra.preloadForTimbre(ctx, timbre).then(() => {
         if (!this.state.isPlaying && this.lehraBus) {
           this.lehra.scheduleMatraNote(
             ctx,
@@ -1457,7 +1491,7 @@ export class RiyaazAudioEngine {
         }
       });
     } else {
-      void this.lehra.preloadAll(ctx);
+      void this.lehra.preloadForTimbre(ctx, timbre);
     }
     this.state.lehraTimbre = timbre;
     this.emit();

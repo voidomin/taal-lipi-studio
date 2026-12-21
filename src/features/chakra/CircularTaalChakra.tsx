@@ -20,7 +20,7 @@ interface CircularTaalChakraProps {
  * center hub so the active Bol & Avartan readout NEVER shift off-center on any screen size,
  * zoom level, Stage Mode scale, or script (English / ಕನ್ನಡ / देवनागरी)!
  */
-export const CircularTaalChakra: React.FC<CircularTaalChakraProps> = ({
+export const CircularTaalChakra: React.FC<CircularTaalChakraProps> = React.memo(({
   taal,
   cells,
   script,
@@ -225,4 +225,5 @@ export const CircularTaalChakra: React.FC<CircularTaalChakraProps> = ({
       </div>
     </div>
   );
-};
+});
+CircularTaalChakra.displayName = 'CircularTaalChakra';
