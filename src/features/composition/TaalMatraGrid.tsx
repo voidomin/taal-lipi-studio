@@ -584,6 +584,29 @@ export const TaalMatraGrid: React.FC<TaalMatraGridProps> = React.memo(({
                                       globalIdx,
                                       e.shiftKey ? globalIdx - 1 : globalIdx + 1
                                     );
+                                  } else if (
+                                    e.key === 'ArrowRight' &&
+                                    (e.currentTarget.selectionStart ?? 0) >=
+                                      e.currentTarget.value.length
+                                  ) {
+                                    e.preventDefault();
+                                    editHandledRef.current = true;
+                                    commitEdit(globalIdx, globalIdx + 1);
+                                  } else if (
+                                    e.key === 'ArrowLeft' &&
+                                    (e.currentTarget.selectionStart ?? 0) === 0
+                                  ) {
+                                    e.preventDefault();
+                                    editHandledRef.current = true;
+                                    commitEdit(globalIdx, globalIdx - 1);
+                                  } else if (e.key === 'ArrowDown') {
+                                    e.preventDefault();
+                                    editHandledRef.current = true;
+                                    commitEdit(globalIdx, globalIdx + taal.matras);
+                                  } else if (e.key === 'ArrowUp') {
+                                    e.preventDefault();
+                                    editHandledRef.current = true;
+                                    commitEdit(globalIdx, globalIdx - taal.matras);
                                   } else if (e.key === 'Escape') {
                                     editHandledRef.current = true;
                                     setEditingIdx(null);

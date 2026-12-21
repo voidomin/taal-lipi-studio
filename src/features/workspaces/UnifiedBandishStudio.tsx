@@ -56,6 +56,7 @@ import {
   resolveCanonicalPreset,
 } from '../../core/taals/prakarsAndRepertoire';
 import {
+  getAllTaals,
   getTaalNameInScript,
   TAAL_BY_ID,
   TaalDefinition,
@@ -220,6 +221,15 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
       // Ignore storage errors
     }
   }, [setlistIds]);
+
+  // Prune ghost setlist IDs whenever compositions are deleted
+  useEffect(() => {
+    if (allCompositions.length === 0) return;
+    setSetlistIds((prev) => {
+      const valid = prev.filter((id) => allCompositions.some((c) => c.id === id));
+      return valid.length === prev.length ? prev : valid;
+    });
+  }, [allCompositions]);
 
   const setlistComps = useMemo(
     () =>
@@ -2548,7 +2558,9 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                   <div className="space-y-1.5">
                     {setlistComps.map((sc, idx) => {
                       const isLive = isPlayingFullSolo && playbackState.activeSetlistCompId === sc.id;
-                      const scTaal = TAAL_BY_ID[sc.taalId];
+                      const scTaal =
+                        TAAL_BY_ID[sc.taalId] ??
+                        getAllTaals().find((tl) => tl.id === sc.taalId);
                       return (
                         <div
                           key={sc.id}

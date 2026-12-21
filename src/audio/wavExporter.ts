@@ -111,9 +111,17 @@ export async function renderStudioAudioToWav(
     }
   } else {
     const cycles = Math.max(1, opts.avartans ?? 4);
-    const basePattern = opts.prakarCells && opts.prakarCells.length > 0 ? opts.prakarCells : taal.theka;
+    const fullPattern =
+      opts.prakarCells && opts.prakarCells.length > 0 ? opts.prakarCells : taal.theka;
+    const basePattern =
+      state.loopRange &&
+      state.loopRange.start >= 1 &&
+      state.loopRange.end >= state.loopRange.start
+        ? fullPattern.slice(state.loopRange.start - 1, state.loopRange.end)
+        : fullPattern;
+    const activeSlice = basePattern.length > 0 ? basePattern : fullPattern;
     for (let c = 0; c < cycles; c++) {
-      cellsToRender.push(...basePattern.map((cell) => [...cell]));
+      cellsToRender.push(...activeSlice.map((cell) => [...cell]));
     }
     if (opts.endingCells && opts.endingCells.length > 0) {
       const { waitBeats } = computeEndingTriggerStep(
@@ -146,6 +154,28 @@ export async function renderStudioAudioToWav(
   centerBus.gain.value = 0.92;
   centerBus.connect(compNode);
 
+  // Subtle room reverb send when roomReverbOn is active
+  const wetSend = offline.createGain();
+  wetSend.gain.value = state.roomReverbOn ? 0.16 : 0.0;
+  if (state.roomReverbOn) {
+    const conv = offline.createConvolver();
+    conv.buffer = realBank.getRoomImpulse(offline as unknown as AudioContext);
+    const revHp = offline.createBiquadFilter();
+    revHp.type = 'highpass';
+    revHp.frequency.value = 260;
+    wetSend.connect(conv);
+    conv.connect(revHp);
+    revHp.connect(compNode);
+  }
+
+  // High-pass Padhant bus for clean spoken bols in WAV export
+  const padhantBus = offline.createGain();
+  const padhantHp = offline.createBiquadFilter();
+  padhantHp.type = 'highpass';
+  padhantHp.frequency.value = 160;
+  padhantBus.connect(padhantHp);
+  padhantHp.connect(centerBus);
+
   const effectiveLehraTimbre: LehraTimbre =
     opts.kind === 'lehra_backing' && state.lehraTimbre === 'off'
       ? 'harmonium'
@@ -163,37 +193,45 @@ export async function renderStudioAudioToWav(
 
   const effectiveFineCents = state.fineTuneCents + (state.concertRefHz === 432 ? -32 : 0);
 
-  // 1. Continuous Tanpura Drone across totalSec (panned +0.32 right)
+  // 1. Continuous Tanpura Drone (Single or Dual Jodi Stereo) across totalSec
   const tanpuraSample = realBank.getTanpuraBuffer(state.tanpuraTuning);
   if (tanpuraSample && state.tanpuraOn && state.tanpuraVolume > 0.01) {
-    const tanPanner = offline.createStereoPanner();
-    tanPanner.pan.value = 0.32;
-    const tanGain = offline.createGain();
-    tanGain.gain.value = state.tanpuraVolume * 0.85;
-    tanGain.connect(tanPanner);
-    tanPanner.connect(compNode);
+    const scheduleTanpuraLayer = (panPos: number, startOffsetSec: number, shimmerCents: number, trim: number) => {
+      const tanPanner = offline.createStereoPanner();
+      tanPanner.pan.value = panPos;
+      const tanGain = offline.createGain();
+      tanGain.gain.value = state.tanpuraVolume * 0.85 * trim;
+      tanGain.connect(tanPanner);
+      tanPanner.connect(compNode);
 
-    let rate =
-      getFineTunedPitchHz(state.pitch, effectiveFineCents) /
-      tanpuraSample.naturalHz;
-    if (rate < 0.7) rate *= 2;
-    if (rate > 1.42) rate *= 0.5;
-    const grainDur = tanpuraSample.buffer.duration / rate;
-    const stepDur = Math.max(1.8, grainDur * 0.72);
+      let rate =
+        getFineTunedPitchHz(state.pitch, effectiveFineCents + shimmerCents) /
+        tanpuraSample.naturalHz;
+      if (rate < 0.7) rate *= 2;
+      if (rate > 1.42) rate *= 0.5;
+      const grainDur = tanpuraSample.buffer.duration / rate;
+      const overlap = state.tanpuraSpeed === 'slow' ? 0.86 : state.tanpuraSpeed === 'fast' ? 0.56 : 0.72;
+      const stepDur = Math.max(1.4, grainDur * overlap);
 
-    for (let t = 0; t < totalSec; t += stepDur) {
-      const src = offline.createBufferSource();
-      src.buffer = tanpuraSample.buffer;
-      src.playbackRate.setValueAtTime(rate, t);
-      const g = offline.createGain();
-      const fade = Math.min(1.0, grainDur * 0.22);
-      g.gain.setValueAtTime(t === 0 ? 0.85 : 0.001, t);
-      g.gain.linearRampToValueAtTime(1.0, t + fade);
-      g.gain.setValueAtTime(1.0, t + Math.max(fade, grainDur - fade));
-      g.gain.linearRampToValueAtTime(0.001, t + grainDur);
-      src.connect(g);
-      g.connect(tanGain);
-      src.start(t);
+      for (let t = startOffsetSec; t < totalSec; t += stepDur) {
+        const src = offline.createBufferSource();
+        src.buffer = tanpuraSample.buffer;
+        src.playbackRate.setValueAtTime(rate, t);
+        const g = offline.createGain();
+        const fade = Math.min(1.0, grainDur * 0.22);
+        g.gain.setValueAtTime(t === 0 ? 0.85 : 0.001, t);
+        g.gain.linearRampToValueAtTime(1.0, t + fade);
+        g.gain.setValueAtTime(1.0, t + Math.max(fade, grainDur - fade));
+        g.gain.linearRampToValueAtTime(0.001, t + grainDur);
+        src.connect(g);
+        g.connect(tanGain);
+        src.start(t);
+      }
+    };
+
+    scheduleTanpuraLayer(state.dualTanpuraEnabled ? 0.34 : 0.26, 0, 0, state.dualTanpuraEnabled ? 0.78 : 1.0);
+    if (state.dualTanpuraEnabled) {
+      scheduleTanpuraLayer(-0.30, 1.85, 1.8, 0.68);
     }
   }
 
@@ -215,6 +253,9 @@ export async function renderStudioAudioToWav(
     src.connect(g);
     g.connect(p);
     p.connect(compNode);
+    if (state.roomReverbOn) {
+      p.connect(wetSend);
+    }
     src.start(time);
   };
 
@@ -287,6 +328,21 @@ export async function renderStudioAudioToWav(
         meta.marker,
         state.clapsVolume
       );
+    }
+
+    if (state.padhantEnabled && state.padhantVolume > 0.01) {
+      const slots = computeMatraSubSlots(bolTokens, matraDur);
+      slots.forEach(({ rawToken, offsetSec, durationSec: subDur }) => {
+        padhant.schedulePadhantBol(
+          offline as unknown as AudioContext,
+          padhantBus,
+          tStart + offsetSec,
+          subDur,
+          rawToken,
+          state.padhantVoice,
+          state.padhantVolume * 0.85
+        );
+      });
     }
 
     if (includeTabla) {

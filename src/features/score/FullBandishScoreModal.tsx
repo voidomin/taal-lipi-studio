@@ -123,7 +123,7 @@ export const FullBandishScoreModal: React.FC<FullBandishScoreModalProps> = ({
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>
-              {t.scoreBookletTab} ({formatNumberInScript(selectedIds.length, script)})
+              {t.scoreBookletTab} ({formatNumberInScript(validSelectedIds.length, script)})
             </span>
           </button>
         </div>
