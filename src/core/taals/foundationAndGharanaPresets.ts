@@ -3,7 +3,7 @@ import type { ComposedKaydaPreset } from './prakarsAndRepertoire';
 /**
  * V6 Foundational & 6-Gharana Bandish Presets:
  * - 6 Foundational Teentaal Kaydas (Delhi, Farrukhabad, Lucknow, Punjab Gharana)
- * - 1 Jhaptal Foundation Kayda (10 matras)
+ * - 1 Jhaptaal Foundation Kayda (10 matras)
  * - 1 Rupak Foundation Kayda (7 matras)
  * - 1 Dadra Laggi & Ladi Suite (6 matras)
  *
@@ -725,7 +725,7 @@ export const V6_FOUNDATION_AND_GHARANA_PRESETS: ComposedKaydaPreset[] = [
     },
   },
 
-  // 7. Jhaptal Foundation Kayda (10 matras: 2-3-2-3)
+  // 7. Jhaptaal Foundation Kayda (10 matras: 2-3-2-3)
   {
     id: 'preset-delhi-jhaptaal-foundation',
     taalId: 'jhaptaal',
@@ -734,19 +734,19 @@ export const V6_FOUNDATION_AND_GHARANA_PRESETS: ComposedKaydaPreset[] = [
     syllabusLevel: 'foundation',
     defaultBpm: 82,
     titles: {
-      en: 'Jhaptal Foundation Kayda — Dha TeTe · DhaGe Na Dhin Na',
+      en: 'Jhaptaal Foundation Kayda — Dha TeTe · DhaGe Na Dhin Na',
       kn: 'ಝಪ್‌ತಾಲ್ ಮೂಲ ಕಾಯ್ದಾ — ಧಾ ತೇಟೆ · ಧಾಗೆ ನ ಧಿನ್ ನಾ',
       hi: 'झपताल मूल कायदा — धा तेटे · धागे न धिन् ना',
     },
     descriptions: {
-      en: 'Beginner-friendly 10-matra Jhaptal Kayda structured clearly along the 2-3-2-3 vibhag pulse.',
+      en: 'Beginner-friendly 10-matra Jhaptaal Kayda structured clearly along the 2-3-2-3 vibhag pulse.',
       kn: '೧೦ ಮಾತ್ರೆಯ ಝಪ್‌ತಾಲ್‌ನಲ್ಲಿ (೨-೩-೨-೩) ಸರಳ ಮತ್ತು ಸ್ಪಷ್ಟವಾದ ಮೂಲ ಕಾಯ್ದಾ.',
       hi: '१० मात्रा झपताल (२-३-२-३) के विभागों पर आधारित सरल मूल कायदा।',
     },
     kaydaSection: {
       id: 'f7-theme',
       role: 'kayda',
-      title: 'Jhaptal Kayda Theme (10m)',
+      title: 'Jhaptaal Kayda Theme (10m)',
       layaMultiplier: 2,
       cells: [
         ['dha', 'tete'], ['dhage', 'na'],
@@ -819,7 +819,7 @@ export const V6_FOUNDATION_AND_GHARANA_PRESETS: ComposedKaydaPreset[] = [
       {
         id: 'f7-p6',
         role: 'palta',
-        title: 'Palta 6 — Brisk Jhaptal Flow',
+        title: 'Palta 6 — Brisk Jhaptaal Flow',
         layaMultiplier: 2,
         cells: [
           ['dha', 'tete'], ['dhage', 'dhin'],
@@ -832,7 +832,7 @@ export const V6_FOUNDATION_AND_GHARANA_PRESETS: ComposedKaydaPreset[] = [
     tihaiSection: {
       id: 'f7-tihai',
       role: 'tihai',
-      title: 'Jhaptal Closing Tihai (→ Sam)',
+      title: 'Jhaptaal Closing Tihai (→ Sam)',
       layaMultiplier: 2,
       cells: [
         ['dha', 'tete'], ['dhage', 'na'], ['dhin', 'na'], ['dha', 'avagraha'],

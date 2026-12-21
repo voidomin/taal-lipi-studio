@@ -902,15 +902,18 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Deterministic Responsive Top Studio Header (1 row on lg+, clean 2-tier on mobile/tablet) */}
+      {/* Deterministic Responsive Top Studio Header (1 row on xl+, clean 2-tier on mobile/tablet/1024px) */}
       <header
         className="sticky top-0 z-30 backdrop-blur-md px-3 sm:px-6 py-2 no-print"
         style={{
           backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 95%, transparent)',
           borderBottom: '1px solid var(--border-subtle)',
+          paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))',
+          paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-[1440px] mx-auto space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-4">
+        <div className="max-w-[1440px] mx-auto space-y-2 xl:space-y-0 xl:flex xl:items-center xl:justify-between xl:gap-4">
           {/* Row 1 (Mobile/Tablet) / Left+Right (Desktop Wrapper) */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             {/* Brand Identity + Symbol + Role Switcher (Tabla | Vocal) */}
@@ -962,8 +965,8 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Mobile/Tablet Right Controls (Hidden on lg+ because rendered at far right on lg+) */}
-            <div className="flex lg:hidden items-center gap-1">
+            {/* Mobile/Tablet/1024px Right Controls (Hidden on xl+ because rendered at far right on xl+) */}
+            <div className="flex xl:hidden items-center gap-1">
               <div
                 className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
                 style={{
@@ -1022,17 +1025,19 @@ export const App: React.FC = () => {
                   color: 'var(--text-secondary)',
                   border: '1px solid var(--border-subtle)',
                 }}
+                aria-label="Toggle Light / Dark Theme"
+                title="Toggle Light / Dark Theme"
               >
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
             </div>
           </div>
 
-          {/* Center: 3 Unified Workspaces Switcher (Full-width 3-col grid on mobile/tablet, pill bar on lg+) */}
+          {/* Center: 3 Unified Workspaces Switcher (Full-width 3-col grid on mobile/tablet/1024px, pill bar on xl+) */}
           <nav
             className={`${
               role === 'vocal' ? 'grid grid-cols-2' : 'grid grid-cols-3'
-            } lg:inline-flex items-center rounded-xl p-1 gap-1`}
+            } xl:inline-flex items-center rounded-xl p-1 gap-1`}
             style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border-strong)',
@@ -1069,8 +1074,8 @@ export const App: React.FC = () => {
             })}
           </nav>
 
-          {/* Desktop Right Controls (lg+) */}
-          <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+          {/* Desktop Right Controls (xl+) */}
+          <div className="hidden xl:flex items-center gap-1.5 shrink-0">
             {workspace === 'bandish_studio' && activeComposition && (
               <>
                 <button
@@ -1083,6 +1088,7 @@ export const App: React.FC = () => {
                     color: 'var(--text-secondary)',
                     border: '1px solid var(--border-subtle)',
                   }}
+                  aria-label={t.undoBtn}
                   title={`${t.undoBtn} (Cmd+Z)`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -1097,6 +1103,7 @@ export const App: React.FC = () => {
                     color: 'var(--text-secondary)',
                     border: '1px solid var(--border-subtle)',
                   }}
+                  aria-label={t.redoBtn}
                   title={`${t.redoBtn} (Cmd+Shift+Z)`}
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -1149,6 +1156,7 @@ export const App: React.FC = () => {
                 color: 'var(--accent-tali)',
                 border: '1px solid var(--border-subtle)',
               }}
+              aria-label={t.quickGuideBtn}
               title={t.quickGuideBtn}
             >
               <HelpCircle className="w-4 h-4" />
@@ -1163,6 +1171,7 @@ export const App: React.FC = () => {
                 color: 'var(--text-secondary)',
                 border: '1px solid var(--border-subtle)',
               }}
+              aria-label="Toggle Light / Dark Theme"
               title="Toggle Light / Dark Theme"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

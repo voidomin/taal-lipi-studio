@@ -1327,6 +1327,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                               }}
                               className="p-1 rounded opacity-0 group-hover:opacity-75 hover:!opacity-100"
                               style={{ color: 'var(--text-muted)' }}
+                              aria-label={`Delete ${comp.title}`}
                               title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -3055,6 +3056,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                                     backgroundColor: 'var(--bg-elevated)',
                                     color: 'var(--text-muted)',
                                   }}
+                                  aria-label={`Delete ${palta.title || 'Palta'}`}
                                   title="Delete Palta"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />

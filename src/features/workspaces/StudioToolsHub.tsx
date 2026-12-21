@@ -128,6 +128,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
 
   return (
     <div className="space-y-5 pb-28">
+      <h2 className="sr-only">{t.ws3NavShort}</h2>
       {/* Clean Horizontal Tool Switcher */}
       <div
         className="rounded-2xl p-3 no-print"

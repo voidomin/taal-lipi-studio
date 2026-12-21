@@ -265,6 +265,14 @@ export interface StudioTranslations {
   saptakTaar: string;
   ragaScaleBadge: string;
   quickGuideBtn: string;
+  completeStudioGuide: string;
+  guideColorsAudioTab: string;
+  guideShortcutsTab: string;
+  vocalStageTitle: string;
+  vocalModeBadge: string;
+  vocalStageSubtitle: string;
+  playAccompanimentBtn: string;
+  stopAccompanimentBtn: string;
   dailyRoutinesHeading: string;
   startRoutineBtn: string;
   nextStepBtn: string;
@@ -556,6 +564,15 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakTaar: 'Taar',
     ragaScaleBadge: 'Raga Scale',
     quickGuideBtn: 'Quick Guide',
+    completeStudioGuide: 'Complete Studio Guide',
+    guideColorsAudioTab: 'Colors, Nikas & Audio',
+    guideShortcutsTab: 'Shortcuts & Export',
+    vocalStageTitle: 'Vocal Riyaaz Stage',
+    vocalModeBadge: 'Vocalist & Singer Mode',
+    vocalStageSubtitle:
+      'Distraction-free Tabla Theka, Dual Acoustic Tanpura, Swarmandal & Live Swara Pitch Monitor.',
+    playAccompanimentBtn: 'Play Tabla & Tanpura',
+    stopAccompanimentBtn: 'Stop Accompaniment',
     dailyRoutinesHeading: 'Guided Daily Riyaaz',
     startRoutineBtn: 'Start',
     nextStepBtn: 'Next Step',
@@ -846,6 +863,15 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakTaar: 'ತಾರ',
     ragaScaleBadge: 'ರಾಗದ ಸ್ವರಗಳು',
     quickGuideBtn: 'ಮಾರ್ಗದರ್ಶಿ',
+    completeStudioGuide: 'ಸಂಪೂರ್ಣ ಸ್ಟುಡಿಯೋ ಮಾರ್ಗದರ್ಶಿ',
+    guideColorsAudioTab: 'ಬಣ್ಣಗಳು, ನಿಕಾಸ್ & ಧ್ವನಿ',
+    guideShortcutsTab: 'ಶಾರ್ಟ್‌ಕಟ್ & ಎಕ್ಸ್‌ಪೋರ್ಟ್',
+    vocalStageTitle: 'ಗಾಯನ ರಿಯಾಜ್ ವೇದಿಕೆ',
+    vocalModeBadge: 'ಗಾಯಕ / ಶಾಸ್ತ್ರೀಯ ಗಾಯನ ಮೋಡ್',
+    vocalStageSubtitle:
+      'ಶುದ್ಧ ತಬಲಾ ಠೇಕಾ, ಜೋಡಿ ತಂಬೂರಿ, ಸ್ವರಮಂಡಲ ಮತ್ತು ಲೈವ್ ಸ್ವರ ಶ್ರುತಿ ಮೀಟರ್.',
+    playAccompanimentBtn: 'ತಬಲಾ & ತಂಬೂರಿ ನುಡಿಸಿ',
+    stopAccompanimentBtn: 'ಸಾಥ್ ನಿಲ್ಲಿಸಿ',
     dailyRoutinesHeading: 'ದೈನಂದಿನ ರಿಯಾಜ್ ವೇಳಾಪಟ್ಟಿ',
     startRoutineBtn: 'ಪ್ರಾರಂಭಿಸಿ',
     nextStepBtn: 'ಮುಂದಿನ ಹಂತ',
@@ -1136,6 +1162,15 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     saptakTaar: 'तार',
     ragaScaleBadge: 'राग स्वर',
     quickGuideBtn: 'त्वरित गाइड',
+    completeStudioGuide: 'संपूर्ण स्टूडियो गाइड',
+    guideColorsAudioTab: 'रंग, निकास व ऑडियो',
+    guideShortcutsTab: 'शॉर्टकट व एक्सपोर्ट',
+    vocalStageTitle: 'गायन रियाज़ मंच',
+    vocalModeBadge: 'गायक / शास्त्रीय गायन मोड',
+    vocalStageSubtitle:
+      'तबला ठेका, युगल तानपुरा, स्वरमंडल और लाइव स्वर श्रुति पिच मॉनिटर।',
+    playAccompanimentBtn: 'तबला व तानपुरा चलाएँ',
+    stopAccompanimentBtn: 'संगत रोकें',
     dailyRoutinesHeading: 'दैनिक रियाज़ रूटीन',
     startRoutineBtn: 'शुरू करें',
     nextStepBtn: 'अगला चरण',

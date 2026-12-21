@@ -185,10 +185,14 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-6 lg:p-8 dark select-none overflow-y-auto transition-shadow duration-300"
+      className="fixed inset-0 z-50 flex flex-col justify-between p-3 sm:p-5 lg:p-8 dark select-none overflow-y-auto transition-shadow duration-300"
       style={{
         backgroundColor: '#120F0D',
         color: '#F5EFE6',
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
         boxShadow: isSamNow
           ? 'inset 0 0 84px rgba(229, 90, 68, 0.36)'
           : isKhaliNow
@@ -278,11 +282,11 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
         </div>
       </header>
 
-      {/* Main Arena: Unclipped Centered Chakra + Two-Tier Spotlight + Full Cycle Vibhag Rail */}
-      <main className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 items-center my-auto py-2 sm:py-4 max-w-6xl mx-auto w-full">
+      {/* Main Arena: Side-by-side from sm+ (fits 844×390 Landscape Phone above the fold!) */}
+      <main className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-5 lg:gap-8 items-center my-auto py-1.5 sm:py-3 max-w-6xl mx-auto w-full">
         {/* Left: Clean Responsive Chakra (No scale-125 Overflow) */}
-        <div className="lg:col-span-5 flex justify-center items-center">
-          <div className="w-full max-w-[205px] sm:max-w-[340px] lg:max-w-[400px]">
+        <div className="sm:col-span-5 flex justify-center items-center">
+          <div className="w-full max-w-[185px] sm:max-w-[230px] md:max-w-[320px] lg:max-w-[400px]">
             <CircularTaalChakra
               taal={taal}
               cells={activeCells}
@@ -295,7 +299,7 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
         </div>
 
         {/* Right: Beat Spotlight + Full Vibhag Cycle Rail */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="sm:col-span-7 space-y-2.5 sm:space-y-3 lg:space-y-4">
           {state.isCountingIn ? (
             <div
               className="rounded-3xl p-8 text-center space-y-2"

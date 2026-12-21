@@ -321,13 +321,13 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider"
+              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${scriptClass}`}
               style={{
                 backgroundColor: 'rgba(181, 61, 47, 0.12)',
                 color: 'var(--accent-sam)',
               }}
             >
-              Vocalist &amp; Singer Mode
+              {t.vocalModeBadge}
             </span>
             <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               {selectedTaal.matras} {t.matras} · {playbackState.pitch}
@@ -352,10 +352,10 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             )}
           </div>
           <h2 className={`text-lg sm:text-xl font-bold ${scriptClass}`}>
-            {getTaalNameInScript(selectedTaal, script)} — Vocal Riyaaz Stage
+            {getTaalNameInScript(selectedTaal, script)} — {t.vocalStageTitle}
           </h2>
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Distraction-free Tabla Theka, Dual Acoustic Tanpura, Swarmandal &amp; Live Swara Pitch Monitor.
+          <p className={`text-xs ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+            {t.vocalStageSubtitle}
           </p>
         </div>
 
@@ -397,12 +397,12 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
             {playbackState.isPlaying ? (
               <>
                 <Square className="w-3.5 h-3.5 fill-current" />
-                Stop Accompaniment
+                <span className={scriptClass}>{t.stopAccompanimentBtn}</span>
               </>
             ) : (
               <>
                 <Play className="w-3.5 h-3.5 fill-current" />
-                Play Tabla &amp; Tanpura
+                <span className={scriptClass}>{t.playAccompanimentBtn}</span>
               </>
             )}
           </button>

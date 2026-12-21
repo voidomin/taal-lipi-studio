@@ -200,6 +200,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
       style={{
         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 96%, transparent)',
         borderTop: '1px solid var(--border-strong)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
     >
       {/* Live Gap-Cycle ("Sawaal-Jawaab") Indicator Strip when Active */}

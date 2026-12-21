@@ -82,6 +82,8 @@ export const LayerIsolationStrip: React.FC<LayerIsolationStripProps> = ({
             key={ly.id}
             type="button"
             onClick={ly.onClick}
+            aria-label={ly.label}
+            aria-pressed={ly.active}
             title={ly.label}
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${scriptClass}`}
             style={{
@@ -121,12 +123,14 @@ export const LayerIsolationStrip: React.FC<LayerIsolationStripProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-5 gap-1">
+    <div className="grid grid-cols-5 md:grid-cols-3 lg:grid-cols-5 gap-1">
       {layers.map((ly) => (
         <button
           key={ly.id}
           type="button"
           onClick={ly.onClick}
+          aria-label={ly.label}
+          aria-pressed={ly.active}
           className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all ${scriptClass}`}
           style={{
             backgroundColor: ly.active ? 'var(--accent-sam)' : 'var(--bg-surface)',

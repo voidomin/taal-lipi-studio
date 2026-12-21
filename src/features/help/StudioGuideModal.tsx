@@ -47,9 +47,9 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
 
   const tabs: Array<{ id: GuideModalTab; label: string; icon: React.ReactNode }> = [
     { id: 'routines', label: t.dailyRoutinesHeading, icon: <Clock className="w-3.5 h-3.5" /> },
-    { id: 'workflows', label: 'Complete Studio Guide', icon: <BookOpen className="w-3.5 h-3.5" /> },
-    { id: 'legend', label: 'Colors, Nikas & Audio', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'shortcuts', label: 'Shortcuts & Export', icon: <Keyboard className="w-3.5 h-3.5" /> },
+    { id: 'workflows', label: t.completeStudioGuide, icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'legend', label: t.guideColorsAudioTab, icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'shortcuts', label: t.guideShortcutsTab, icon: <Keyboard className="w-3.5 h-3.5" /> },
   ];
 
   return (
