@@ -250,9 +250,21 @@ export class TanpuraDrone {
   private volume = 0.36;
 
   public setRealTanpuraSamples(
-    samples: Partial<Record<TanpuraTuning, TanpuraSampleEntry>>
+    samples: Partial<Record<TanpuraTuning, TanpuraSampleEntry>>,
+    restartIfRootChanged = false
   ) {
+    const prevHz = this.samplesByTuning.PA?.naturalHz;
+    const nextHz = samples.PA?.naturalHz;
     this.samplesByTuning = { ...samples };
+    if (
+      restartIfRootChanged &&
+      this.isPlaying &&
+      prevHz !== undefined &&
+      nextHz !== undefined &&
+      Math.abs(prevHz - nextHz) > 1.0
+    ) {
+      this.restartIfPlaying();
+    }
   }
 
   private getSampleFor(tuning: TanpuraTuning): TanpuraSampleEntry | null {

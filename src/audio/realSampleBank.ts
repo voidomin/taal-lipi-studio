@@ -18,12 +18,21 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'na_ds_1.wav', naturalHz: 309.11 },
     { file: 'na_ds_2.wav', naturalHz: 309.11 },
     { file: 'na_ds_3.wav', naturalHz: 309.32 },
+    { file: 'na_f_1.wav', naturalHz: 349.46 },
+    { file: 'na_g_1.wav', naturalHz: 392.05 },
+    { file: 'na_a_1.wav', naturalHz: 440.08 },
+    { file: 'na_b_1.wav', naturalHz: 493.87 },
   ],
   ta: [
     { file: 'ta_c_1.wav', naturalHz: 262.86 },
     { file: 'na_cs_1.wav', naturalHz: 278.36 },
+    { file: 'ta_d_1.wav', naturalHz: 293.70 },
     { file: 'na_ds_1.wav', naturalHz: 309.11 },
     { file: 'na_ds_2.wav', naturalHz: 309.11 },
+    { file: 'ta_f_1.wav', naturalHz: 349.47 },
+    { file: 'ta_g_1.wav', naturalHz: 392.05 },
+    { file: 'ta_a_1.wav', naturalHz: 440.08 },
+    { file: 'ta_b_1.wav', naturalHz: 493.87 },
   ],
   tin: [
     { file: 'tin_c_1.wav', naturalHz: 262.74 },
@@ -31,11 +40,20 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'tin_d_1.wav', naturalHz: 288.4 },
     { file: 'tin_ds_1.wav', naturalHz: 310.08 },
     { file: 'tin_ds_2.wav', naturalHz: 310.16 },
+    { file: 'tin_f_1.wav', naturalHz: 349.46 },
+    { file: 'tin_g_1.wav', naturalHz: 392.01 },
+    { file: 'tin_a_1.wav', naturalHz: 439.95 },
+    { file: 'tin_b_1.wav', naturalHz: 493.86 },
   ],
   tun: [
+    { file: 'tun_c_1.wav', naturalHz: 261.85 },
     { file: 'tun_cs_1.wav', naturalHz: 284.84 },
     { file: 'tun_ds_1.wav', naturalHz: 305.7 },
     { file: 'tun_ds_2.wav', naturalHz: 317.69 },
+    { file: 'tun_f_1.wav', naturalHz: 348.57 },
+    { file: 'tun_g_1.wav', naturalHz: 391.68 },
+    { file: 'tun_a_1.wav', naturalHz: 439.82 },
+    { file: 'tun_b_1.wav', naturalHz: 493.91 },
   ],
   ti: [
     { file: 'ti_1.wav' },
@@ -88,6 +106,74 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
   ],
 };
 
+export type TanpuraRootId = 'c3' | 'ds3' | 'fs3' | 'a3';
+
+interface TanpuraRootSpec {
+  id: TanpuraRootId;
+  naturalHz: number;
+  urls: Record<TanpuraTuning, string>;
+}
+
+const TANPURA_ROOT_SPECS: Record<TanpuraRootId, TanpuraRootSpec> = {
+  c3: {
+    id: 'c3',
+    naturalHz: 131.25,
+    urls: {
+      PA: '/samples/tabla/tanpura_g.mp3',
+      MA: '/samples/tabla/tanpura_ma.mp3',
+      NI: '/samples/tabla/tanpura_ni.mp3',
+      SA: '/samples/tabla/tanpura_sa.mp3',
+    },
+  },
+  ds3: {
+    id: 'ds3',
+    naturalHz: 155.56,
+    urls: {
+      PA: '/samples/tanpura/ds3_pa.mp3',
+      MA: '/samples/tanpura/ds3_ma.mp3',
+      NI: '/samples/tanpura/ds3_ni.mp3',
+      SA: '/samples/tanpura/ds3_sa.mp3',
+    },
+  },
+  fs3: {
+    id: 'fs3',
+    naturalHz: 185.0,
+    urls: {
+      PA: '/samples/tanpura/fs3_pa.mp3',
+      MA: '/samples/tanpura/fs3_ma.mp3',
+      NI: '/samples/tanpura/fs3_ni.mp3',
+      SA: '/samples/tanpura/fs3_sa.mp3',
+    },
+  },
+  a3: {
+    id: 'a3',
+    naturalHz: 220.0,
+    urls: {
+      PA: '/samples/tanpura/a3_pa.mp3',
+      MA: '/samples/tanpura/a3_ma.mp3',
+      NI: '/samples/tanpura/a3_ni.mp3',
+      SA: '/samples/tanpura/a3_sa.mp3',
+    },
+  },
+};
+
+export function resolveNearestTanpuraRoot(
+  pitch: PitchName = 'C#',
+  fineTuneCents = 0
+): TanpuraRootId {
+  const targetHz = getFineTunedPitchHz(pitch, fineTuneCents);
+  let bestId: TanpuraRootId = 'c3';
+  let bestAbsCents = Infinity;
+  for (const spec of Object.values(TANPURA_ROOT_SPECS)) {
+    const absCents = Math.abs(1200 * Math.log2(targetHz / spec.naturalHz));
+    if (absCents < bestAbsCents) {
+      bestAbsCents = absCents;
+      bestId = spec.id;
+    }
+  }
+  return bestId;
+}
+
 export type SampleStrokeCategory =
   | 'na'
   | 'ta'
@@ -104,6 +190,8 @@ export type SampleStrokeCategory =
 
 export class RealTablaSampleBank {
   private buffers = new Map<string, AudioBuffer>();
+  private tanpuraRootBuffers = new Map<string, AudioBuffer>();
+  private tanpuraRootPromises = new Map<TanpuraRootId, Promise<void>>();
   private customBuffers = new Map<string, AudioBuffer>();
   private loadingPromise: Promise<void> | null = null;
   private isLoaded = false;
@@ -136,21 +224,77 @@ export class RealTablaSampleBank {
             const arr = await resp.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
             this.buffers.set(file, decoded);
+            if (file.startsWith('tanpura_')) {
+              this.tanpuraRootBuffers.set(`/samples/tabla/${file}`, decoded);
+            }
           } catch {
             // Ignore in headless/test environments without fetch
           }
         })
       );
+      this.tanpuraRootPromises.set('c3', Promise.resolve());
       this.isLoaded = true;
     })();
 
     return this.loadingPromise;
   }
 
+  /**
+   * Lazily fetches & decodes ONLY the nearest Miraj Tanpura root bank (`c3`, `ds3`, `fs3`, or `a3`)
+   * for the active `Sa` pitch — keeping max pitch-stretch <= ±100..200 cents with zero extra startup RAM!
+   */
+  public async preloadTanpuraForPitch(
+    ctx: AudioContext,
+    pitch: PitchName = 'C#',
+    fineTuneCents = 0
+  ): Promise<void> {
+    const rootId = resolveNearestTanpuraRoot(pitch, fineTuneCents);
+    const existing = this.tanpuraRootPromises.get(rootId);
+    if (existing) return existing;
+
+    const spec = TANPURA_ROOT_SPECS[rootId];
+    const p = (async () => {
+      await Promise.all(
+        (Object.values(spec.urls) as string[]).map(async (url) => {
+          if (this.tanpuraRootBuffers.has(url)) return;
+          try {
+            const resp = await fetch(url);
+            if (!resp.ok) return;
+            const arr = await resp.arrayBuffer();
+            const decoded = await ctx.decodeAudioData(arr);
+            this.tanpuraRootBuffers.set(url, decoded);
+          } catch {
+            // Graceful fallback to C3 root in test/offline environments
+          }
+        })
+      );
+    })();
+
+    this.tanpuraRootPromises.set(rootId, p);
+    return p;
+  }
+
   public getTanpuraBuffer(
-    tuning: TanpuraTuning = 'PA'
+    tuning: TanpuraTuning = 'PA',
+    pitch: PitchName = 'C#',
+    fineTuneCents = 0
   ): { buffer: AudioBuffer; naturalHz: number } | null {
-    const file =
+    const preferredRoot = resolveNearestTanpuraRoot(pitch, fineTuneCents);
+    const candidateRoots: TanpuraRootId[] =
+      preferredRoot === 'c3' ? ['c3'] : [preferredRoot, 'c3'];
+
+    for (const rId of candidateRoots) {
+      const spec = TANPURA_ROOT_SPECS[rId];
+      const url = spec.urls[tuning] ?? spec.urls.PA;
+      const buf =
+        this.tanpuraRootBuffers.get(url) ??
+        this.tanpuraRootBuffers.get(spec.urls.PA);
+      if (buf) {
+        return { buffer: buf, naturalHz: spec.naturalHz };
+      }
+    }
+
+    const legacyFile =
       tuning === 'MA'
         ? 'tanpura_ma.mp3'
         : tuning === 'NI'
@@ -158,19 +302,21 @@ export class RealTablaSampleBank {
           : tuning === 'SA'
             ? 'tanpura_sa.mp3'
             : 'tanpura_g.mp3';
-    const buf = this.buffers.get(file) ?? this.buffers.get('tanpura_g.mp3');
-    if (!buf) return null;
-    return { buffer: buf, naturalHz: 131.25 };
+    const legacyBuf =
+      this.buffers.get(legacyFile) ?? this.buffers.get('tanpura_g.mp3');
+    if (!legacyBuf) return null;
+    return { buffer: legacyBuf, naturalHz: 131.25 };
   }
 
-  public getTanpuraSamples(): Partial<
-    Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number }>
-  > {
+  public getTanpuraSamples(
+    pitch: PitchName = 'C#',
+    fineTuneCents = 0
+  ): Partial<Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number }>> {
     const out: Partial<
       Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number }>
     > = {};
     for (const tuning of ['PA', 'MA', 'NI', 'SA'] as TanpuraTuning[]) {
-      const entry = this.getTanpuraBuffer(tuning);
+      const entry = this.getTanpuraBuffer(tuning, pitch, fineTuneCents);
       if (entry) out[tuning] = entry;
     }
     return out;

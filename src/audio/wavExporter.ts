@@ -78,14 +78,16 @@ export async function renderStudioAudioToWav(
   const liveCtx = riyaazEngine.getAudioContext();
   const { realBank, lehra: liveLehra, padhant, swarmandal } = riyaazEngine.getEngineModules();
 
+  const { taal, state } = opts;
+  const effectiveFineCents = state.fineTuneCents + (state.concertRefHz === 432 ? -32 : 0);
+
   await Promise.all([
     realBank.preloadAll(liveCtx),
+    realBank.preloadTanpuraForPitch(liveCtx, state.pitch, effectiveFineCents),
     liveLehra.preloadAll(liveCtx),
     padhant.preloadAll(liveCtx),
   ]);
   const lehra = liveLehra.createOfflineClone();
-
-  const { taal, state } = opts;
   const effectiveSpeedScale =
     opts.kind === 'bandish_solo' ? state.sectionSpeedScale : 1;
   const matraDur = 60 / Math.max(12, Math.min(420, state.bpm * effectiveSpeedScale));
@@ -187,14 +189,16 @@ export async function renderStudioAudioToWav(
   lehraPanner.pan.value = -0.3;
   const lehraLp = offline.createBiquadFilter();
   lehraLp.type = 'lowpass';
-  lehraLp.frequency.value = effectiveLehraTimbre === 'sitar' ? 6800 : 3400;
+  lehraLp.frequency.value = 7200;
   lehraLp.connect(lehraPanner);
   lehraPanner.connect(compNode);
 
-  const effectiveFineCents = state.fineTuneCents + (state.concertRefHz === 432 ? -32 : 0);
-
   // 1. Continuous Tanpura Drone (Single or Dual Jodi Stereo) across totalSec
-  const tanpuraSample = realBank.getTanpuraBuffer(state.tanpuraTuning);
+  const tanpuraSample = realBank.getTanpuraBuffer(
+    state.tanpuraTuning,
+    state.pitch,
+    effectiveFineCents
+  );
   if (tanpuraSample && state.tanpuraOn && state.tanpuraVolume > 0.01) {
     const scheduleTanpuraLayer = (panPos: number, startOffsetSec: number, shimmerCents: number, trim: number) => {
       const tanPanner = offline.createStereoPanner();
@@ -332,7 +336,7 @@ export async function renderStudioAudioToWav(
 
     if (state.padhantEnabled && state.padhantVolume > 0.01) {
       const slots = computeMatraSubSlots(bolTokens, matraDur);
-      slots.forEach(({ rawToken, offsetSec, durationSec: subDur }) => {
+      slots.forEach(({ rawToken, offsetSec, durationSec: subDur }, sIdx) => {
         padhant.schedulePadhantBol(
           offline as unknown as AudioContext,
           padhantBus,
@@ -340,7 +344,8 @@ export async function renderStudioAudioToWav(
           subDur,
           rawToken,
           state.padhantVoice,
-          state.padhantVolume * 0.85
+          state.padhantVolume * 0.85,
+          sIdx === 0 ? meta?.marker?.kind : undefined
         );
       });
     }

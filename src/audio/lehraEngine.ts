@@ -45,7 +45,9 @@ export interface CalibratedSampleZone {
 type SampledLehraBank =
   | 'harmonium'
   | 'sarangi'
+  | 'sarangi_tarab'
   | 'bansuri'
+  | 'santoor'
   | 'sitar'
   | 'sitar_slide'
   | 'harp';
@@ -66,21 +68,60 @@ const INSTRUMENT_SAMPLE_SPECS: Record<
     { url: '/samples/lehra/harmonium/A4.mp3', naturalHz: 442.49 },
     { url: '/samples/lehra/harmonium/C5.mp3', naturalHz: 526.5 },
   ],
+  // 10-zone Goat-Skin Belly Formant Bowed Sarangi Body (C3..E5, Mandra to Taar)
   sarangi: [
-    { url: '/samples/lehra/violin/A3.mp3', naturalHz: 220.32 },
-    { url: '/samples/lehra/violin/C4.mp3', naturalHz: 261.52 },
-    { url: '/samples/lehra/violin/E4.mp3', naturalHz: 330.43 },
-    { url: '/samples/lehra/violin/G4.mp3', naturalHz: 391.78 },
-    { url: '/samples/lehra/violin/A4.mp3', naturalHz: 442.25 },
-    { url: '/samples/lehra/violin/C5.mp3', naturalHz: 523.14 },
-    { url: '/samples/lehra/violin/E5.mp3', naturalHz: 665.53 },
+    { url: '/samples/lehra/sarangi/C3.mp3', naturalHz: 130.75 },
+    { url: '/samples/lehra/sarangi/E3.mp3', naturalHz: 164.31 },
+    { url: '/samples/lehra/sarangi/G3.mp3', naturalHz: 195.88 },
+    { url: '/samples/lehra/sarangi/A3.mp3', naturalHz: 220.31 },
+    { url: '/samples/lehra/sarangi/C4.mp3', naturalHz: 260.27 },
+    { url: '/samples/lehra/sarangi/E4.mp3', naturalHz: 330.07 },
+    { url: '/samples/lehra/sarangi/G4.mp3', naturalHz: 392.27 },
+    { url: '/samples/lehra/sarangi/A4.mp3', naturalHz: 444.4 },
+    { url: '/samples/lehra/sarangi/C5.mp3', naturalHz: 523.16 },
+    { url: '/samples/lehra/sarangi/E5.mp3', naturalHz: 665.54 },
   ],
+  // Real recorded CC0 Bowed Metallic Wire Sympathetic *Tarab* Layer (VCSL Bowed Psaltery)
+  sarangi_tarab: [
+    { url: '/samples/lehra/sarangi_tarab/AS4.mp3', naturalHz: 466.02 },
+    { url: '/samples/lehra/sarangi_tarab/C5.mp3', naturalHz: 522.34 },
+    { url: '/samples/lehra/sarangi_tarab/D5.mp3', naturalHz: 586.18 },
+    { url: '/samples/lehra/sarangi_tarab/E5.mp3', naturalHz: 659.35 },
+    { url: '/samples/lehra/sarangi_tarab/FS5.mp3', naturalHz: 740.47 },
+    { url: '/samples/lehra/sarangi_tarab/GS5.mp3', naturalHz: 829.48 },
+  ],
+  // 14-zone Carved-Wood Hollow-Bore Flute Bank (CC0 VCSL Bass & Tenor Wood Flutes, C#3..F#5)
   bansuri: [
-    { url: '/samples/lehra/flute/C4.mp3', naturalHz: 261.63 },
-    { url: '/samples/lehra/flute/E4.mp3', naturalHz: 329.63 },
-    { url: '/samples/lehra/flute/A4.mp3', naturalHz: 440.0 },
-    { url: '/samples/lehra/flute/C5.mp3', naturalHz: 523.25 },
-    { url: '/samples/lehra/flute/E5.mp3', naturalHz: 659.25 },
+    { url: '/samples/lehra/bansuri/CS3.mp3', naturalHz: 134.86 },
+    { url: '/samples/lehra/bansuri/FS3.mp3', naturalHz: 184.95 },
+    { url: '/samples/lehra/bansuri/GS3.mp3', naturalHz: 207.52 },
+    { url: '/samples/lehra/bansuri/AS3.mp3', naturalHz: 232.17 },
+    { url: '/samples/lehra/bansuri/C4.mp3', naturalHz: 262.51 },
+    { url: '/samples/lehra/bansuri/D4.mp3', naturalHz: 293.5 },
+    { url: '/samples/lehra/bansuri/E4.mp3', naturalHz: 329.06 },
+    { url: '/samples/lehra/bansuri/FS4.mp3', naturalHz: 370.6 },
+    { url: '/samples/lehra/bansuri/GS4.mp3', naturalHz: 415.66 },
+    { url: '/samples/lehra/bansuri/AS4.mp3', naturalHz: 466.59 },
+    { url: '/samples/lehra/bansuri/C5.mp3', naturalHz: 524.19 },
+    { url: '/samples/lehra/bansuri/D5.mp3', naturalHz: 587.75 },
+    { url: '/samples/lehra/bansuri/E5.mp3', naturalHz: 660.06 },
+    { url: '/samples/lehra/bansuri/FS5.mp3', naturalHz: 741.46 },
+  ],
+  // 13-zone High-Tension Steel-Wire Box Zither Bank for Kashmiri Santoor (CC0 VCSL Dan Tranh, C#3..F#5)
+  santoor: [
+    { url: '/samples/lehra/santoor/CS3.mp3', naturalHz: 140.0 },
+    { url: '/samples/lehra/santoor/DS3.mp3', naturalHz: 157.5 },
+    { url: '/samples/lehra/santoor/FS3.mp3', naturalHz: 186.08 },
+    { url: '/samples/lehra/santoor/GS3.mp3', naturalHz: 210.0 },
+    { url: '/samples/lehra/santoor/B3.mp3', naturalHz: 247.75 },
+    { url: '/samples/lehra/santoor/CS4.mp3', naturalHz: 284.52 },
+    { url: '/samples/lehra/santoor/DS4.mp3', naturalHz: 312.77 },
+    { url: '/samples/lehra/santoor/FS4.mp3', naturalHz: 367.5 },
+    { url: '/samples/lehra/santoor/GS4.mp3', naturalHz: 412.15 },
+    { url: '/samples/lehra/santoor/B4.mp3', naturalHz: 495.51 },
+    { url: '/samples/lehra/santoor/CS5.mp3', naturalHz: 551.25 },
+    { url: '/samples/lehra/santoor/DS5.mp3', naturalHz: 621.13 },
+    { url: '/samples/lehra/santoor/FS5.mp3', naturalHz: 735.0 },
   ],
   // Studio multi-sampled Indian Concert Sitar (16 zones, CC0, Dr. Narayan Bhagawan Raikar), YIN pitch-calibrated
   sitar: [
@@ -250,7 +291,9 @@ export class LehraSynth {
   private zones: Record<SampledLehraBank, CalibratedSampleZone[]> = {
     harmonium: [],
     sarangi: [],
+    sarangi_tarab: [],
     bansuri: [],
+    santoor: [],
     sitar: [],
     sitar_slide: [],
     harp: [],
@@ -288,7 +331,11 @@ export class LehraSynth {
 
     const p = (async () => {
       const specs = INSTRUMENT_SAMPLE_SPECS[inst];
-      const isPlucked = inst === 'sitar' || inst === 'sitar_slide' || inst === 'harp';
+      const isPlucked =
+        inst === 'sitar' ||
+        inst === 'sitar_slide' ||
+        inst === 'santoor' ||
+        inst === 'harp';
       const loaded: CalibratedSampleZone[] = [];
       await Promise.all(
         specs.map(async (spec) => {
@@ -319,7 +366,12 @@ export class LehraSynth {
   ): Promise<void> {
     const tasks: Array<Promise<void>> = [];
     if (timbre === 'santoor') {
-      tasks.push(this.preloadInstrument(ctx, 'harp'));
+      tasks.push(this.preloadInstrument(ctx, 'santoor'));
+    } else if (timbre === 'sarangi') {
+      tasks.push(
+        this.preloadInstrument(ctx, 'sarangi'),
+        this.preloadInstrument(ctx, 'sarangi_tarab')
+      );
     } else if (timbre === 'sitar') {
       tasks.push(
         this.preloadInstrument(ctx, 'sitar'),
@@ -328,7 +380,7 @@ export class LehraSynth {
     } else if (timbre !== 'off') {
       tasks.push(this.preloadInstrument(ctx, timbre));
     }
-    if (includeHarp && timbre !== 'santoor') {
+    if (includeHarp) {
       tasks.push(this.preloadInstrument(ctx, 'harp'));
     }
     if (tasks.length > 0) {
@@ -341,7 +393,9 @@ export class LehraSynth {
     const instruments: SampledLehraBank[] = [
       'harmonium',
       'sarangi',
+      'sarangi_tarab',
       'bansuri',
+      'santoor',
       'sitar',
       'sitar_slide',
       'harp',
@@ -621,10 +675,13 @@ export class LehraSynth {
     destination: AudioNode,
     freq: number,
     startTime: number,
+    durationSec: number,
     volume: number,
-    samBoost: number
+    samBoost: number,
+    isSamAttack = false
   ) {
-    const picked = this.pickNearestZone('harp', freq);
+    const picked =
+      this.pickNearestZone('santoor', freq) ?? this.pickNearestZone('harp', freq);
     if (!picked) {
       // Graceful procedural fallback when samples are not yet decoded
       const src = ctx.createBufferSource();
@@ -641,55 +698,90 @@ export class LehraSynth {
     }
 
     const { zone, detuneCents } = picked;
-    const peak = Math.min(0.92, volume * 0.56 * samBoost * zone.normGain);
+    const peak = Math.min(0.92, volume * 0.58 * samBoost * zone.normGain);
 
-    // Bright Kashmiri Santoor metallic-wire resonance EQ over real multi-sampled Harp strings
+    // Subtle walnut soundbox & steel-string presence over real high-tension steel zither strings
     const shimmer = ctx.createBiquadFilter();
-    shimmer.type = 'highshelf';
-    shimmer.frequency.setValueAtTime(2400, startTime);
-    shimmer.gain.setValueAtTime(4.2, startTime);
+    shimmer.type = 'peaking';
+    shimmer.frequency.setValueAtTime(2850, startTime);
+    shimmer.Q.setValueAtTime(1.1, startTime);
+    shimmer.gain.setValueAtTime(1.4, startTime);
     shimmer.connect(destination);
 
-    // Course 1: Primary struck string
+    const ringDur = Math.min(2.4, Math.max(1.45, durationSec * 1.25));
+
+    // Course 1: Primary walnut *kalam* struck steel wire
     const src1 = ctx.createBufferSource();
     src1.buffer = zone.buffer;
     src1.detune.setValueAtTime(detuneCents, startTime);
     const g1 = ctx.createGain();
     g1.gain.setValueAtTime(0.0005, startTime);
-    g1.gain.linearRampToValueAtTime(peak, startTime + 0.0025);
-    g1.gain.exponentialRampToValueAtTime(0.0005, startTime + 1.85);
+    g1.gain.linearRampToValueAtTime(peak, startTime + 0.002);
+    g1.gain.exponentialRampToValueAtTime(0.0005, startTime + ringDur);
     src1.connect(g1);
     g1.connect(shimmer);
     src1.start(startTime, 0);
-    src1.stop(startTime + 1.88);
+    src1.stop(startTime + ringDur + 0.03);
     this.activeSources.add(src1);
     src1.onended = () => this.activeSources.delete(src1);
 
-    // Course 2: Coupled Kashmiri Santoor double-string (+2.6c shimmer + 14ms kalam bounce)
-    const bounceTime = startTime + 0.014;
+    // Course 2: Coupled Kashmiri Santoor twin-course wire (+2.2c natural bridge shimmer + 13ms kalam bounce)
+    const bounceTime = startTime + 0.013;
     const src2 = ctx.createBufferSource();
     src2.buffer = zone.buffer;
-    src2.detune.setValueAtTime(detuneCents + 2.6, bounceTime);
+    src2.detune.setValueAtTime(detuneCents + 2.2, bounceTime);
     const g2 = ctx.createGain();
     g2.gain.setValueAtTime(0.0005, bounceTime);
-    g2.gain.linearRampToValueAtTime(peak * 0.42, bounceTime + 0.003);
-    g2.gain.exponentialRampToValueAtTime(0.0005, bounceTime + 1.45);
+    g2.gain.linearRampToValueAtTime(peak * 0.40, bounceTime + 0.0025);
+    g2.gain.exponentialRampToValueAtTime(0.0005, bounceTime + ringDur * 0.85);
     src2.connect(g2);
     g2.connect(shimmer);
     src2.start(bounceTime, 0);
-    src2.stop(bounceTime + 1.48);
+    src2.stop(bounceTime + ringDur * 0.85 + 0.03);
     this.activeSources.add(src2);
     src2.onended = () => this.activeSources.delete(src2);
 
-    // Crisp walnut-wood *mezrab* mallet transient
+    // Signature Kashmiri *Kalam* Rebound Tremolo Roll on Sam or sustained *Nyas* swaras (>= 1.05s)!
+    if (isSamAttack || durationSec >= 1.05) {
+      const rollBounces =
+        durationSec >= 1.35
+          ? [
+              { dt: 0.068, scale: 0.30, cents: -1.4 },
+              { dt: 0.132, scale: 0.19, cents: 2.0 },
+              { dt: 0.194, scale: 0.11, cents: 0.6 },
+            ]
+          : [
+              { dt: 0.066, scale: 0.26, cents: -1.2 },
+              { dt: 0.128, scale: 0.15, cents: 1.8 },
+            ];
+      for (const rb of rollBounces) {
+        if (rb.dt >= durationSec * 0.78) break;
+        const rt = startTime + rb.dt;
+        const rSrc = ctx.createBufferSource();
+        rSrc.buffer = zone.buffer;
+        rSrc.detune.setValueAtTime(detuneCents + rb.cents, rt);
+        const rg = ctx.createGain();
+        rg.gain.setValueAtTime(0.0004, rt);
+        rg.gain.linearRampToValueAtTime(peak * rb.scale, rt + 0.0025);
+        rg.gain.exponentialRampToValueAtTime(0.0004, rt + 1.15);
+        rSrc.connect(rg);
+        rg.connect(shimmer);
+        rSrc.start(rt, 0);
+        rSrc.stop(rt + 1.18);
+        this.activeSources.add(rSrc);
+        rSrc.onended = () => this.activeSources.delete(rSrc);
+      }
+    }
+
+    // Crisp walnut-wood *kalam* mallet contact click
     const mSrc = ctx.createBufferSource();
     mSrc.buffer = this.ensureMalletNoiseBuffer(ctx);
     const mBp = ctx.createBiquadFilter();
     mBp.type = 'bandpass';
-    mBp.frequency.setValueAtTime(Math.min(5200, Math.max(1800, freq * 4.5)), startTime);
-    mBp.Q.setValueAtTime(2.2, startTime);
+    mBp.frequency.setValueAtTime(Math.min(4800, Math.max(1700, freq * 4.2)), startTime);
+    mBp.Q.setValueAtTime(2.4, startTime);
     const mGain = ctx.createGain();
-    mGain.gain.setValueAtTime(peak * 0.24, startTime);
+    mGain.gain.setValueAtTime(peak * 0.16, startTime);
     mSrc.connect(mBp);
     mBp.connect(mGain);
     mGain.connect(destination);
@@ -782,7 +874,16 @@ export class LehraSynth {
         noteDurSec >= 0.55;
 
       if (timbre === 'santoor') {
-        this.scheduleSantoorVoice(ctx, destination, freq, noteStart, volume, samBoost);
+        this.scheduleSantoorVoice(
+          ctx,
+          destination,
+          freq,
+          noteStart,
+          noteDurSec,
+          volume,
+          samBoost,
+          isSamAttack
+        );
         this.lastPlayedFreqHz = freq;
         this.lastNoteEndTime = noteStart + noteDurSec;
         return;
@@ -1013,33 +1114,33 @@ export class LehraSynth {
     );
     env.gain.linearRampToValueAtTime(0.0005, stopTime);
 
-    // Acoustic timbre shaping for authentic Indian bamboo Bansuri & vocal-formant Sarangi!
+    // Acoustic timbre shaping for carved-wood bamboo Bansuri & goat-skin sympathetic Sarangi!
     if (timbre === 'bansuri') {
       const bambooBody = ctx.createBiquadFilter();
       bambooBody.type = 'peaking';
-      bambooBody.frequency.setValueAtTime(680, startTime);
-      bambooBody.Q.setValueAtTime(1.1, startTime);
-      bambooBody.gain.setValueAtTime(2.4, startTime);
+      bambooBody.frequency.setValueAtTime(580, startTime);
+      bambooBody.Q.setValueAtTime(1.0, startTime);
+      bambooBody.gain.setValueAtTime(1.2, startTime);
 
-      const silverTame = ctx.createBiquadFilter();
-      silverTame.type = 'highshelf';
-      silverTame.frequency.setValueAtTime(3800, startTime);
-      silverTame.gain.setValueAtTime(-3.2, startTime);
+      const breathSilk = ctx.createBiquadFilter();
+      breathSilk.type = 'highshelf';
+      breathSilk.frequency.setValueAtTime(4200, startTime);
+      breathSilk.gain.setValueAtTime(-1.0, startTime);
 
       env.connect(bambooBody);
-      bambooBody.connect(silverTame);
-      silverTame.connect(destination);
+      bambooBody.connect(breathSilk);
+      breathSilk.connect(destination);
     } else if (timbre === 'sarangi') {
       const nasalFormant = ctx.createBiquadFilter();
       nasalFormant.type = 'peaking';
-      nasalFormant.frequency.setValueAtTime(1180, startTime);
-      nasalFormant.Q.setValueAtTime(1.8, startTime);
-      nasalFormant.gain.setValueAtTime(2.8, startTime);
+      nasalFormant.frequency.setValueAtTime(1140, startTime);
+      nasalFormant.Q.setValueAtTime(1.6, startTime);
+      nasalFormant.gain.setValueAtTime(1.8, startTime);
 
       const rosinSmooth = ctx.createBiquadFilter();
       rosinSmooth.type = 'highshelf';
       rosinSmooth.frequency.setValueAtTime(4800, startTime);
-      rosinSmooth.gain.setValueAtTime(-2.2, startTime);
+      rosinSmooth.gain.setValueAtTime(-1.6, startTime);
 
       env.connect(nasalFormant);
       nasalFormant.connect(rosinSmooth);
@@ -1082,6 +1183,35 @@ export class LehraSynth {
       useSteady,
       vibratoCents
     );
+
+    // Authentic Sympathetic *Tarab* Bowed Metallic Wire Layer for Indian Sarangi (CC0 Bowed Psaltery)!
+    if (timbre === 'sarangi' && durationSec >= 0.22) {
+      const tarabTargetHz = targetFreqHz < 385 ? targetFreqHz * 2 : targetFreqHz;
+      const tarabPicked = this.pickNearestZone('sarangi_tarab', tarabTargetHz);
+      if (tarabPicked) {
+        const tarabGain = ctx.createGain();
+        const swellStart = startTime + Math.min(0.035, durationSec * 0.15);
+        const swellPeak = durationSec >= 0.85 ? 0.24 : 0.17;
+        tarabGain.gain.setValueAtTime(0.0005, startTime);
+        tarabGain.gain.linearRampToValueAtTime(
+          swellPeak,
+          Math.min(stopTime - 0.02, swellStart + Math.min(0.14, durationSec * 0.35))
+        );
+        tarabGain.connect(env);
+        this.spawnCalibratedVoice(
+          ctx,
+          tarabGain,
+          tarabPicked.zone,
+          tarabPicked.detuneCents + 1.6,
+          null,
+          0,
+          startTime,
+          stopTime,
+          true,
+          3.5
+        );
+      }
+    }
 
     // Authentic Coupled *Jodi* (Double-Reed + Subtle Sub-Octave Kharaj) for Indian Harmonium!
     if (timbre === 'harmonium') {
@@ -1169,7 +1299,16 @@ export class LehraSynth {
     const startTime = ctx.currentTime + 0.015;
 
     if (timbre === 'santoor') {
-      this.scheduleSantoorVoice(ctx, destination, freq, startTime, volume, 1.0);
+      this.scheduleSantoorVoice(
+        ctx,
+        destination,
+        freq,
+        startTime,
+        durationSec,
+        volume,
+        1.0,
+        false
+      );
       return;
     }
 

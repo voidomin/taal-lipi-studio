@@ -252,8 +252,11 @@ export class PadhantAndClapEngine {
   }
 
   /**
-   * Sample-accurate Spoken Padhant Bol Recitation!
-   * Decomposes compound bols into crisp atomic syllables and time-adapts cleanly at fast tempos.
+   * Sample-accurate, Formant-Preserved Spoken Padhant Bol Recitation!
+   * - Decomposes compound bols into crisp atomic syllables.
+   * - Caps `playbackRate` tightly to `1.00..1.08x` (<= +133 cents) so fast tempos up to 420 BPM
+   *   NEVER suffer from `1.48x` chipmunk pitch-shifting; vowel tails trim cleanly with a smooth release!
+   * - Applies subtle classical *Chhand* pitch inflection (+22c poised lift on Sam, -26c open inflection on Khali).
    */
   public schedulePadhantBol(
     ctx: AudioContext,
@@ -262,7 +265,8 @@ export class PadhantAndClapEngine {
     slotDuration: number,
     rawToken: string,
     voice: PadhantVoice,
-    volume: number
+    volume: number,
+    angKind?: 'sam' | 'tali' | 'khali'
   ) {
     if (volume <= 0.005) return;
 
@@ -277,6 +281,9 @@ export class PadhantAndClapEngine {
     const subDur = slotDuration / atoms.length;
     const bank = voice === 'male' ? this.maleBuffers : this.femaleBuffers;
 
+    const chhandCents =
+      angKind === 'sam' ? 22 : angKind === 'khali' ? -26 : 0;
+
     atoms.forEach((atom, idx) => {
       const buf = bank.get(atom) ?? this.femaleBuffers.get(atom);
       const tStart = time + idx * subDur;
@@ -288,30 +295,36 @@ export class PadhantAndClapEngine {
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
-      // Time-adapt playbackRate gently if sub-slot is faster than recorded syllable
+      // Preserve natural adult vocal formants (cap rate <= 1.08x instead of 1.48x chipmunk shift!)
       let rate = 1.0;
-      if (buf.duration > subDur * 0.92) {
-        rate = Math.min(1.48, buf.duration / Math.max(0.06, subDur * 0.92));
+      if (buf.duration > subDur * 0.94) {
+        rate = Math.min(1.08, 1.0 + (buf.duration - subDur * 0.94) * 0.25);
       }
       src.playbackRate.setValueAtTime(rate, tStart);
+      if (idx === 0 && chhandCents !== 0) {
+        src.detune.setValueAtTime(chhandCents, tStart);
+      }
 
-      const effectiveDur = Math.min(buf.duration / rate, subDur * 0.98);
-      const releaseSec = Math.min(0.022, effectiveDur * 0.25);
+      const effectiveDur = Math.min(
+        buf.duration / rate,
+        Math.max(0.054, subDur * 0.96)
+      );
+      const releaseSec = Math.min(0.026, effectiveDur * 0.32);
 
       const env = ctx.createGain();
       const targetGain = Math.min(1.15, volume * 0.92);
       env.gain.setValueAtTime(0.001, tStart);
-      env.gain.linearRampToValueAtTime(targetGain, tStart + 0.004);
+      env.gain.linearRampToValueAtTime(targetGain, tStart + 0.0035);
       env.gain.setValueAtTime(
         targetGain,
-        tStart + Math.max(0.006, effectiveDur - releaseSec)
+        tStart + Math.max(0.005, effectiveDur - releaseSec)
       );
-      env.gain.exponentialRampToValueAtTime(0.0005, tStart + effectiveDur + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0005, tStart + effectiveDur + 0.006);
 
       src.connect(env);
       env.connect(destination);
       src.start(tStart);
-      src.stop(tStart + effectiveDur + 0.015);
+      src.stop(tStart + effectiveDur + 0.012);
     });
   }
 }

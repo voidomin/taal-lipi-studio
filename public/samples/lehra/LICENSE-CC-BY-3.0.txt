@@ -1,14 +1,21 @@
-Lehra Multi-Sample Audio Attribution (CC-BY 3.0)
-================================================
+Audio Sample Licenses & Attributions
+====================================
 
-The recorded acoustic Harmonium, Violin, and Flute samples in `public/samples/lehra/`
-are sourced from `nbrosowsky/tonejs-instruments` under Creative Commons Attribution 3.0
-Unported (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+1. CC0 1.0 Universal (Public Domain) — Indian Concert Sitar & Sitar Meend Slides
+   - Folders: `sitar/`, `sitar_slide/`
+   - Recorded & released to the Public Domain (CC0) by Dr. Narayan Bhagawan Raikar
+     (via FreePats / Sitar & SitarSliding SFZ sample banks).
 
-Credits:
-- Repository packaging: Nicholaus Brosowsky (https://github.com/nbrosowsky/tonejs-instruments)
-- Indian Harmonium samples: Recorded and contributed by Donya Quick (http://www.donyaquick.com)
-- Violin, Flute & Concert Harp samples (Sarangi, Bansuri, Swarmandal & Santoor): Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE)
-- Indian Concert Sitar 16-zone & 12-zone Meend slide multi-samples (`public/samples/lehra/sitar/`, `sitar_slide/`): Recorded and contributed by Dr. Narayan Bhagawan Raikar (`sfzinstruments/Discord-SFZ-GM-Bank`) under CC0 1.0 Universal (Public Domain)
-- Himalayan Kansa Hand Bells (Manjeera), Brass Sleigh/Ankle Bells (Ghungroo), and Studio Hand Claps: Versilian Community Sample Library (`sgossner/VCSL`) under CC0 1.0 Universal (Public Domain)
-- True-Stereo Room Impulse Response (`baithak_ir.wav`): Web Audio Impulse Responses (`GoogleChromeLabs/web-audio-samples`, BSD/Apache-2.0)
+2. CC0 1.0 Universal (Public Domain) — Versilian Community Sample Library (VCSL)
+   - Folders:
+     * `santoor/` (High-Tension Steel-Wire Box Zither — `Chordophones/Zithers/Dan Tranh`)
+     * `bansuri/` (Carved-Wood Hollow-Bore Bass & Tenor Duct Flutes — `Aerophones/Edge-blown Aerophones/Baroque Bass & Tenor Recorder`)
+     * `sarangi_tarab/` (Bowed Metallic Sympathetic Wires — `Chordophones/Zithers/Psaltery, Bowed and Plucked`)
+     * `../tabla/ghungroo.wav`, `../tabla/manjeera_open.mp3`, `../tabla/manjeera_closed.mp3` (Brass Ankle Bells & Himalayan Bronze Hand Bells)
+     * `../claps/` (Multi-velocity human hand claps)
+   - Source: https://github.com/sgossner/VCSL (Versilian Studios LLC, CC0 1.0 Public Domain Dedication).
+
+3. Creative Commons Attribution 3.0 Unported (CC BY 3.0) — Tone.js Instruments
+   - Folders: `harmonium/`, `harp/` (Swarmandal Concert Harp), `sarangi/` (formant-mastered bowed Cello & Violin body)
+   - Source: https://github.com/nbrosowsky/tonejs-instruments (Nicholaus Brosowsky / University of Iowa MIS / Philharmonia samples)
+   - License: https://creativecommons.org/licenses/by/3.0/

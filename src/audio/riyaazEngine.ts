@@ -737,6 +737,11 @@ export class RiyaazAudioEngine {
 
       void Promise.all([
         this.realBank.preloadAll(this.ctx),
+        this.realBank.preloadTanpuraForPitch(
+          this.ctx,
+          this.state.pitch,
+          this.getEffectiveFineCents()
+        ),
         this.lehra.preloadForTimbre(
           this.ctx,
           this.state.lehraTimbre,
@@ -747,7 +752,10 @@ export class RiyaazAudioEngine {
         if (this.convolver && this.ctx) {
           this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
         }
-        this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+        this.tanpura.setRealTanpuraSamples(
+          this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+          true
+        );
         await this.loadSavedCustomStrokes();
         this.state.samplesReady = true;
         this.emit();
@@ -1012,6 +1020,7 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
+      this.realBank.preloadTanpuraForPitch(ctx, this.state.pitch, this.getEffectiveFineCents()),
       this.lehra.preloadForTimbre(
         ctx,
         this.state.lehraTimbre,
@@ -1020,7 +1029,10 @@ export class RiyaazAudioEngine {
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
-      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.tanpura.setRealTanpuraSamples(
+        this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+        true
+      );
       this.state.samplesReady = true;
       this.state.sectionSpeedScale = 1;
       this.taal = taal;
@@ -1050,6 +1062,7 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
+      this.realBank.preloadTanpuraForPitch(ctx, this.state.pitch, this.getEffectiveFineCents()),
       this.lehra.preloadForTimbre(
         ctx,
         this.state.lehraTimbre,
@@ -1058,7 +1071,10 @@ export class RiyaazAudioEngine {
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
-      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.tanpura.setRealTanpuraSamples(
+        this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+        true
+      );
       this.state.samplesReady = true;
       this.taal = taal;
       this.activeCompIdForLog = compId;
@@ -1183,6 +1199,7 @@ export class RiyaazAudioEngine {
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
+      this.realBank.preloadTanpuraForPitch(ctx, this.state.pitch, this.getEffectiveFineCents()),
       this.lehra.preloadForTimbre(
         ctx,
         this.state.lehraTimbre,
@@ -1191,7 +1208,10 @@ export class RiyaazAudioEngine {
       this.padhant.preloadAll(ctx),
     ]).then(() => {
       if (gen !== this.playGeneration) return;
-      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.tanpura.setRealTanpuraSamples(
+        this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+        true
+      );
       this.state.samplesReady = true;
       this.state.sectionSpeedScale = 1;
       const first = entries[0];
@@ -1381,7 +1401,20 @@ export class RiyaazAudioEngine {
   public setConcertRefHz(hz: 440 | 432) {
     this.state.concertRefHz = hz;
     const effCents = this.getEffectiveFineCents();
+    this.tanpura.setRealTanpuraSamples(
+      this.realBank.getTanpuraSamples(this.state.pitch, effCents)
+    );
     this.tanpura.setPitch(this.state.pitch, effCents);
+    if (this.ctx) {
+      void this.realBank
+        .preloadTanpuraForPitch(this.ctx, this.state.pitch, effCents)
+        .then(() => {
+          this.tanpura.setRealTanpuraSamples(
+            this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+            true
+          );
+        });
+    }
     this.emit();
   }
 
@@ -1445,7 +1478,21 @@ export class RiyaazAudioEngine {
     if (fineTuneCents !== undefined) {
       this.state.fineTuneCents = Math.max(-50, Math.min(50, Math.round(fineTuneCents)));
     }
-    this.tanpura.setPitch(this.state.pitch, this.getEffectiveFineCents());
+    const effCents = this.getEffectiveFineCents();
+    this.tanpura.setRealTanpuraSamples(
+      this.realBank.getTanpuraSamples(this.state.pitch, effCents)
+    );
+    this.tanpura.setPitch(this.state.pitch, effCents);
+    if (this.ctx) {
+      void this.realBank
+        .preloadTanpuraForPitch(this.ctx, this.state.pitch, effCents)
+        .then(() => {
+          this.tanpura.setRealTanpuraSamples(
+            this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents()),
+            true
+          );
+        });
+    }
     this.emit();
   }
 
@@ -1564,11 +1611,17 @@ export class RiyaazAudioEngine {
 
   public toggleTanpura() {
     const ctx = this.ensureContext();
-    void this.realBank.preloadAll(ctx).then(() => {
+    const effCents = this.getEffectiveFineCents();
+    void Promise.all([
+      this.realBank.preloadAll(ctx),
+      this.realBank.preloadTanpuraForPitch(ctx, this.state.pitch, effCents),
+    ]).then(() => {
       if (this.convolver && this.ctx) {
         this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx);
       }
-      this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
+      this.tanpura.setRealTanpuraSamples(
+        this.realBank.getTanpuraSamples(this.state.pitch, this.getEffectiveFineCents())
+      );
       if (this.state.tanpuraOn) {
         this.tanpura.stop();
         this.state.tanpuraOn = false;
@@ -2122,7 +2175,8 @@ export class RiyaazAudioEngine {
           Math.max(subDuration, 0.14),
           rawTok,
           this.state.padhantVoice,
-          this.state.padhantVolume * accent * speedAtten
+          this.state.padhantVolume * accent * speedAtten,
+          idx === 0 ? marker?.kind : undefined
         );
       }
     });
@@ -2250,6 +2304,52 @@ export class RiyaazAudioEngine {
 
     const effectiveGain =
       (picked?.gainTrim ? gainVal * picked.gainTrim : gainVal) * rollVelocityMul;
+
+    // 3-Tier Acoustic Multi-Velocity Timbre & Nonlinear Membrane Tension Response:
+    // - Soft (*rakha* / Khali / filler, velNorm < 0.45): warm, rounded skin edge (4.2–6.2 kHz LPF)
+    // - Medium (*theka*, 0.45..0.75): open natural skin response
+    // - Accent (*Sam / Tali / Kat*, > 0.75): crisp *chanti/leather* presence bite + subtle +5c initial skin-tension snap!
+    const velNorm = Math.max(0, Math.min(1, (effectiveGain - 0.34) / 0.62));
+    if (
+      picked &&
+      velNorm > 0.78 &&
+      (chokeGroup === 'dayan_open' || category === 'kat')
+    ) {
+      const snapCents = (velNorm - 0.78) * 24; // up to +5.3 cents transient skin-tension snap over 34 ms
+      try {
+        src.detune.setValueAtTime(picked.detuneCents + snapCents, time);
+        src.detune.linearRampToValueAtTime(picked.detuneCents, time + 0.034);
+      } catch {
+        // Ignore if detune automation already scheduled
+      }
+    }
+
+    const velFilter = this.ctx.createBiquadFilter();
+    if (velNorm < 0.48) {
+      velFilter.type = 'lowpass';
+      const cutoff =
+        chokeGroup === 'bayan_open' || chokeGroup === 'bayan_closed'
+          ? 2800 + velNorm * 5200
+          : 4100 + velNorm * 7800;
+      velFilter.frequency.setValueAtTime(cutoff, time);
+      velFilter.Q.setValueAtTime(0.65, time);
+    } else if (velNorm > 0.74) {
+      velFilter.type = 'peaking';
+      const biteFreq =
+        category === 'kat' || chokeGroup === 'bayan_closed'
+          ? 1850
+          : chokeGroup === 'bayan_open'
+            ? 920
+            : 2950;
+      velFilter.frequency.setValueAtTime(biteFreq, time);
+      velFilter.Q.setValueAtTime(1.15, time);
+      velFilter.gain.setValueAtTime((velNorm - 0.74) * 8.2, time); // up to +2.1 dB dynamic accent snap
+    } else {
+      velFilter.type = 'lowpass';
+      velFilter.frequency.setValueAtTime(13500, time);
+      velFilter.Q.setValueAtTime(0.5, time);
+    }
+
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(Math.min(1.3, effectiveGain), time);
 
@@ -2279,7 +2379,8 @@ export class RiyaazAudioEngine {
       this.activeOpenBayanGain = g;
     }
 
-    src.connect(g);
+    src.connect(velFilter);
+    velFilter.connect(g);
     if (chokeGroup === 'bayan_closed' && this.bayanClosedBus) {
       g.connect(this.bayanClosedBus);
     } else if (chokeGroup === 'dayan_closed' && this.dayanClosedBus) {
