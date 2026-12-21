@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'taal-lipi-v8-offline';
+const CACHE_VERSION = 'taal-lipi-v9-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
+const AUDIO_CACHE = 'taal-lipi-audio-v1';
 
 const APP_SHELL_URLS = [
   '/',
@@ -199,7 +199,7 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((networkRes) => {
-          if (networkRes && networkRes.ok) {
+          if (networkRes && networkRes.status === 200) {
             const targetCache = url.pathname.startsWith('/samples/')
               ? AUDIO_CACHE
               : SHELL_CACHE;
@@ -218,9 +218,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
-            const copy = networkRes.clone();
-            void caches.open(SHELL_CACHE).then((c) => c.put('/index.html', copy));
+          if (networkRes && networkRes.status === 200) {
+            const copyA = networkRes.clone();
+            const copyB = networkRes.clone();
+            void caches.open(SHELL_CACHE).then((c) => {
+              void c.put('/index.html', copyA);
+              void c.put('/', copyB);
+            });
           }
           return networkRes;
         })
@@ -240,7 +244,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       const networkPromise = fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
+          if (networkRes && networkRes.status === 200) {
             const copy = networkRes.clone();
             void caches.open(SHELL_CACHE).then((c) => c.put(req, copy));
           }

@@ -83,7 +83,16 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
   }, [clampBpm, onSetBpm]);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowUp') {
@@ -96,7 +105,12 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
         e.preventDefault();
         if (state.pendingEnding?.active && onCancelEnding) {
           onCancelEnding();
-        } else if (state.isPlaying && onTriggerDefaultEnding) {
+        } else if (
+          state.isPlaying &&
+          state.mode === 'theka' &&
+          !state.isCountingIn &&
+          onTriggerDefaultEnding
+        ) {
           onTriggerDefaultEnding();
         }
       } else if (e.key.toLowerCase() === 's' && onStrumSwarmandal) {
@@ -117,6 +131,8 @@ export const BaithakStageOverlay: React.FC<BaithakStageOverlayProps> = ({
     state.bpm,
     state.pendingEnding?.active,
     state.isPlaying,
+    state.mode,
+    state.isCountingIn,
     onCancelEnding,
     onTriggerDefaultEnding,
     onStrumSwarmandal,

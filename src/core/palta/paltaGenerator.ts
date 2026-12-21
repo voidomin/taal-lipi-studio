@@ -8,12 +8,17 @@ interface PaltaBlueprint {
   buildBhari: (bhari: string[][]) => string[][];
 }
 
-function mirrorHalfToKhali(bhariHalf: string[][], originalKhaliCadence: string[][]): string[][] {
+function mirrorHalfToKhali(
+  bhariHalf: string[][],
+  originalKhaliCadence: string[][],
+  cadenceLen = 2
+): string[][] {
   const n = bhariHalf.length;
+  const effCadence = Math.min(cadenceLen, originalKhaliCadence.length, n);
   return bhariHalf.map((cell, idx) => {
-    // Preserve authentic Sam-leading resonant cadence on the final 2 beats of Khali!
-    if (idx >= n - 2 && originalKhaliCadence[idx - (n - 2)]) {
-      return [...originalKhaliCadence[idx - (n - 2)]];
+    // Preserve authentic Sam-leading resonant cadence on the final `effCadence` beats of Khali!
+    if (effCadence > 0 && idx >= n - effCadence && originalKhaliCadence[idx - (n - effCadence)]) {
+      return [...originalKhaliCadence[idx - (n - effCadence)]];
     }
     return cell.map((tok) => toKhaliBol(tok));
   });
@@ -146,7 +151,7 @@ export function generateSmartPaltasFromKayda(
 
     const generatedBhari = bp.buildBhari(bhariOrig);
     const fullCells = isEvenSplit
-      ? [...generatedBhari, ...mirrorHalfToKhali(generatedBhari, khaliCadence)]
+      ? [...generatedBhari, ...mirrorHalfToKhali(generatedBhari, khaliCadence, cadenceLen)]
       : generatedBhari;
 
     return {

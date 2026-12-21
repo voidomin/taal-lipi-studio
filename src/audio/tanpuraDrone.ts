@@ -186,7 +186,7 @@ export function formatPitchShrutiSummary(
  * Madhya Saptak Sa = 2 * getFineTunedPitchHz(pitch, fineTuneCents).
  */
 export function getFineTunedPitchHz(pitch: PitchName, fineTuneCents = 0): number {
-  const clampedCents = Math.max(-50, Math.min(50, fineTuneCents));
+  const clampedCents = Math.max(-120, Math.min(120, fineTuneCents));
   return PITCH_FREQUENCIES[pitch] * Math.pow(2, clampedCents / 1200);
 }
 
@@ -403,7 +403,7 @@ export class TanpuraDrone {
   }
 
   public setFineTuneCents(cents: number) {
-    const clamped = Math.max(-50, Math.min(50, Math.round(cents)));
+    const clamped = Math.max(-120, Math.min(120, Math.round(cents)));
     if (this.fineTuneCents !== clamped) {
       this.fineTuneCents = clamped;
       this.restartIfPlaying();

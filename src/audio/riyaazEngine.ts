@@ -162,6 +162,7 @@ export class RiyaazAudioEngine {
   private schedulerTimer: number | null = null;
   private uiTimers: number[] = [];
   private listeners = new Set<StateListener>();
+  private playGeneration = 0;
 
   // Scheduled beat timestamps (in AudioContext seconds) for Real-Time Mic Laya Meter!
   private recentGridTimestamps: number[] = [];
@@ -849,14 +850,17 @@ export class RiyaazAudioEngine {
     label = ''
   ) {
     this.stop();
+    const gen = ++this.playGeneration;
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
       this.lehra.preloadAll(ctx),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
+      if (gen !== this.playGeneration) return;
       this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
       this.state.samplesReady = true;
+      this.state.sectionSpeedScale = 1;
       this.taal = taal;
       this.activeCompIdForLog = undefined;
       this.thekaOverrideCells = prakarCells ?? null;
@@ -880,12 +884,14 @@ export class RiyaazAudioEngine {
     compId?: string
   ) {
     this.stop();
+    const gen = ++this.playGeneration;
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
       this.lehra.preloadAll(ctx),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
+      if (gen !== this.playGeneration) return;
       this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
       this.state.samplesReady = true;
       this.taal = taal;
@@ -1007,14 +1013,17 @@ export class RiyaazAudioEngine {
   ) {
     if (entries.length === 0) return;
     this.stop();
+    const gen = ++this.playGeneration;
     const ctx = this.ensureContext();
     void Promise.all([
       this.realBank.preloadAll(ctx),
       this.lehra.preloadAll(ctx),
       this.padhant.preloadAll(ctx),
     ]).then(() => {
+      if (gen !== this.playGeneration) return;
       this.tanpura.setRealTanpuraSamples(this.realBank.getTanpuraSamples());
       this.state.samplesReady = true;
+      this.state.sectionSpeedScale = 1;
       const first = entries[0];
       this.taal = first.taal ?? initialTaal;
       this.activeCompIdForLog = first.comp.id;
@@ -1294,7 +1303,7 @@ export class RiyaazAudioEngine {
       ctx.currentTime + 0.02,
       this.state.lehraRaga,
       this.state.pitch,
-      this.state.fineTuneCents,
+      this.getEffectiveFineCents(),
       Math.max(0.35, this.state.swarmandalVolume)
     );
   }
@@ -1337,7 +1346,7 @@ export class RiyaazAudioEngine {
             timbre,
             this.state.lehraRaga,
             this.state.lehraVolume,
-            this.state.fineTuneCents
+            this.getEffectiveFineCents()
           );
         }
       });
@@ -1363,7 +1372,7 @@ export class RiyaazAudioEngine {
       } else {
         this.tanpura.start(ctx, {
           pitch: this.state.pitch,
-          fineTuneCents: this.state.fineTuneCents,
+          fineTuneCents: this.getEffectiveFineCents(),
           tuning: this.state.tanpuraTuning,
           speed: this.state.tanpuraSpeed,
           dualEnabled: this.state.dualTanpuraEnabled,
@@ -1429,6 +1438,7 @@ export class RiyaazAudioEngine {
     this.state.isPlaying = false;
     this.state.isCountingIn = false;
     this.state.inGapCycle = false;
+    this.playGeneration += 1;
     this.state.countInBeat = 0;
     this.state.currentMatra = 0;
     this.state.currentSubBeat = 0;
@@ -1951,7 +1961,7 @@ export class RiyaazAudioEngine {
         if (dt > 0.04 && dt < 0.65) {
           src.detune.setValueAtTime(picked.detuneCents - 35, time);
           src.detune.linearRampToValueAtTime(picked.detuneCents + 145, time + 0.14);
-          src.detune.exponentialRampToValueAtTime(0.01, time + 0.42);
+          src.detune.linearRampToValueAtTime(picked.detuneCents, time + 0.42);
         }
         this.lastBayanOpenTime = time;
       } else if (chokeGroup === 'bayan_open') {

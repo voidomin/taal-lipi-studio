@@ -45,6 +45,7 @@ class RiyaazStudioDB extends Dexie {
 export const db = new RiyaazStudioDB();
 
 let seededPromise: Promise<void> | null = null;
+const INITIAL_SEEDED_KEY = 'taal_lipi_initial_seeded_v1';
 const NOTEBOOK_FIX_SYNC_KEY = 'taal_lipi_notebook_fix_sync_v5';
 
 export function ensureSeeded(): Promise<void> {
@@ -52,10 +53,21 @@ export function ensureSeeded(): Promise<void> {
     seededPromise = (async () => {
       const existing = await db.compositions.toArray();
       const existingMap = new Map(existing.map((c) => [c.id, c]));
-      const missingSeeds = SEED_COMPOSITIONS.filter((s) => !existingMap.has(s.id));
-      if (missingSeeds.length > 0) {
-        await db.compositions.bulkPut(missingSeeds);
+      const alreadySeededOnce =
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem(INITIAL_SEEDED_KEY) === '1';
+
+      // Only bulk-insert missing seeds on first launch so user-deleted built-ins stay deleted!
+      if (!alreadySeededOnce || existing.length === 0) {
+        const missingSeeds = SEED_COMPOSITIONS.filter((s) => !existingMap.has(s.id));
+        if (missingSeeds.length > 0) {
+          await db.compositions.bulkPut(missingSeeds);
+        }
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(INITIAL_SEEDED_KEY, '1');
+        }
       }
+
       // Refresh corrected Guru Notebook seeded presets once for existing local DBs
       const needsNotebookSync =
         typeof localStorage !== 'undefined' &&
@@ -95,6 +107,8 @@ const PORTABLE_LOCAL_PREF_KEYS = [
   'taal_lipi_script',
   'taal_lipi_role',
   'taal_lipi_mic_latency_ms',
+  'taal_lipi_hand_colors',
+  'taal_lipi_nikas',
 ] as const;
 
 export interface DeletedCompositionEntry {
@@ -108,7 +122,9 @@ function readTrashEntries(): DeletedCompositionEntry[] {
     const raw = localStorage.getItem(TRASH_COMPOSITIONS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => item && item.composition && typeof item.composition.id === 'string')
+      : [];
   } catch {
     return [];
   }
@@ -252,7 +268,7 @@ export const compositionRepo = {
     const customTaals = await db.customTaals.toArray();
     const customPrakars = await db.customPrakars.toArray();
     const customEndings = await db.customEndings.toArray();
-    const logs = await db.riyaazLogs.orderBy('createdAt').reverse().limit(200).toArray();
+    const logs = await db.riyaazLogs.orderBy('createdAt').reverse().toArray();
     const localPreferences: Record<string, string> = {};
     if (typeof localStorage !== 'undefined') {
       for (const key of PORTABLE_LOCAL_PREF_KEYS) {
@@ -279,28 +295,70 @@ export const compositionRepo = {
 
   async importLibraryJson(rawJson: string): Promise<number> {
     const parsed = JSON.parse(rawJson);
-    const list: TablaComposition[] = Array.isArray(parsed)
+    const isValidRecordWithId = (x: unknown): x is { id: string } =>
+      Boolean(x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
+
+    const rawList = Array.isArray(parsed)
       ? parsed
       : Array.isArray(parsed?.compositions)
         ? parsed.compositions
         : [];
+    const list: TablaComposition[] = rawList.filter(
+      (c: unknown): c is TablaComposition =>
+        isValidRecordWithId(c) &&
+        typeof (c as TablaComposition).title === 'string' &&
+        typeof (c as TablaComposition).taalId === 'string' &&
+        Array.isArray((c as TablaComposition).sections)
+    );
+    const customTaals = Array.isArray(parsed?.customTaals)
+      ? (parsed.customTaals as TaalDefinition[]).filter(
+          (t) => isValidRecordWithId(t) && typeof t.matras === 'number' && Array.isArray(t.theka)
+        )
+      : [];
+    const customPrakars = Array.isArray(parsed?.customPrakars)
+      ? (parsed.customPrakars as ThekaPrakar[]).filter(
+          (p) => isValidRecordWithId(p) && typeof p.taalId === 'string' && Array.isArray(p.cells)
+        )
+      : [];
+    const customEndings = Array.isArray(parsed?.customEndings)
+      ? (parsed.customEndings as ThekaEnding[]).filter(
+          (e) => isValidRecordWithId(e) && typeof e.taalId === 'string' && Array.isArray(e.cells)
+        )
+      : [];
+    const riyaazLogs = Array.isArray(parsed?.riyaazLogs)
+      ? (parsed.riyaazLogs as RiyaazSessionLog[]).filter(
+          (l) => isValidRecordWithId(l) && typeof l.durationSec === 'number' && typeof l.dateKey === 'string'
+        )
+      : [];
+
     let importedCount = 0;
-    if (Array.isArray(parsed?.customTaals) && parsed.customTaals.length > 0) {
-      await db.customTaals.bulkPut(parsed.customTaals);
-      importedCount += parsed.customTaals.length;
-    }
-    if (Array.isArray(parsed?.customPrakars) && parsed.customPrakars.length > 0) {
-      await db.customPrakars.bulkPut(parsed.customPrakars);
-      importedCount += parsed.customPrakars.length;
-    }
-    if (Array.isArray(parsed?.customEndings) && parsed.customEndings.length > 0) {
-      await db.customEndings.bulkPut(parsed.customEndings);
-      importedCount += parsed.customEndings.length;
-    }
-    if (list.length > 0) {
-      await db.compositions.bulkPut(list);
-      importedCount += list.length;
-    }
+    await db.transaction(
+      'rw',
+      [db.compositions, db.customTaals, db.customPrakars, db.customEndings, db.riyaazLogs],
+      async () => {
+        if (customTaals.length > 0) {
+          await db.customTaals.bulkPut(customTaals);
+          importedCount += customTaals.length;
+        }
+        if (customPrakars.length > 0) {
+          await db.customPrakars.bulkPut(customPrakars);
+          importedCount += customPrakars.length;
+        }
+        if (customEndings.length > 0) {
+          await db.customEndings.bulkPut(customEndings);
+          importedCount += customEndings.length;
+        }
+        if (list.length > 0) {
+          await db.compositions.bulkPut(list);
+          importedCount += list.length;
+        }
+        if (riyaazLogs.length > 0) {
+          await db.riyaazLogs.bulkPut(riyaazLogs);
+          importedCount += riyaazLogs.length;
+        }
+      }
+    );
+
     if (
       parsed?.localPreferences &&
       typeof parsed.localPreferences === 'object' &&
@@ -317,7 +375,7 @@ export const compositionRepo = {
     if (importedCount === 0) {
       throw new Error('No valid compositions or custom forms found in backup file.');
     }
-    return list.length > 0 ? list.length : importedCount;
+    return importedCount;
   },
 };
 

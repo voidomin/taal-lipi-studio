@@ -72,10 +72,15 @@ export const FullBandishScoreModal: React.FC<FullBandishScoreModalProps> = ({
     );
   };
 
+  const validSelectedIds = selectedIds.filter((id) =>
+    allCompositions.some((c) => c.id === id)
+  );
   const compositionsToRender =
     tab === 'single'
       ? [activeComposition]
-      : allCompositions.filter((c) => selectedIds.includes(c.id));
+      : validSelectedIds.length > 0
+        ? allCompositions.filter((c) => validSelectedIds.includes(c.id))
+        : [activeComposition];
 
   return (
     <div

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -160,6 +160,19 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
   useDismissiblePopover(footerRef, openPanel !== null, () => setOpenPanel(null));
 
+  useEffect(() => {
+    if (openPanel !== 'studio_sound' && autoMatchingTabla) {
+      dayanPitchTuner.stop();
+      setAutoMatchingTabla(false);
+    }
+  }, [openPanel, autoMatchingTabla]);
+
+  useEffect(() => {
+    return () => {
+      dayanPitchTuner.stop();
+    };
+  }, []);
+
   const handleTapTempo = () => {
     const now = performance.now();
     const recent = tapTimesRef.current.filter((x) => now - x < 3000);
@@ -213,7 +226,13 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
         >
           {openPanel === 'studio_sound' ? (
             <div className="space-y-3.5">
-              <div className="flex items-center justify-between">
+              <div
+                className="sticky -top-4 z-10 -mx-4 px-4 pt-3 pb-2 flex items-center justify-between border-b"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
                 <span className={`text-xs font-bold ${scriptClass}`}>
                   {t.mixerTitle}
                 </span>
@@ -436,20 +455,31 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        if (autoMatchingTabla) {
+                          dayanPitchTuner.stop();
+                          setAutoMatchingTabla(false);
+                          return;
+                        }
                         setAutoMatchingTabla(true);
-                        void dayanPitchTuner.startAutoMatchAppToTabla(
-                          state.pitch,
-                          state.fineTuneCents,
-                          (matched) => {
-                            setAutoMatchingTabla(false);
+                        void dayanPitchTuner
+                          .startAutoMatchAppToTabla(
+                            state.pitch,
+                            state.fineTuneCents,
+                            (matched) => {
+                              setAutoMatchingTabla(false);
+                              dayanPitchTuner.stop();
+                              onSetPitch(matched.pitch, matched.fineTuneCents);
+                              const sign = matched.fineTuneCents >= 0 ? '+' : '';
+                              onNotify?.(
+                                `✓ Matched Tabla: Sa = ${matched.pitch} (${sign}${matched.fineTuneCents}c)`
+                              );
+                            }
+                          )
+                          .catch(() => {
                             dayanPitchTuner.stop();
-                            onSetPitch(matched.pitch, matched.fineTuneCents);
-                            const sign = matched.fineTuneCents >= 0 ? '+' : '';
-                            onNotify?.(
-                              `✓ Matched Tabla: Sa = ${matched.pitch} (${sign}${matched.fineTuneCents}c)`
-                            );
-                          }
-                        );
+                            setAutoMatchingTabla(false);
+                            onNotify?.('Microphone access denied for Match My Tabla.');
+                          });
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold"
                       style={{

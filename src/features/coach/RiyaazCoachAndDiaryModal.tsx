@@ -70,17 +70,23 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
   });
 
   useEffect(() => {
-    const unsub = riyaazMicCoach.subscribe(setMicStats);
-    return () => {
-      unsub();
-      riyaazMicCoach.stopAll();
-    };
+    return riyaazMicCoach.subscribe(setMicStats);
   }, []);
 
-  const logs = useLiveQuery(
-    () => db.riyaazLogs.orderBy('createdAt').reverse().limit(50).toArray(),
+  useEffect(() => {
+    if (tab !== 'mic') {
+      riyaazMicCoach.stopAll();
+    }
+    return () => {
+      riyaazMicCoach.stopAll();
+    };
+  }, [tab]);
+
+  const allLogs = useLiveQuery(
+    () => db.riyaazLogs.orderBy('createdAt').reverse().toArray(),
     []
   );
+  const logs = allLogs?.slice(0, 50);
   const takes = useLiveQuery(
     () => db.practiceTakes.orderBy('createdAt').reverse().toArray(),
     []
@@ -88,11 +94,11 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
   const customStrokes = useLiveQuery(() => db.customStrokes.toArray(), []);
 
   const totalMinutes = Math.round(
-    (logs?.reduce((acc, l) => acc + l.durationSec, 0) ?? 0) / 60
+    (allLogs?.reduce((acc, l) => acc + l.durationSec, 0) ?? 0) / 60
   );
-  const totalAvartans = logs?.reduce((acc, l) => acc + l.avartansPlayed, 0) ?? 0;
-  const streakDays = computeStreakDays(logs ?? []);
-  const peakBpm = logs?.reduce((mx, l) => Math.max(mx, l.maxBpm), 0) ?? 0;
+  const totalAvartans = allLogs?.reduce((acc, l) => acc + l.avartansPlayed, 0) ?? 0;
+  const streakDays = computeStreakDays(allLogs ?? []);
+  const peakBpm = allLogs?.reduce((mx, l) => Math.max(mx, l.maxBpm), 0) ?? 0;
 
   const playSavedTake = (blob: Blob) => {
     const url = URL.createObjectURL(blob);
@@ -504,11 +510,20 @@ export const RiyaazCoachAndDiaryModal: React.FC<RiyaazCoachAndDiaryModalProps> =
                         type="button"
                         onClick={() => {
                           const url = URL.createObjectURL(tk.audioBlob);
+                          const ext = tk.audioBlob.type.includes('mp4')
+                            ? 'm4a'
+                            : tk.audioBlob.type.includes('ogg')
+                              ? 'ogg'
+                              : 'webm';
+                          const safeTitle = tk.title
+                            .trim()
+                            .replace(/[\\/:*?"<>|]+/g, '-')
+                            .replace(/\s+/g, '-');
                           const a = document.createElement('a');
                           a.href = url;
-                          a.download = `${tk.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${tk.bpm}bpm.webm`;
+                          a.download = `${safeTitle || 'riyaaz-take'}-${tk.bpm}bpm.${ext}`;
                           a.click();
-                          URL.revokeObjectURL(url);
+                          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
                         }}
                         className="p-1.5 rounded-lg"
                         style={{

@@ -382,6 +382,13 @@ export const App: React.FC = () => {
     [role, handleSelectRole, applyRoutineStep, script, showToast]
   );
 
+  const handlePlaySwaraRef = useCallback(
+    (tok: string, dur?: number, oct?: -1 | 0 | 1) => {
+      riyaazEngine.playReferenceSwara(tok, dur, oct);
+    },
+    []
+  );
+
   const handleStopRoutine = useCallback(
     (completed = false) => {
       if (activeRoutine) {
@@ -391,7 +398,8 @@ export const App: React.FC = () => {
             if (idx < activeRoutine.stepIdx) return acc + s.durationSec;
             return acc + Math.max(0, s.durationSec - activeRoutine.secLeft);
           }, 0);
-        if (practicedSec >= 15) {
+        // Avoid double-logging when riyaazEngine.stop() already logs active playback >= 6s
+        if (practicedSec >= 15 && !riyaazEngine.getPlaybackStateSnapshot().isPlaying) {
           void compositionRepo.logRiyaazSession({
             taalId: selectedTaal.id,
             compositionTitle: activeRoutine.routine.names[script],
@@ -415,17 +423,17 @@ export const App: React.FC = () => {
     const id = window.setInterval(() => {
       setActiveRoutine((cur) => {
         if (!cur) return null;
-        if (cur.secLeft > 1) {
+        if (cur.secLeft > 0) {
           return { ...cur, secLeft: cur.secLeft - 1 };
         }
         return cur;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [Boolean(activeRoutine)]);
+  }, [activeRoutine?.routine.id, activeRoutine?.stepIdx]);
 
   useEffect(() => {
-    if (!activeRoutine || activeRoutine.secLeft > 1) return;
+    if (!activeRoutine || activeRoutine.secLeft > 0) return;
     const nextIdx = activeRoutine.stepIdx + 1;
     if (nextIdx < activeRoutine.routine.steps.length) {
       applyRoutineStep(activeRoutine.routine, nextIdx);
@@ -493,6 +501,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (workspace === 'bandish_studio') {
       riyaazEngine.setLayaLock(null);
+    } else {
+      riyaazEngine.setSectionSpeedScale(1);
     }
   }, [workspace]);
 
@@ -607,8 +617,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(targetEl?.isContentEditable);
+      const isInteractive = tag === 'BUTTON' || tag === 'A';
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isTyping) {
         e.preventDefault();
@@ -633,11 +649,12 @@ export const App: React.FC = () => {
         e.key.toLowerCase() === 'f' &&
         !isTyping &&
         !e.metaKey &&
-        !e.ctrlKey
+        !e.ctrlKey &&
+        !e.altKey
       ) {
         e.preventDefault();
         setStageModeOpen((v) => !v);
-      } else if (e.code === 'Space' && !isTyping) {
+      } else if (e.code === 'Space' && !isTyping && !isInteractive) {
         e.preventDefault();
         riyaazEngine.togglePlay();
       }
@@ -1313,9 +1330,7 @@ export const App: React.FC = () => {
               riyaazEngine.setConcertRefHz(hz);
               showToast(`Concert Tuning: A4 = ${hz} Hz`);
             }}
-            onPlaySwaraRef={(tok, dur, oct) =>
-              riyaazEngine.playReferenceSwara(tok, dur, oct)
-            }
+            onPlaySwaraRef={handlePlaySwaraRef}
             onOpenDailyRoutines={() => setGuideModalTab('routines')}
           />
         )}
@@ -1502,6 +1517,7 @@ export const App: React.FC = () => {
             bpm={playbackState.bpm}
             pitch={playbackState.pitch}
             fineTuneCents={playbackState.fineTuneCents}
+            concertRefHz={playbackState.concertRefHz}
             tanpuraOn={playbackState.tanpuraOn}
             onSetPitch={(p, cents) => riyaazEngine.setPitch(p, cents)}
             onSetFineTuneCents={(c) => riyaazEngine.setFineTuneCents(c)}

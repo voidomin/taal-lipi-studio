@@ -25,6 +25,7 @@ interface TihaiCalculatorViewProps {
   initialTaalId: string;
   script: ScriptCode;
   hasActiveComposition: boolean;
+  activeCompositionTaalId?: string;
   onAuditionCells: (cells: string[][], taal: TaalDefinition) => void;
   onInsertIntoComposition: (section: CompositionSection) => void;
 }
@@ -33,6 +34,7 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
   initialTaalId,
   script,
   hasActiveComposition,
+  activeCompositionTaalId,
   onAuditionCells,
   onInsertIntoComposition,
 }) => {
@@ -527,6 +529,14 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
                   {hasActiveComposition && (
                     <button
                       type="button"
+                      disabled={Boolean(
+                        activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                      )}
+                      title={
+                        activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                          ? `Switch Taal to ${activeCompositionTaalId} to attach this Tihai`
+                          : undefined
+                      }
                       onClick={() =>
                         onInsertIntoComposition({
                           id: `sec-tihai-${Date.now()}`,
@@ -536,11 +546,15 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
                           cells: simplePreview.cells,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45 disabled:cursor-not-allowed"
                       style={{ backgroundColor: 'var(--accent-sam)' }}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{t.attachToCurrentKayda}</span>
+                      <span>
+                        {activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                          ? `Taal mismatch (${taal.matras}m)`
+                          : t.attachToCurrentKayda}
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -602,6 +616,14 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
                   {hasActiveComposition && (
                     <button
                       type="button"
+                      disabled={Boolean(
+                        activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                      )}
+                      title={
+                        activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                          ? `Switch Taal to ${activeCompositionTaalId} to attach this Chakradar`
+                          : undefined
+                      }
                       onClick={() =>
                         onInsertIntoComposition({
                           id: `sec-chakra-${Date.now()}`,
@@ -611,11 +633,15 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
                           cells: chakraPreviewCells,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45 disabled:cursor-not-allowed"
                       style={{ backgroundColor: 'var(--accent-sam)' }}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{t.attachToCurrentKayda}</span>
+                      <span>
+                        {activeCompositionTaalId && activeCompositionTaalId !== taal.id
+                          ? `Taal mismatch (${taal.matras}m)`
+                          : t.attachToCurrentKayda}
+                      </span>
                     </button>
                   )}
                 </div>

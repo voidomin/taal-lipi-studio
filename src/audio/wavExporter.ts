@@ -76,16 +76,19 @@ export async function renderStudioAudioToWav(
   opts: WavRenderOptions
 ): Promise<{ blob: Blob; filename: string }> {
   const liveCtx = riyaazEngine.getAudioContext();
-  const { realBank, lehra, padhant, swarmandal } = riyaazEngine.getEngineModules();
+  const { realBank, lehra: liveLehra, padhant, swarmandal } = riyaazEngine.getEngineModules();
 
   await Promise.all([
     realBank.preloadAll(liveCtx),
-    lehra.preloadAll(liveCtx),
+    liveLehra.preloadAll(liveCtx),
     padhant.preloadAll(liveCtx),
   ]);
+  const lehra = liveLehra.createOfflineClone();
 
   const { taal, state } = opts;
-  const matraDur = 60 / state.bpm;
+  const effectiveSpeedScale =
+    opts.kind === 'bandish_solo' ? state.sectionSpeedScale : 1;
+  const matraDur = 60 / Math.max(12, Math.min(420, state.bpm * effectiveSpeedScale));
   const matraMap = getTaalMatraMap(taal);
 
   // Build flat sequence of cells to render
@@ -129,7 +132,7 @@ export async function renderStudioAudioToWav(
     opts.kind === 'bandish_solo' || (opts.endingCells && opts.endingCells.length > 0)
       ? 1.6
       : 0.25;
-  const totalSec = cellsToRender.length * matraDur + tailSec;
+  const totalSec = Math.min(180, cellsToRender.length * matraDur + tailSec);
   const sr = 44100;
   const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sr), sr);
 

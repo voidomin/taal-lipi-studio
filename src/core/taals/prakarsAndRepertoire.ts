@@ -1896,9 +1896,10 @@ export const THEKA_ENDINGS: ThekaEnding[] = [
       ['avagraha'],
       ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'], ['avagraha'],
       ['avagraha'],
-      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'],
-      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha'],
-    ].slice(0, 17),
+      ['dhati', 'dhage'], ['nadha', 'tirakita'], ['dha', 'avagraha'], ['avagraha'],
+      ['avagraha'],
+      ['avagraha'], ['dha'],
+    ],
   },
   {
     id: 'end-teentaal-soft-cadence-5',
@@ -2413,7 +2414,7 @@ export const COMPOSED_TIHAIS: ComposedTihaiPreset[] = [
       kn: '೯ನೇ ಮಾತ್ರೆಯ (ಖಾಲಿ) ಇಂದ ಪ್ರಾರಂಭವಾಗಿ ಸಮ್ ಮೇಲೆ ಮುಕ್ತಾಯವಾಗುವ ಆಕರ್ಷಕ ತಿಹಾಯಿ.',
       hi: 'मात्रा ९ (खाली) से उठकर सम पर आने वाली आकर्षक तिहाई।',
     },
-    startMatra: 9,
+    startMatra: 1,
     layaMultiplier: 2,
     cells: [
       ['avagraha'], ['avagraha'], ['avagraha'], ['avagraha'],

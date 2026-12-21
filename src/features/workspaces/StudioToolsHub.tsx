@@ -31,6 +31,7 @@ interface StudioToolsHubProps {
   bpm: number;
   pitch: PitchName;
   fineTuneCents: number;
+  concertRefHz: 440 | 432;
   tanpuraOn: boolean;
   onSetPitch: (pitch: PitchName, fineTuneCents?: number) => void;
   onSetFineTuneCents: (cents: number) => void;
@@ -57,6 +58,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
   bpm,
   pitch,
   fineTuneCents,
+  concertRefHz,
   tanpuraOn,
   onSetPitch,
   onSetFineTuneCents,
@@ -167,6 +169,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
           initialTaalId={selectedTaal.id}
           script={script}
           hasActiveComposition={Boolean(activeComposition)}
+          activeCompositionTaalId={activeComposition?.taalId}
           onAuditionCells={(cells, taalObj) =>
             onAuditionCells(cells, taalObj, 'Calculated Tihai')
           }
@@ -182,6 +185,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
           script={script}
           pitch={pitch}
           fineTuneCents={fineTuneCents}
+          concertRefHz={concertRefHz}
           tanpuraOn={tanpuraOn}
           onSetPitch={onSetPitch}
           onSetFineTuneCents={onSetFineTuneCents}

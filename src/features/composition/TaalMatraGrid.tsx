@@ -71,6 +71,11 @@ export const TaalMatraGrid: React.FC<TaalMatraGridProps> = ({
   });
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const editHandledRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    setLoopAnchorBeat(null);
+  }, [taal.id, cells.length]);
 
   const t = UI_STRINGS[script];
   const matraMap = getTaalMatraMap(taal);
@@ -560,18 +565,27 @@ export const TaalMatraGrid: React.FC<TaalMatraGridProps> = ({
                                     )
                                   );
                                 }}
-                                onBlur={() => commitEdit(globalIdx, null)}
+                                onBlur={() => {
+                                  if (editHandledRef.current) {
+                                    editHandledRef.current = false;
+                                    return;
+                                  }
+                                  commitEdit(globalIdx, null);
+                                }}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
                                     e.preventDefault();
+                                    editHandledRef.current = true;
                                     commitEdit(globalIdx, globalIdx + 1);
                                   } else if (e.key === 'Tab') {
                                     e.preventDefault();
+                                    editHandledRef.current = true;
                                     commitEdit(
                                       globalIdx,
                                       e.shiftKey ? globalIdx - 1 : globalIdx + 1
                                     );
                                   } else if (e.key === 'Escape') {
+                                    editHandledRef.current = true;
                                     setEditingIdx(null);
                                   }
                                 }}

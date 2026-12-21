@@ -42,7 +42,12 @@ export const OcrImportView: React.FC<OcrImportViewProps> = ({
 
   const handleFileSelect = (file: File | undefined) => {
     if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMsg('Please select an image smaller than 15 MB.');
+      return;
+    }
     setImageFile(file);
+    setParsedResult(null);
     setErrorMsg(null);
     const url = URL.createObjectURL(file);
     setImagePreviewUrl((prev) => {

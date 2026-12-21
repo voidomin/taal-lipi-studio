@@ -52,6 +52,9 @@ export class RiyaazMicCoach {
   private recordStartedAt = 0;
 
   private pollTimerId: number | null = null;
+  private detectBuf = new Float32Array(256);
+  private startGen = 0;
+  private lastEmitMs = 0;
   private prevRms = 0;
   private lastHitTimeSec = 0;
   private recentAbsErrorsMs: number[] = [];
@@ -142,16 +145,26 @@ export class RiyaazMicCoach {
   }
 
   public async startListening(alsoRecordTake = false): Promise<void> {
+    if (this.state.isListening) {
+      if (alsoRecordTake) this.startTakeRecordingInternal();
+      return;
+    }
+    const gen = ++this.startGen;
     try {
       this.state.error = null;
       if (!this.stream) {
-        this.stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: false,
             noiseSuppression: false,
             autoGainControl: false,
           },
         });
+        if (gen !== this.startGen) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        this.stream = stream;
       }
 
       const ctx = riyaazEngine.getAudioContext();
@@ -251,7 +264,15 @@ export class RiyaazMicCoach {
     const stability = this.state.stabilityPct;
 
     await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      const safetyTimer = window.setTimeout(finish, 1500);
       rec.onstop = async () => {
+        window.clearTimeout(safetyTimer);
         const blob = new Blob(this.recordedChunks, {
           type: rec.mimeType || 'audio/webm',
         });
@@ -267,9 +288,15 @@ export class RiyaazMicCoach {
             createdAt: Date.now(),
           });
         }
-        resolve();
+        this.recordedChunks = [];
+        finish();
       };
-      rec.stop();
+      try {
+        rec.stop();
+      } catch {
+        window.clearTimeout(safetyTimer);
+        finish();
+      }
     });
 
     this.state.isRecordingTake = false;
@@ -279,7 +306,10 @@ export class RiyaazMicCoach {
 
   private pollDetect = () => {
     if (!this.state.isListening || !this.analyser) return;
-    const buf = new Float32Array(this.analyser.fftSize);
+    if (this.detectBuf.length !== this.analyser.fftSize) {
+      this.detectBuf = new Float32Array(this.analyser.fftSize);
+    }
+    const buf = this.detectBuf;
     this.analyser.getFloatTimeDomainData(buf);
 
     let sumSq = 0;
@@ -353,10 +383,15 @@ export class RiyaazMicCoach {
     }
 
     this.prevRms = rms * 0.72 + this.prevRms * 0.28;
-    this.emit();
+    const nowMs = performance.now();
+    if (nowMs - this.lastEmitMs >= 33) {
+      this.lastEmitMs = nowMs;
+      this.emit();
+    }
   };
 
   public stopAll() {
+    this.startGen += 1;
     this.state.isListening = false;
     this.state.isCalibrating = false;
     if (this.pollTimerId !== null) {
@@ -371,6 +406,9 @@ export class RiyaazMicCoach {
       }
       this.state.isRecordingTake = false;
     }
+    this.recorder = null;
+    this.recordedChunks = [];
+    this.analyser = null;
     if (this.appRecGain) {
       try {
         riyaazEngine.getMasterAudioOutputNode().disconnect(this.appRecGain);

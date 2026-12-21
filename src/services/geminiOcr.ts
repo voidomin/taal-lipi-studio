@@ -51,8 +51,8 @@ Examine this photo of handwritten tabla diary notes (typically in Kannada script
 Extract the tabla composition into strict JSON matching this exact schema:
 {
   "title": "Short descriptive title of the composition",
-  "type": "kayda" | "rela" | "tukda" | "chakradar" | "peshkar" | "tihai" | "uthan" | "theka",
-  "taalId": "teentaal" | "jhaptaal" | "ektaal" | "rupak" | "dadra" | "keherwa" | "dhamar",
+  "type": "kayda" | "rela" | "tukda" | "chakradar" | "peshkar" | "tihai" | "uthan" | "theka" | "paran" | "gat" | "laggi",
+  "taalId": "${TAALS.map((t) => t.id).join('" | "')}",
   "notes": "Any marginal notes, tempo, or gharana mentioned",
   "rawTranscriptKn": "Faithful line-by-line Kannada transcription of what is written on the page",
   "sections": [
@@ -73,13 +73,14 @@ Rules:
 3. Convert standard Kannada tabla bols (e.g. ಧಾ -> dha, ಧಿನ್ -> dhin, ನಾ -> na, ತಾ -> ta, ತಿನ್ -> tin, ತಿರಕಿಟ -> tirakita, ಧೇಟೇ -> dhete, ತೇಟೇ -> tete, ತಿಟ -> tita, ಗೆ -> ge, ಕೆ -> ke, ಕತ್ -> kat, ಗದಿಗನ -> gadigana, S or - -> avagraha) into clean English transliteration tokens, OR keep the Kannada syllable if unusual.
 4. Return ONLY valid JSON with no markdown fences.`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-    apiKey.trim()
-  )}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`;
 
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey.trim(),
+    },
     body: JSON.stringify({
       contents: [
         {
@@ -111,9 +112,12 @@ Rules:
 
   const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
   const parsed = JSON.parse(cleanedJson);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Gemini returned an unexpected format. Please try a clearer photo.');
+  }
 
   const validTypes: TablaCompositionType[] = [
-    'kayda', 'rela', 'tukda', 'chakradar', 'peshkar', 'tihai', 'uthan', 'theka',
+    'kayda', 'rela', 'tukda', 'chakradar', 'peshkar', 'tihai', 'uthan', 'theka', 'paran', 'gat', 'laggi',
   ];
   const safeType: TablaCompositionType = validTypes.includes(parsed.type) ? parsed.type : 'kayda';
   const safeTaalId = TAALS.some((t) => t.id === parsed.taalId) ? parsed.taalId : 'teentaal';

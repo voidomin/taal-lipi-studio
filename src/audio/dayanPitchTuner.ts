@@ -77,19 +77,30 @@ export class DayanPitchTuner {
     this.emit();
   }
 
+  private startGen = 0;
+
   public async start(pitch: PitchName, fineTuneCents = 0): Promise<void> {
     this.setTargetPitch(pitch, fineTuneCents);
     if (this.state.isListening) return;
+    const gen = ++this.startGen;
 
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
         },
       });
+      if (gen !== this.startGen) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
+      this.stream = stream;
       this.ctx = new AudioContext();
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
       const src = this.ctx.createMediaStreamSource(this.stream);
 
       const hp = this.ctx.createBiquadFilter();
@@ -141,6 +152,7 @@ export class DayanPitchTuner {
   }
 
   public stop() {
+    this.startGen += 1;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

@@ -107,8 +107,27 @@ body {
   .no-print {
     display: none !important;
   }
+  :root,
+  html,
+  html.dark,
+  .dark {
+    --bg-canvas: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-elevated: #f7f4ee !important;
+    --bg-subtle: #efebe3 !important;
+    --border-subtle: #d6cfc2 !important;
+    --border-strong: #b4a997 !important;
+    --text-primary: #1a1510 !important;
+    --text-secondary: #4a4035 !important;
+    --text-muted: #6b5f52 !important;
+  }
   body {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+  section,
+  article,
+  .rounded-2xl {
+    break-inside: avoid;
   }
 }

@@ -25,6 +25,7 @@ interface DayanTunerCardProps {
   script: ScriptCode;
   pitch: PitchName;
   fineTuneCents?: number;
+  concertRefHz?: 440 | 432;
   tanpuraOn: boolean;
   onSetPitch: (pitch: PitchName, fineTuneCents?: number) => void;
   onSetFineTuneCents?: (cents: number) => void;
@@ -150,6 +151,7 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
   script,
   pitch,
   fineTuneCents = 0,
+  concertRefHz = 440,
   tanpuraOn,
   onSetPitch,
   onSetFineTuneCents,
@@ -161,11 +163,13 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
   const scriptClass =
     script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
 
+  const effectiveCents = fineTuneCents + (concertRefHz === 432 ? -32 : 0);
+
   const [reading, setReading] = useState<DayanTunerReading>({
     isListening: false,
     isAutoMatchingApp: false,
     detectedHz: null,
-    targetSaHz: Number((getFineTunedPitchHz(pitch, fineTuneCents) * 2).toFixed(2)),
+    targetSaHz: Number((getFineTunedPitchHz(pitch, effectiveCents) * 2).toFixed(2)),
     centsOffset: null,
     inTune: false,
     clarity: 0,
@@ -174,8 +178,8 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
   });
 
   useEffect(() => {
-    dayanPitchTuner.setTargetPitch(pitch, fineTuneCents);
-  }, [pitch, fineTuneCents]);
+    dayanPitchTuner.setTargetPitch(pitch, effectiveCents);
+  }, [pitch, effectiveCents]);
 
   useEffect(() => {
     const unsub = dayanPitchTuner.subscribe(setReading);
@@ -192,7 +196,7 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
     }
     const { realBank } = riyaazEngine.getEngineModules();
     void realBank.preloadAll(ctx).then(() => {
-      const picked = realBank.selectStrokeSample('na', pitch, fineTuneCents);
+      const picked = realBank.selectStrokeSample('na', pitch, effectiveCents);
       if (!picked) return;
       const src = ctx.createBufferSource();
       src.buffer = picked.buffer;
@@ -373,7 +377,7 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
           {!reading.isListening ? (
             <button
               type="button"
-              onClick={() => void dayanPitchTuner.start(pitch, fineTuneCents)}
+              onClick={() => void dayanPitchTuner.start(pitch, effectiveCents)}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white ${scriptClass}`}
               style={{ backgroundColor: 'var(--accent-sam)' }}
             >

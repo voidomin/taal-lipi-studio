@@ -220,6 +220,14 @@ export class LehraSynth {
   private lastPlayedFreqHz: number | null = null;
   private lastNoteEndTime = -10;
 
+  /** Creates an isolated clone sharing decoded sample buffers for OfflineAudioContext rendering. */
+  public createOfflineClone(): LehraSynth {
+    const clone = new LehraSynth();
+    clone.zones = this.zones;
+    clone.preloadPromise = this.preloadPromise;
+    return clone;
+  }
+
   public async preloadAll(ctx: AudioContext): Promise<void> {
     if (this.preloadPromise) return this.preloadPromise;
 
@@ -841,6 +849,8 @@ export class LehraSynth {
     if (timbre === 'sitar') {
       const pickedSitar = this.pickNearestZone('sitar', freq);
       if (pickedSitar) {
+        const savedBaj = this.activeSitarBajGain;
+        this.activeSitarBajGain = null;
         this.scheduleConcertSitarSampleVoice(
           ctx,
           destination,
@@ -854,6 +864,7 @@ export class LehraSynth {
           false,
           false
         );
+        this.activeSitarBajGain = savedBaj;
       } else {
         this.scheduleWarmFallbackNote(
           ctx,
