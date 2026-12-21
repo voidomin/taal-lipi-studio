@@ -32,7 +32,7 @@ interface SampleZoneSpec {
   naturalHz: number;
 }
 
-interface CalibratedSampleZone {
+export interface CalibratedSampleZone {
   buffer: AudioBuffer;
   naturalHz: number;
   attackOffsetSec: number; // Zero-crossing offset where reed/bow/breath speaks immediately!
@@ -42,8 +42,10 @@ interface CalibratedSampleZone {
   normGain: number;        // Equalizes register loudness across C3..E5 to ±0.1 dB!
 }
 
+type SampledLehraBank = 'harmonium' | 'sarangi' | 'bansuri' | 'sitar' | 'harp';
+
 const INSTRUMENT_SAMPLE_SPECS: Record<
-  'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
+  SampledLehraBank,
   SampleZoneSpec[]
 > = {
   // YIN pitch-calibrated Harmonium zones (source tuned ~A=442 Hz)
@@ -74,18 +76,37 @@ const INSTRUMENT_SAMPLE_SPECS: Record<
     { url: '/samples/lehra/flute/C5.mp3', naturalHz: 523.25 },
     { url: '/samples/lehra/flute/E5.mp3', naturalHz: 659.25 },
   ],
-  // Studio multi-sampled Indian Concert Sitar (CC0, Dr. Narayan Bhagawan Raikar), YIN pitch-calibrated
+  // Studio multi-sampled Indian Concert Sitar (16 zones, CC0, Dr. Narayan Bhagawan Raikar), YIN pitch-calibrated
   sitar: [
     { url: '/samples/lehra/sitar/C3.mp3', naturalHz: 131.5 },
+    { url: '/samples/lehra/sitar/D3.mp3', naturalHz: 147.88 },
     { url: '/samples/lehra/sitar/E3.mp3', naturalHz: 166.33 },
+    { url: '/samples/lehra/sitar/F3.mp3', naturalHz: 175.39 },
     { url: '/samples/lehra/sitar/G3.mp3', naturalHz: 198.1 },
     { url: '/samples/lehra/sitar/A3.mp3', naturalHz: 219.5 },
     { url: '/samples/lehra/sitar/C4.mp3', naturalHz: 262.58 },
+    { url: '/samples/lehra/sitar/D4.mp3', naturalHz: 296.71 },
     { url: '/samples/lehra/sitar/E4.mp3', naturalHz: 329.02 },
+    { url: '/samples/lehra/sitar/F4.mp3', naturalHz: 349.84 },
     { url: '/samples/lehra/sitar/G4.mp3', naturalHz: 394.38 },
     { url: '/samples/lehra/sitar/A4.mp3', naturalHz: 437.04 },
     { url: '/samples/lehra/sitar/C5.mp3', naturalHz: 526.04 },
+    { url: '/samples/lehra/sitar/D5.mp3', naturalHz: 599.91 },
     { url: '/samples/lehra/sitar/E5.mp3', naturalHz: 664.03 },
+    { url: '/samples/lehra/sitar/F5.mp3', naturalHz: 696.78 },
+  ],
+  // Real recorded Concert Harp multi-samples (CC-BY 3.0) powering both Swarmandal & Kashmiri Santoor
+  harp: [
+    { url: '/samples/lehra/harp/C3.mp3', naturalHz: 130.28 },
+    { url: '/samples/lehra/harp/E3.mp3', naturalHz: 164.48 },
+    { url: '/samples/lehra/harp/G3.mp3', naturalHz: 196.35 },
+    { url: '/samples/lehra/harp/B3.mp3', naturalHz: 247.02 },
+    { url: '/samples/lehra/harp/D4.mp3', naturalHz: 292.36 },
+    { url: '/samples/lehra/harp/F4.mp3', naturalHz: 350.85 },
+    { url: '/samples/lehra/harp/A4.mp3', naturalHz: 435.74 },
+    { url: '/samples/lehra/harp/C5.mp3', naturalHz: 517.28 },
+    { url: '/samples/lehra/harp/E5.mp3', naturalHz: 661.31 },
+    { url: '/samples/lehra/harp/G5.mp3', naturalHz: 794.24 },
   ],
 };
 
@@ -205,21 +226,25 @@ function calibrateSampleZone(
  *   and gentle delayed vibrato on sustained Sam/Vadi notes!
  */
 export class LehraSynth {
-  private zones: Record<
-    'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
-    CalibratedSampleZone[]
-  > = {
+  private zones: Record<SampledLehraBank, CalibratedSampleZone[]> = {
     harmonium: [],
     sarangi: [],
     bansuri: [],
     sitar: [],
+    harp: [],
   };
   private preloadPromise: Promise<void> | null = null;
   private santoorCache = new Map<string, AudioBuffer>();
+  private malletNoiseBuf: AudioBuffer | null = null;
   private activeSources = new Set<AudioScheduledSourceNode>();
   private activeSitarBajGain: GainNode | null = null;
   private lastPlayedFreqHz: number | null = null;
   private lastNoteEndTime = -10;
+
+  /** Returns decoded Concert Harp zones so Swarmandal can share them with zero duplicate RAM. */
+  public getHarpZones(): CalibratedSampleZone[] {
+    return this.zones.harp;
+  }
 
   /** Creates an isolated clone sharing decoded sample buffers for OfflineAudioContext rendering. */
   public createOfflineClone(): LehraSynth {
@@ -233,17 +258,18 @@ export class LehraSynth {
     if (this.preloadPromise) return this.preloadPromise;
 
     this.preloadPromise = (async () => {
-      const instruments: Array<'harmonium' | 'sarangi' | 'bansuri' | 'sitar'> = [
+      const instruments: SampledLehraBank[] = [
         'harmonium',
         'sarangi',
         'bansuri',
         'sitar',
+        'harp',
       ];
 
       await Promise.all(
         instruments.map(async (inst) => {
           const specs = INSTRUMENT_SAMPLE_SPECS[inst];
-          const isPlucked = inst === 'sitar';
+          const isPlucked = inst === 'sitar' || inst === 'harp';
           const loaded: CalibratedSampleZone[] = [];
           await Promise.all(
             specs.map(async (spec) => {
@@ -283,7 +309,7 @@ export class LehraSynth {
   }
 
   private pickNearestZone(
-    inst: 'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
+    inst: SampledLehraBank,
     targetHz: number
   ): {
     zone: CalibratedSampleZone;
@@ -444,6 +470,46 @@ export class LehraSynth {
     this.activeSources.add(src);
     src.onended = () => this.activeSources.delete(src);
 
+    // Subtle sympathetic *Tarab* resonance bed for sustained / Vilambit notes (keeps 14–40 BPM alive!)
+    if (durationSec >= 0.65) {
+      const tarabTargetHz = Math.min(1050, targetFreqHz * 2);
+      const tarabPicked = this.pickNearestZone('sitar', tarabTargetHz);
+      if (tarabPicked) {
+        const tStart = startTime + 0.035;
+        const tDur = Math.min(
+          Math.max(0.6, durationSec * 0.92),
+          tarabPicked.zone.buffer.duration / Math.max(0.5, tarabPicked.playbackRate) - 0.05
+        );
+        const tStop = tStart + tDur;
+        const tSrc = ctx.createBufferSource();
+        tSrc.buffer = tarabPicked.zone.buffer;
+        tSrc.loop = false;
+        tSrc.detune.setValueAtTime(tarabPicked.detuneCents + 1.8, tStart);
+
+        const tBp = ctx.createBiquadFilter();
+        tBp.type = 'bandpass';
+        tBp.frequency.setValueAtTime(Math.min(3400, tarabTargetHz * 1.5), tStart);
+        tBp.Q.setValueAtTime(1.6, tStart);
+
+        const tGain = ctx.createGain();
+        const tPeak = Math.min(
+          0.16,
+          level * (durationSec >= 1.6 ? 0.14 : 0.075) * tarabPicked.zone.normGain
+        );
+        tGain.gain.setValueAtTime(0.0003, tStart);
+        tGain.gain.linearRampToValueAtTime(tPeak, tStart + Math.min(0.28, tDur * 0.35));
+        tGain.gain.exponentialRampToValueAtTime(0.0003, tStop);
+
+        tSrc.connect(tBp);
+        tBp.connect(tGain);
+        tGain.connect(destination);
+        tSrc.start(tStart, tarabPicked.zone.steadyOffsetSec);
+        tSrc.stop(tStop + 0.015);
+        this.activeSources.add(tSrc);
+        tSrc.onended = () => this.activeSources.delete(tSrc);
+      }
+    }
+
     // Subtle real-sampled tonic Sa Jodi + high-Sa' Chikari drone resonance on Sam (Beat 1)
     if (isSamAttack) {
       const chikariTargetHz = Math.min(1050, baseSaHz * 2);
@@ -472,6 +538,21 @@ export class LehraSynth {
     }
   }
 
+  private ensureMalletNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.malletNoiseBuf && this.malletNoiseBuf.sampleRate === ctx.sampleRate) {
+      return this.malletNoiseBuf;
+    }
+    const len = Math.max(128, Math.floor(ctx.sampleRate * 0.018));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / ctx.sampleRate;
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 360);
+    }
+    this.malletNoiseBuf = buf;
+    return buf;
+  }
+
   private scheduleSantoorVoice(
     ctx: AudioContext,
     destination: AudioNode,
@@ -480,16 +561,78 @@ export class LehraSynth {
     volume: number,
     samBoost: number
   ) {
-    const src = ctx.createBufferSource();
-    src.buffer = this.getSantoorBuffer(ctx, freq);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0005, startTime);
-    g.gain.linearRampToValueAtTime(volume * 0.42 * samBoost, startTime + 0.004);
-    src.connect(g);
-    g.connect(destination);
-    src.start(startTime);
-    this.activeSources.add(src);
-    src.onended = () => this.activeSources.delete(src);
+    const picked = this.pickNearestZone('harp', freq);
+    if (!picked) {
+      // Graceful procedural fallback when samples are not yet decoded
+      const src = ctx.createBufferSource();
+      src.buffer = this.getSantoorBuffer(ctx, freq);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0005, startTime);
+      g.gain.linearRampToValueAtTime(volume * 0.42 * samBoost, startTime + 0.004);
+      src.connect(g);
+      g.connect(destination);
+      src.start(startTime);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
+      return;
+    }
+
+    const { zone, detuneCents } = picked;
+    const peak = Math.min(0.92, volume * 0.56 * samBoost * zone.normGain);
+
+    // Bright Kashmiri Santoor metallic-wire resonance EQ over real multi-sampled Harp strings
+    const shimmer = ctx.createBiquadFilter();
+    shimmer.type = 'highshelf';
+    shimmer.frequency.setValueAtTime(2400, startTime);
+    shimmer.gain.setValueAtTime(4.2, startTime);
+    shimmer.connect(destination);
+
+    // Course 1: Primary struck string
+    const src1 = ctx.createBufferSource();
+    src1.buffer = zone.buffer;
+    src1.detune.setValueAtTime(detuneCents, startTime);
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.0005, startTime);
+    g1.gain.linearRampToValueAtTime(peak, startTime + 0.0025);
+    g1.gain.exponentialRampToValueAtTime(0.0005, startTime + 1.85);
+    src1.connect(g1);
+    g1.connect(shimmer);
+    src1.start(startTime, 0);
+    src1.stop(startTime + 1.88);
+    this.activeSources.add(src1);
+    src1.onended = () => this.activeSources.delete(src1);
+
+    // Course 2: Coupled Kashmiri Santoor double-string (+2.6c shimmer + 14ms kalam bounce)
+    const bounceTime = startTime + 0.014;
+    const src2 = ctx.createBufferSource();
+    src2.buffer = zone.buffer;
+    src2.detune.setValueAtTime(detuneCents + 2.6, bounceTime);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0005, bounceTime);
+    g2.gain.linearRampToValueAtTime(peak * 0.42, bounceTime + 0.003);
+    g2.gain.exponentialRampToValueAtTime(0.0005, bounceTime + 1.45);
+    src2.connect(g2);
+    g2.connect(shimmer);
+    src2.start(bounceTime, 0);
+    src2.stop(bounceTime + 1.48);
+    this.activeSources.add(src2);
+    src2.onended = () => this.activeSources.delete(src2);
+
+    // Crisp walnut-wood *mezrab* mallet transient
+    const mSrc = ctx.createBufferSource();
+    mSrc.buffer = this.ensureMalletNoiseBuffer(ctx);
+    const mBp = ctx.createBiquadFilter();
+    mBp.type = 'bandpass';
+    mBp.frequency.setValueAtTime(Math.min(5200, Math.max(1800, freq * 4.5)), startTime);
+    mBp.Q.setValueAtTime(2.2, startTime);
+    const mGain = ctx.createGain();
+    mGain.gain.setValueAtTime(peak * 0.24, startTime);
+    mSrc.connect(mBp);
+    mBp.connect(mGain);
+    mGain.connect(destination);
+    mSrc.start(startTime);
+    this.activeSources.add(mSrc);
+    mSrc.onended = () => this.activeSources.delete(mSrc);
   }
 
   public scheduleMatraNote(
@@ -722,7 +865,41 @@ export class LehraSynth {
       startTime + Math.max(attackSec + 0.006, durationSec - 0.012)
     );
     env.gain.linearRampToValueAtTime(0.0005, stopTime);
-    env.connect(destination);
+
+    // Acoustic timbre shaping for authentic Indian bamboo Bansuri & vocal-formant Sarangi!
+    if (timbre === 'bansuri') {
+      const bambooBody = ctx.createBiquadFilter();
+      bambooBody.type = 'peaking';
+      bambooBody.frequency.setValueAtTime(680, startTime);
+      bambooBody.Q.setValueAtTime(1.1, startTime);
+      bambooBody.gain.setValueAtTime(2.4, startTime);
+
+      const silverTame = ctx.createBiquadFilter();
+      silverTame.type = 'highshelf';
+      silverTame.frequency.setValueAtTime(3800, startTime);
+      silverTame.gain.setValueAtTime(-3.2, startTime);
+
+      env.connect(bambooBody);
+      bambooBody.connect(silverTame);
+      silverTame.connect(destination);
+    } else if (timbre === 'sarangi') {
+      const nasalFormant = ctx.createBiquadFilter();
+      nasalFormant.type = 'peaking';
+      nasalFormant.frequency.setValueAtTime(1180, startTime);
+      nasalFormant.Q.setValueAtTime(1.8, startTime);
+      nasalFormant.gain.setValueAtTime(2.8, startTime);
+
+      const rosinSmooth = ctx.createBiquadFilter();
+      rosinSmooth.type = 'highshelf';
+      rosinSmooth.frequency.setValueAtTime(4800, startTime);
+      rosinSmooth.gain.setValueAtTime(-2.2, startTime);
+
+      env.connect(nasalFormant);
+      nasalFormant.connect(rosinSmooth);
+      rosinSmooth.connect(destination);
+    } else {
+      env.connect(destination);
+    }
 
     // Compute subtle gayaki meend (pitch glide) for Sarangi & Bansuri when moving stepwise!
     let glideFromCents: number | null = null;

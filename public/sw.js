@@ -1,6 +1,6 @@
 const CACHE_VERSION = 'taal-lipi-v9-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v2';
+const AUDIO_CACHE = 'taal-lipi-audio-v3';
 
 const APP_SHELL_URLS = [
   '/',
@@ -83,15 +83,32 @@ const CORE_AUDIO_URLS = [
   '/samples/lehra/violin/C5.mp3',
   '/samples/lehra/violin/E5.mp3',
   '/samples/lehra/sitar/C3.mp3',
+  '/samples/lehra/sitar/D3.mp3',
   '/samples/lehra/sitar/E3.mp3',
+  '/samples/lehra/sitar/F3.mp3',
   '/samples/lehra/sitar/G3.mp3',
   '/samples/lehra/sitar/A3.mp3',
   '/samples/lehra/sitar/C4.mp3',
+  '/samples/lehra/sitar/D4.mp3',
   '/samples/lehra/sitar/E4.mp3',
+  '/samples/lehra/sitar/F4.mp3',
   '/samples/lehra/sitar/G4.mp3',
   '/samples/lehra/sitar/A4.mp3',
   '/samples/lehra/sitar/C5.mp3',
+  '/samples/lehra/sitar/D5.mp3',
   '/samples/lehra/sitar/E5.mp3',
+  '/samples/lehra/sitar/F5.mp3',
+  // Concert Harp (Swarmandal & Kashmiri Santoor)
+  '/samples/lehra/harp/C3.mp3',
+  '/samples/lehra/harp/E3.mp3',
+  '/samples/lehra/harp/G3.mp3',
+  '/samples/lehra/harp/B3.mp3',
+  '/samples/lehra/harp/D4.mp3',
+  '/samples/lehra/harp/F4.mp3',
+  '/samples/lehra/harp/A4.mp3',
+  '/samples/lehra/harp/C5.mp3',
+  '/samples/lehra/harp/E5.mp3',
+  '/samples/lehra/harp/G5.mp3',
   // Spoken Padhant Syllables & Count-In (Female + Male)
   '/samples/padhant/count_1.wav',
   '/samples/padhant/count_2.wav',

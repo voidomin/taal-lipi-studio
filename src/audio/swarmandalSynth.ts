@@ -4,22 +4,51 @@ import {
   LehraRagaId,
 } from '../core/lehras/lehraCompositions';
 import { AngMarker } from '../core/taals/taals';
+import { CalibratedSampleZone } from './lehraEngine';
 import { getFineTunedPitchHz, PitchName } from './tanpuraDrone';
 
 export type SwarmandalMode = 'off' | 'every_sam' | 'every_2' | 'every_4';
 
 /**
  * iShala-Inspired Raga Swarmandal (Sympathetic Harp Zither) & Bronze Manjeera Engine:
- * - Swarmandal plucks pure Just Intonation plucked zither strings tuned to the active
- *   Raga's exact Aroha scale (`LEHRA_RAGA_LIST[raga].swarmandalScale`) with stereo sweep.
+ * - Swarmandal plucks real multi-sampled Concert Harp strings tuned in pure Just Intonation
+ *   to the active Raga's exact Aroha scale (`LEHRA_RAGA_LIST[raga].swarmandalScale`) with
+ *   a graceful stereo sweep (gracefully falling back to Karplus-Strong if samples aren't loaded).
  * - Manjeera renders authentic bell-bronze hand cymbals (open bell ring on Sam/Tali,
  *   crisp damped bronze touch on Khali).
  */
 export class SwarmandalAndManjeeraEngine {
   private stringCache = new Map<string, AudioBuffer>();
+  private harpZonesProvider: (() => CalibratedSampleZone[]) | null = null;
   private manjeeraOpenBuf: AudioBuffer | null = null;
   private manjeeraClosedBuf: AudioBuffer | null = null;
   private sweepToggle = 0;
+
+  /** Connects shared decoded Concert Harp buffers from LehraSynth (zero duplicate RAM). */
+  public setHarpZonesProvider(provider: () => CalibratedSampleZone[]) {
+    this.harpZonesProvider = provider;
+  }
+
+  private pickNearestHarpZone(targetHz: number): {
+    zone: CalibratedSampleZone;
+    detuneCents: number;
+  } | null {
+    const list = this.harpZonesProvider?.() ?? [];
+    if (list.length === 0) return null;
+    let best = list[0];
+    let bestAbs = Infinity;
+    for (const z of list) {
+      const c = Math.abs(1200 * Math.log2(targetHz / z.naturalHz));
+      if (c < bestAbs) {
+        bestAbs = c;
+        best = z;
+      }
+    }
+    return {
+      zone: best,
+      detuneCents: 1200 * Math.log2(targetHz / best.naturalHz),
+    };
+  }
 
   private getPluckedStringBuffer(ctx: AudioContext, freq: number): AudioBuffer {
     const key = `${Math.round(freq * 10)}_${ctx.sampleRate}`;
@@ -135,28 +164,41 @@ export class SwarmandalAndManjeeraEngine {
         ? [...ragaMeta.swarmandalScale]
         : [...ragaMeta.swarmandalScale].reverse();
 
-    const stepSec = 0.044; // Graceful 44ms finger harp glissando across Raga strings
+    const stepSec = 0.042; // Graceful 42ms finger harp glissando across Raga strings
     scale.forEach((swara, idx) => {
       const freq = baseSa * getSwaraJustRatio(swara);
       const t = startTime + idx * stepSec;
-      const buf = this.getPluckedStringBuffer(ctx, freq);
+      const picked = this.pickNearestHarpZone(freq);
 
       const src = ctx.createBufferSource();
-      src.buffer = buf;
-
       const pan = ctx.createStereoPanner();
       const frac = scale.length > 1 ? idx / (scale.length - 1) : 0.5;
-      pan.pan.value = -0.26 + frac * 0.52;
+      pan.pan.value = -0.28 + frac * 0.56;
 
       const g = ctx.createGain();
       // Accent the final landing string (Taar Sa or Madhya Sa) gently
       const stringAccent = idx === scale.length - 1 ? 1.15 : 0.88;
-      g.gain.setValueAtTime(Math.min(0.9, volume * 0.55 * stringAccent), t);
 
-      src.connect(g);
-      g.connect(pan);
-      pan.connect(destination);
-      src.start(t);
+      if (picked) {
+        src.buffer = picked.zone.buffer;
+        src.detune.setValueAtTime(picked.detuneCents, t);
+        const peak = Math.min(0.88, volume * 0.52 * stringAccent * picked.zone.normGain);
+        g.gain.setValueAtTime(0.0004, t);
+        g.gain.linearRampToValueAtTime(peak, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + 2.45);
+        src.connect(g);
+        g.connect(pan);
+        pan.connect(destination);
+        src.start(t, 0);
+        src.stop(t + 2.48);
+      } else {
+        src.buffer = this.getPluckedStringBuffer(ctx, freq);
+        g.gain.setValueAtTime(Math.min(0.9, volume * 0.55 * stringAccent), t);
+        src.connect(g);
+        g.connect(pan);
+        pan.connect(destination);
+        src.start(t);
+      }
     });
   }
 

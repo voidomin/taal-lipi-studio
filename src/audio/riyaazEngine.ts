@@ -148,6 +148,9 @@ export class RiyaazAudioEngine {
   private lehraBus: GainNode | null = null;
   private padhantBus: GainNode | null = null;
   private tanpuraPanner: StereoPannerNode | null = null;
+  private profileLowShelf: BiquadFilterNode | null = null;
+  private profileMidNotch: BiquadFilterNode | null = null;
+  private profileHighShelf: BiquadFilterNode | null = null;
 
   private realBank = new RealTablaSampleBank();
   private fallbackBank = new AcousticTablaBank();
@@ -159,6 +162,8 @@ export class RiyaazAudioEngine {
   private activeOpenDayanGain: GainNode | null = null;
   private activeOpenBayanGain: GainNode | null = null;
   private lastBayanOpenTime = -10; // For phrase-aware Bayan meend inflection!
+  private lastClosedStrokeTime = -10; // For natural finger humanization on fast TiRaKiTa/Rela rolls!
+  private closedRollCounter = 0;
   private lastActiveLehraTimbre: Exclude<LehraTimbre, 'off'> = 'harmonium';
 
   private schedulerTimer: number | null = null;
@@ -266,6 +271,7 @@ export class RiyaazAudioEngine {
 
   constructor() {
     this.restoreSavedPrefs();
+    this.swarmandal.setHarpZonesProvider(() => this.lehra.getHarpZones());
   }
 
   private restoreSavedPrefs() {
@@ -457,6 +463,31 @@ export class RiyaazAudioEngine {
       this.masterCompressor.connect(masterLimiter);
       masterLimiter.connect(this.ctx.destination);
 
+      // Dedicated Audio-Profile Mastering EQ stage so Acoustic Room / Dry Earphones (IEM) / Phone Speaker
+      // are immediately distinguishable and IEMs sound warm & fatigue-free like acoustic speakers!
+      const profileLowShelf = this.ctx.createBiquadFilter();
+      profileLowShelf.type = 'lowshelf';
+      profileLowShelf.frequency.value = 180;
+      profileLowShelf.gain.value = isDry ? 2.2 : isPhone ? -1.5 : 0.8;
+      this.profileLowShelf = profileLowShelf;
+
+      const profileMidNotch = this.ctx.createBiquadFilter();
+      profileMidNotch.type = 'peaking';
+      profileMidNotch.frequency.value = isPhone ? 2500 : 3800;
+      profileMidNotch.Q.value = 1.1;
+      profileMidNotch.gain.value = isDry ? -3.2 : isPhone ? 2.2 : 0.0;
+      this.profileMidNotch = profileMidNotch;
+
+      const profileHighShelf = this.ctx.createBiquadFilter();
+      profileHighShelf.type = 'highshelf';
+      profileHighShelf.frequency.value = 8500;
+      profileHighShelf.gain.value = isDry ? -2.4 : isPhone ? -1.0 : 0.6;
+      this.profileHighShelf = profileHighShelf;
+
+      profileLowShelf.connect(profileMidNotch);
+      profileMidNotch.connect(profileHighShelf);
+      profileHighShelf.connect(this.masterCompressor);
+
       this.dryBus = this.ctx.createGain();
       this.wetBus = this.ctx.createGain();
       this.convolver = this.ctx.createConvolver();
@@ -465,10 +496,10 @@ export class RiyaazAudioEngine {
       this.dryBus.gain.value = 0.96;
       this.wetBus.gain.value = this.state.roomReverbOn
         ? isDry
-          ? 0.04
+          ? 0.06
           : isPhone
-            ? 0.07
-            : 0.18
+            ? 0.05
+            : 0.28
         : 0.0;
 
       // High-pass the room reverb return at 260 Hz so Bayan bass & closed strokes never turn muddy!
@@ -476,10 +507,10 @@ export class RiyaazAudioEngine {
       reverbHp.type = 'highpass';
       reverbHp.frequency.value = 260;
 
-      this.dryBus.connect(this.masterCompressor);
+      this.dryBus.connect(profileLowShelf);
       this.convolver.connect(reverbHp);
       reverbHp.connect(this.wetBus);
-      this.wetBus.connect(this.masterCompressor);
+      this.wetBus.connect(profileLowShelf);
 
       // Concert-stage stereo positioning + skin presence EQ:
       // - Dayan (+0.08 right) with +2.2 dB Chanti/Syahi clarity shelf at 2.7 kHz
@@ -1229,7 +1260,17 @@ export class RiyaazAudioEngine {
     if (this.ctx) {
       const now = this.ctx.currentTime;
       if (this.wetBus) {
-        this.wetBus.gain.setTargetAtTime(isDry ? 0.04 : isPhone ? 0.07 : 0.18, now, 0.04);
+        this.wetBus.gain.setTargetAtTime(isDry ? 0.06 : isPhone ? 0.05 : 0.28, now, 0.04);
+      }
+      if (this.profileLowShelf) {
+        this.profileLowShelf.gain.setTargetAtTime(isDry ? 2.2 : isPhone ? -1.5 : 0.8, now, 0.04);
+      }
+      if (this.profileMidNotch) {
+        this.profileMidNotch.frequency.setTargetAtTime(isPhone ? 2500 : 3800, now, 0.04);
+        this.profileMidNotch.gain.setTargetAtTime(isDry ? -3.2 : isPhone ? 2.2 : 0.0, now, 0.04);
+      }
+      if (this.profileHighShelf) {
+        this.profileHighShelf.gain.setTargetAtTime(isDry ? -2.4 : isPhone ? -1.0 : 0.6, now, 0.04);
       }
       if (this.masterCompressor) {
         this.masterCompressor.threshold.setValueAtTime(isDry ? -9.5 : isPhone ? -10 : -7.5, now);
@@ -1239,10 +1280,10 @@ export class RiyaazAudioEngine {
         this.bayanSubHp.frequency.setTargetAtTime(isPhone ? 68 : 28, now, 0.04);
       }
       if (this.bayanHarmonicWarmth) {
-        this.bayanHarmonicWarmth.gain.setTargetAtTime(isPhone ? 4.8 : 0.0, now, 0.04);
+        this.bayanHarmonicWarmth.gain.setTargetAtTime(isPhone ? 5.2 : 0.0, now, 0.04);
       }
       if (this.bayanExciterGain) {
-        this.bayanExciterGain.gain.setTargetAtTime(isPhone ? 0.42 : 0.0, now, 0.04);
+        this.bayanExciterGain.gain.setTargetAtTime(isPhone ? 0.48 : 0.0, now, 0.04);
       }
       if (this.bayanTrimGain) {
         this.bayanTrimGain.gain.setTargetAtTime(isPhone ? 0.82 : 1.0, now, 0.04);
@@ -2016,9 +2057,27 @@ export class RiyaazAudioEngine {
     );
     const src = this.ctx.createBufferSource();
 
+    let rollVelocityMul = 1.0;
     if (picked) {
       src.buffer = picked.buffer;
-      src.detune.setValueAtTime(picked.detuneCents, time);
+      let detuneVal = picked.detuneCents;
+
+      // Natural finger micro-humanization on consecutive fast closed rolls (TiRaKiTa / TeTe / Rela)
+      if (chokeGroup === 'dayan_closed' || chokeGroup === 'bayan_closed') {
+        const dtClosed = time - this.lastClosedStrokeTime;
+        if (dtClosed > 0.015 && dtClosed < 0.24) {
+          this.closedRollCounter = (this.closedRollCounter + 1) % 4;
+          const handPattern = [1.04, 0.94, 0.98, 0.92][this.closedRollCounter];
+          const microPitch = [-16, 14, -8, 18][this.closedRollCounter];
+          rollVelocityMul = handPattern;
+          detuneVal += microPitch;
+        } else {
+          this.closedRollCounter = 0;
+        }
+        this.lastClosedStrokeTime = time;
+      }
+
+      src.detune.setValueAtTime(detuneVal, time);
 
       // Phrase-Aware Bayan Meend / Gumak (disabled above 220 BPM so fast strokes stay punchy)
       if (chokeGroup === 'bayan_open' && this.state.bpm < 220) {
@@ -2055,7 +2114,8 @@ export class RiyaazAudioEngine {
       );
     }
 
-    const effectiveGain = picked?.gainTrim ? gainVal * picked.gainTrim : gainVal;
+    const effectiveGain =
+      (picked?.gainTrim ? gainVal * picked.gainTrim : gainVal) * rollVelocityMul;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(Math.min(1.3, effectiveGain), time);
 
