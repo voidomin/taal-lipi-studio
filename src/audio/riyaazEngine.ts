@@ -142,9 +142,11 @@ export class RiyaazAudioEngine {
   private bayanClosedBus: GainNode | null = null;
   private bayanSubHp: BiquadFilterNode | null = null;
   private bayanHarmonicWarmth: BiquadFilterNode | null = null;
+  private bayanExciterGain: GainNode | null = null;
   private bayanTrimGain: GainNode | null = null;
   private bayanTruePan: StereoPannerNode | null = null;
   private lehraBus: GainNode | null = null;
+  private padhantBus: GainNode | null = null;
   private tanpuraPanner: StereoPannerNode | null = null;
 
   private realBank = new RealTablaSampleBank();
@@ -222,7 +224,7 @@ export class RiyaazAudioEngine {
     fineTuneCents: 0,
     concertRefHz: 440,
     audioProfile:
-      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
         ? 'phone_speaker'
         : 'acoustic_room',
     tanpuraOn: false,
@@ -423,18 +425,37 @@ export class RiyaazAudioEngine {
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
+      // Allow Web Audio playback on iOS 17+ Safari even when physical mute switch is ON
+      try {
+        const navAudio = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+        if (navAudio && navAudio.type !== 'playback') {
+          navAudio.type = 'playback';
+        }
+      } catch {
+        // Ignore on browsers without navigator.audioSession
+      }
+
       this.ctx = new AudioContext();
 
-      // Master stage glue compressor/limiter so Tabla + Lehra + Tanpura never clip or mask
+      // Master stage glue compressor + transparent true-peak limiter so peaks never clip on any device
       const isDry = this.state.audioProfile === 'dry_earphones';
       const isPhone = this.state.audioProfile === 'phone_speaker';
       this.masterCompressor = this.ctx.createDynamicsCompressor();
-      this.masterCompressor.threshold.value = isDry ? -13 : isPhone ? -10 : -7;
+      this.masterCompressor.threshold.value = isDry ? -9.5 : isPhone ? -10 : -7.5;
       this.masterCompressor.knee.value = 12;
-      this.masterCompressor.ratio.value = isDry ? 3.5 : isPhone ? 2.2 : 2.6;
+      this.masterCompressor.ratio.value = isDry ? 2.0 : isPhone ? 2.2 : 2.5;
       this.masterCompressor.attack.value = 0.004;
-      this.masterCompressor.release.value = 0.18;
-      this.masterCompressor.connect(this.ctx.destination);
+      this.masterCompressor.release.value = 0.16;
+
+      const masterLimiter = this.ctx.createDynamicsCompressor();
+      masterLimiter.threshold.value = -1.2;
+      masterLimiter.knee.value = 2;
+      masterLimiter.ratio.value = 12;
+      masterLimiter.attack.value = 0.001;
+      masterLimiter.release.value = 0.06;
+
+      this.masterCompressor.connect(masterLimiter);
+      masterLimiter.connect(this.ctx.destination);
 
       this.dryBus = this.ctx.createGain();
       this.wetBus = this.ctx.createGain();
@@ -535,6 +556,38 @@ export class RiyaazAudioEngine {
       bayanPanNode.connect(this.dryBus);
       bayanPanNode.connect(this.bayanOpenReverbSend);
       this.bayanOpenReverbSend.connect(this.convolver);
+
+      // Parallel Missing-Fundamental Harmonic Bass Exciter for phone micro-speakers:
+      // Generates warm 2nd/3rd harmonics (125–240 Hz) from deep 60–115 Hz Bayan energy!
+      const exciterSrcBp = this.ctx.createBiquadFilter();
+      exciterSrcBp.type = 'bandpass';
+      exciterSrcBp.frequency.value = 88;
+      exciterSrcBp.Q.value = 1.1;
+
+      const exciterShaper = this.ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) {
+        const x = (i * 2) / 1023 - 1;
+        curve[i] = Math.tanh(x * 2.8) + 0.18 * x * x; // Warm asymmetric even+odd bass harmonics
+      }
+      exciterShaper.curve = curve;
+      exciterShaper.oversample = '2x';
+
+      const exciterOutBp = this.ctx.createBiquadFilter();
+      exciterOutBp.type = 'bandpass';
+      exciterOutBp.frequency.value = 185;
+      exciterOutBp.Q.value = 0.9;
+
+      const bayanExciterGain = this.ctx.createGain();
+      bayanExciterGain.gain.value = isPhone ? 0.42 : 0.0;
+      this.bayanExciterGain = bayanExciterGain;
+
+      bayanSubHp.connect(exciterSrcBp);
+      exciterSrcBp.connect(exciterShaper);
+      exciterShaper.connect(exciterOutBp);
+      exciterOutBp.connect(bayanExciterGain);
+      bayanExciterGain.connect(bayanPanNode);
+
       this.bayanPanner = bayanSubHp as unknown as StereoPannerNode;
 
       // Dedicated dry flat-palm bus for Bayan closed strokes (Ke, Ka, Ki, Kat)
@@ -593,6 +646,15 @@ export class RiyaazAudioEngine {
       this.tanpuraPanner = this.ctx.createStereoPanner();
       this.tanpuraPanner.pan.value = 0.34;
       this.tanpuraPanner.connect(this.masterCompressor);
+
+      // Dedicated 160 Hz high-pass Padhant bus so spoken vocal plosives never muddy Bayan or pump compressor
+      this.padhantBus = this.ctx.createGain();
+      const padhantHp = this.ctx.createBiquadFilter();
+      padhantHp.type = 'highpass';
+      padhantHp.frequency.value = 160;
+      padhantHp.Q.value = 0.7;
+      this.padhantBus.connect(padhantHp);
+      padhantHp.connect(this.dryBus);
 
       void Promise.all([
         this.realBank.preloadAll(this.ctx),
@@ -1170,14 +1232,17 @@ export class RiyaazAudioEngine {
         this.wetBus.gain.setTargetAtTime(isDry ? 0.04 : isPhone ? 0.07 : 0.18, now, 0.04);
       }
       if (this.masterCompressor) {
-        this.masterCompressor.threshold.setValueAtTime(isDry ? -13 : isPhone ? -10 : -7, now);
-        this.masterCompressor.ratio.setValueAtTime(isDry ? 3.5 : isPhone ? 2.2 : 2.6, now);
+        this.masterCompressor.threshold.setValueAtTime(isDry ? -9.5 : isPhone ? -10 : -7.5, now);
+        this.masterCompressor.ratio.setValueAtTime(isDry ? 2.0 : isPhone ? 2.2 : 2.5, now);
       }
       if (this.bayanSubHp) {
         this.bayanSubHp.frequency.setTargetAtTime(isPhone ? 68 : 28, now, 0.04);
       }
       if (this.bayanHarmonicWarmth) {
         this.bayanHarmonicWarmth.gain.setTargetAtTime(isPhone ? 4.8 : 0.0, now, 0.04);
+      }
+      if (this.bayanExciterGain) {
+        this.bayanExciterGain.gain.setTargetAtTime(isPhone ? 0.42 : 0.0, now, 0.04);
       }
       if (this.bayanTrimGain) {
         this.bayanTrimGain.gain.setTargetAtTime(isPhone ? 0.82 : 1.0, now, 0.04);
@@ -1887,7 +1952,7 @@ export class RiyaazAudioEngine {
         const speedAtten = this.state.bpm >= 260 ? 0.72 : 1.0;
         this.padhant.schedulePadhantBol(
           this.ctx!,
-          this.dryBus!,
+          this.padhantBus ?? this.dryBus!,
           t,
           Math.max(subDuration, 0.14),
           rawTok,
@@ -1994,14 +2059,23 @@ export class RiyaazAudioEngine {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(Math.min(1.3, effectiveGain), time);
 
-    // Ati-Drut Anti-Mud Tail Shaping (240–420 BPM): gently damp bass/open ring before the next fast beat
-    if (isAtiDrut && (chokeGroup === 'bayan_open' || chokeGroup === 'dayan_open')) {
+    // Ati-Drut Anti-Mud Tail Shaping (240–420 BPM): gently damp bass/open ring and closed tails before next fast hit
+    if (isAtiDrut) {
       const beatSec = 60 / Math.max(240, this.state.bpm);
-      const sustainEnd = time + Math.max(0.075, beatSec * 1.05);
-      try {
-        g.gain.setTargetAtTime(0.0001, sustainEnd, chokeGroup === 'bayan_open' ? 0.028 : 0.032);
-      } catch {
-        // Ignore
+      if (chokeGroup === 'bayan_open' || chokeGroup === 'dayan_open') {
+        const sustainEnd = time + Math.max(0.075, beatSec * 1.05);
+        try {
+          g.gain.setTargetAtTime(0.0001, sustainEnd, chokeGroup === 'bayan_open' ? 0.028 : 0.032);
+        } catch {
+          // Ignore
+        }
+      } else {
+        const closedEnd = time + Math.max(0.032, beatSec * 0.24);
+        try {
+          g.gain.setTargetAtTime(0.0001, closedEnd, 0.012);
+        } catch {
+          // Ignore
+        }
       }
     }
 

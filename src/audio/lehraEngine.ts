@@ -46,25 +46,26 @@ const INSTRUMENT_SAMPLE_SPECS: Record<
   'harmonium' | 'sarangi' | 'bansuri' | 'sitar',
   SampleZoneSpec[]
 > = {
+  // YIN pitch-calibrated Harmonium zones (source tuned ~A=442 Hz)
   harmonium: [
-    { url: '/samples/lehra/harmonium/C3.mp3', naturalHz: 130.81 },
-    { url: '/samples/lehra/harmonium/E3.mp3', naturalHz: 164.81 },
-    { url: '/samples/lehra/harmonium/G3.mp3', naturalHz: 196.0 },
-    { url: '/samples/lehra/harmonium/A3.mp3', naturalHz: 220.0 },
-    { url: '/samples/lehra/harmonium/C4.mp3', naturalHz: 261.63 },
-    { url: '/samples/lehra/harmonium/E4.mp3', naturalHz: 329.63 },
-    { url: '/samples/lehra/harmonium/G4.mp3', naturalHz: 392.0 },
-    { url: '/samples/lehra/harmonium/A4.mp3', naturalHz: 440.0 },
-    { url: '/samples/lehra/harmonium/C5.mp3', naturalHz: 523.25 },
+    { url: '/samples/lehra/harmonium/C3.mp3', naturalHz: 131.16 },
+    { url: '/samples/lehra/harmonium/E3.mp3', naturalHz: 165.48 },
+    { url: '/samples/lehra/harmonium/G3.mp3', naturalHz: 196.75 },
+    { url: '/samples/lehra/harmonium/A3.mp3', naturalHz: 221.11 },
+    { url: '/samples/lehra/harmonium/C4.mp3', naturalHz: 262.7 },
+    { url: '/samples/lehra/harmonium/E4.mp3', naturalHz: 331.48 },
+    { url: '/samples/lehra/harmonium/G4.mp3', naturalHz: 393.46 },
+    { url: '/samples/lehra/harmonium/A4.mp3', naturalHz: 442.49 },
+    { url: '/samples/lehra/harmonium/C5.mp3', naturalHz: 526.5 },
   ],
   sarangi: [
-    { url: '/samples/lehra/violin/A3.mp3', naturalHz: 220.0 },
-    { url: '/samples/lehra/violin/C4.mp3', naturalHz: 261.63 },
-    { url: '/samples/lehra/violin/E4.mp3', naturalHz: 329.63 },
-    { url: '/samples/lehra/violin/G4.mp3', naturalHz: 392.0 },
-    { url: '/samples/lehra/violin/A4.mp3', naturalHz: 440.0 },
-    { url: '/samples/lehra/violin/C5.mp3', naturalHz: 523.25 },
-    { url: '/samples/lehra/violin/E5.mp3', naturalHz: 659.25 },
+    { url: '/samples/lehra/violin/A3.mp3', naturalHz: 220.32 },
+    { url: '/samples/lehra/violin/C4.mp3', naturalHz: 261.52 },
+    { url: '/samples/lehra/violin/E4.mp3', naturalHz: 330.43 },
+    { url: '/samples/lehra/violin/G4.mp3', naturalHz: 391.78 },
+    { url: '/samples/lehra/violin/A4.mp3', naturalHz: 442.25 },
+    { url: '/samples/lehra/violin/C5.mp3', naturalHz: 523.14 },
+    { url: '/samples/lehra/violin/E5.mp3', naturalHz: 665.53 },
   ],
   bansuri: [
     { url: '/samples/lehra/flute/C4.mp3', naturalHz: 261.63 },
@@ -765,7 +766,7 @@ export class LehraSynth {
         ctx,
         jodiGain,
         zone,
-        detuneCents + 3.8, // Classic Kolkata/Palitana Nar-Mada reed shimmer
+        detuneCents + 2.2, // Tightened Kolkata/Palitana Nar-Mada reed shimmer for pure Shruti lock
         null,
         0,
         startTime,

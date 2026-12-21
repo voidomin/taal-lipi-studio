@@ -12,30 +12,30 @@ export interface SampleZoneEntry {
  */
 const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
   na: [
-    { file: 'na_c_1.wav', naturalHz: 262.5 },
-    { file: 'na_cs_1.wav', naturalHz: 279.1 },
-    { file: 'na_d_1.wav', naturalHz: 290.1 },
-    { file: 'na_ds_1.wav', naturalHz: 310.6 },
-    { file: 'na_ds_2.wav', naturalHz: 310.6 },
-    { file: 'na_ds_3.wav', naturalHz: 310.6 },
+    { file: 'na_c_1.wav', naturalHz: 262.86 },
+    { file: 'na_cs_1.wav', naturalHz: 278.36 },
+    { file: 'na_d_1.wav', naturalHz: 288.56 },
+    { file: 'na_ds_1.wav', naturalHz: 309.11 },
+    { file: 'na_ds_2.wav', naturalHz: 309.11 },
+    { file: 'na_ds_3.wav', naturalHz: 309.32 },
   ],
   ta: [
-    { file: 'ta_c_1.wav', naturalHz: 262.5 },
-    { file: 'na_cs_1.wav', naturalHz: 279.1 },
-    { file: 'na_ds_1.wav', naturalHz: 310.6 },
-    { file: 'na_ds_2.wav', naturalHz: 310.6 },
+    { file: 'ta_c_1.wav', naturalHz: 262.86 },
+    { file: 'na_cs_1.wav', naturalHz: 278.36 },
+    { file: 'na_ds_1.wav', naturalHz: 309.11 },
+    { file: 'na_ds_2.wav', naturalHz: 309.11 },
   ],
   tin: [
-    { file: 'tin_c_1.wav', naturalHz: 264.1 },
-    { file: 'tin_cs_1.wav', naturalHz: 279.1 },
-    { file: 'tin_d_1.wav', naturalHz: 290.1 },
-    { file: 'tin_ds_1.wav', naturalHz: 310.6 },
-    { file: 'tin_ds_2.wav', naturalHz: 312.8 },
+    { file: 'tin_c_1.wav', naturalHz: 262.74 },
+    { file: 'tin_cs_1.wav', naturalHz: 278.32 },
+    { file: 'tin_d_1.wav', naturalHz: 288.4 },
+    { file: 'tin_ds_1.wav', naturalHz: 310.08 },
+    { file: 'tin_ds_2.wav', naturalHz: 310.16 },
   ],
   tun: [
-    { file: 'tun_cs_1.wav', naturalHz: 284.5 },
-    { file: 'tun_ds_1.wav', naturalHz: 304.1 },
-    { file: 'tun_ds_2.wav', naturalHz: 315.0 },
+    { file: 'tun_cs_1.wav', naturalHz: 284.84 },
+    { file: 'tun_ds_1.wav', naturalHz: 305.7 },
+    { file: 'tun_ds_2.wav', naturalHz: 317.69 },
   ],
   ti: [
     { file: 'ti_1.wav' },
@@ -52,14 +52,14 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'tta_3.wav' },
   ],
   ge: [
-    { file: 'ge_1.wav', rmsTrim: 0.78 },
-    { file: 'ge_2.wav', rmsTrim: 1.04 },
-    { file: 'ge_3.wav', rmsTrim: 0.90 },
-    { file: 'ge_4.wav', rmsTrim: 0.94 },
+    { file: 'ge_1.wav' },
+    { file: 'ge_2.wav' },
+    { file: 'ge_3.wav' },
+    { file: 'ge_4.wav' },
   ],
   ga: [
-    { file: 'ga_1.wav', rmsTrim: 0.88 },
-    { file: 'ga_2.wav', rmsTrim: 0.90 },
+    { file: 'ga_1.wav' },
+    { file: 'ga_2.wav' },
   ],
   ke: [
     { file: 'ke_1.wav' },
@@ -74,10 +74,10 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'ghungroo.wav' },
   ],
   tanpura: [
-    { file: 'tanpura_g.wav', naturalHz: 131.25 },  // Pa-Sa-Sa-Sa (G3-C4-C4-C3, Sa = C3)
-    { file: 'tanpura_ma.wav', naturalHz: 131.25 }, // Ma-Sa-Sa-Sa (F3-C4-C4-C3, Sa = C3)
-    { file: 'tanpura_ni.wav', naturalHz: 131.25 }, // Ni-Sa-Sa-Sa (B3-C4-C4-C3, Sa = C3)
-    { file: 'tanpura_sa.wav', naturalHz: 131.25 }, // Sa-Sa-Sa-Sa (C4-C4-C4-C3, Sa = C3)
+    { file: 'tanpura_g.mp3', naturalHz: 131.25 },  // Pa-Sa-Sa-Sa (G3-C4-C4-C3, Sa = C3)
+    { file: 'tanpura_ma.mp3', naturalHz: 131.25 }, // Ma-Sa-Sa-Sa (F3-C4-C4-C3, Sa = C3)
+    { file: 'tanpura_ni.mp3', naturalHz: 131.25 }, // Ni-Sa-Sa-Sa (B3-C4-C4-C3, Sa = C3)
+    { file: 'tanpura_sa.mp3', naturalHz: 131.25 }, // Sa-Sa-Sa-Sa (C4-C4-C4-C3, Sa = C3)
   ],
 };
 
@@ -145,13 +145,13 @@ export class RealTablaSampleBank {
   ): { buffer: AudioBuffer; naturalHz: number } | null {
     const file =
       tuning === 'MA'
-        ? 'tanpura_ma.wav'
+        ? 'tanpura_ma.mp3'
         : tuning === 'NI'
-          ? 'tanpura_ni.wav'
+          ? 'tanpura_ni.mp3'
           : tuning === 'SA'
-            ? 'tanpura_sa.wav'
-            : 'tanpura_g.wav';
-    const buf = this.buffers.get(file) ?? this.buffers.get('tanpura_g.wav');
+            ? 'tanpura_sa.mp3'
+            : 'tanpura_g.mp3';
+    const buf = this.buffers.get(file) ?? this.buffers.get('tanpura_g.mp3');
     if (!buf) return null;
     return { buffer: buf, naturalHz: 131.25 };
   }

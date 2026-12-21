@@ -1,6 +1,6 @@
 const CACHE_VERSION = 'taal-lipi-v9-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v1';
+const AUDIO_CACHE = 'taal-lipi-audio-v2';
 
 const APP_SHELL_URLS = [
   '/',
@@ -36,10 +36,10 @@ const CORE_AUDIO_URLS = [
   '/samples/tabla/ra_1.wav',
   '/samples/tabla/ra_2.wav',
   '/samples/tabla/ta_c_1.wav',
-  '/samples/tabla/tanpura_g.wav',
-  '/samples/tabla/tanpura_ma.wav',
-  '/samples/tabla/tanpura_ni.wav',
-  '/samples/tabla/tanpura_sa.wav',
+  '/samples/tabla/tanpura_g.mp3',
+  '/samples/tabla/tanpura_ma.mp3',
+  '/samples/tabla/tanpura_ni.mp3',
+  '/samples/tabla/tanpura_sa.mp3',
   '/samples/tabla/ti_1.wav',
   '/samples/tabla/ti_2.wav',
   '/samples/tabla/ti_3.wav',
