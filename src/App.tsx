@@ -1337,6 +1337,7 @@ export const App: React.FC = () => {
             onSetPitch={(p, cents) => riyaazEngine.setPitch(p, cents)}
             onSetFineTuneCents={(c) => riyaazEngine.setFineTuneCents(c)}
             onToggleTanpura={() => riyaazEngine.toggleTanpura()}
+            onToggleSurpeti={() => riyaazEngine.toggleSurpeti()}
             onSetTanpuraTuning={(tn) => riyaazEngine.setTanpuraTuning(tn)}
             onSetTanpuraSpeed={(sp) => riyaazEngine.setTanpuraSpeed(sp)}
             onSetDualTanpura={(d) => riyaazEngine.setDualTanpuraEnabled(d)}
@@ -1673,12 +1674,29 @@ export const App: React.FC = () => {
           riyaazEngine.setAudioProfile(prof);
           showToast(
             prof === 'dry_earphones'
-              ? '✓ Dry Earphones Profile'
+              ? '✓ Dry Earphones Profile (Binaural IEM Crossfeed ON)'
               : prof === 'phone_speaker'
                 ? '✓ Phone Speaker Profile (Balanced Bayan)'
                 : '✓ Acoustic Room Profile'
           );
         }}
+        onSetAcousticSpace={(space) => {
+          riyaazEngine.setAcousticSpace(space);
+          showToast(
+            space === 'practice_room'
+              ? '✓ Acoustic Space: Intimate Practice Room'
+              : space === 'darbar_hall'
+                ? '✓ Acoustic Space: Darbar Concert Hall'
+                : '✓ Acoustic Space: Classic Baithak Hall'
+          );
+        }}
+        onSetBinauralCrossfeed={(en) => {
+          riyaazEngine.setBinauralCrossfeed(en);
+          showToast(en ? '✓ Binaural IEM Crossfeed ON' : 'Binaural IEM Crossfeed OFF');
+        }}
+        onSetHumanizeAmount={(amt) => riyaazEngine.setHumanizeAmount(amt)}
+        onToggleSurpeti={() => riyaazEngine.toggleSurpeti()}
+        onSetSurpetiVolume={(vol) => riyaazEngine.setSurpetiVolume(vol)}
         onSetHapticSam={(en) => {
           riyaazEngine.setHapticSamEnabled(en);
           showToast(en ? `✓ ${t.hapticSamLabel} ON` : `${t.hapticSamLabel} OFF`);

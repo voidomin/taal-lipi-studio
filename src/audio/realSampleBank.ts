@@ -96,7 +96,9 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'manjeera_closed.mp3' },
   ],
   ir: [
+    { file: 'practice_ir.wav' },
     { file: 'baithak_ir.wav' },
+    { file: 'darbar_ir.wav' },
   ],
   tanpura: [
     { file: 'tanpura_g.mp3', naturalHz: 131.25 },  // Pa-Sa-Sa-Sa (G3-C4-C4-C3, Sa = C3)
@@ -173,6 +175,8 @@ export function resolveNearestTanpuraRoot(
   }
   return bestId;
 }
+
+export type AcousticSpaceId = 'practice_room' | 'baithak_hall' | 'darbar_hall';
 
 export type SampleStrokeCategory =
   | 'na'
@@ -329,8 +333,17 @@ export class RealTablaSampleBank {
     };
   }
 
-  public getRoomImpulse(ctx: AudioContext): AudioBuffer {
-    const realIr = this.buffers.get('baithak_ir.wav');
+  public getRoomImpulse(
+    ctx: AudioContext,
+    space: AcousticSpaceId = 'baithak_hall'
+  ): AudioBuffer {
+    const file =
+      space === 'practice_room'
+        ? 'practice_ir.wav'
+        : space === 'darbar_hall'
+          ? 'darbar_ir.wav'
+          : 'baithak_ir.wav';
+    const realIr = this.buffers.get(file) ?? this.buffers.get('baithak_ir.wav');
     if (realIr) {
       return realIr;
     }

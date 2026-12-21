@@ -19,12 +19,18 @@ import { dayanPitchTuner } from '../../audio/dayanPitchTuner';
 import { LEHRA_RAGAS, LehraRagaId, LehraTimbre } from '../../audio/lehraEngine';
 import { PadhantVoice } from '../../audio/padhantSynth';
 import {
+  AcousticSpaceId,
   AudioRoomProfile,
   GapTrainerConfig,
   PlaybackState,
   RiyaazLayerPreset,
   SpeedTrainerConfig,
 } from '../../audio/riyaazEngine';
+import {
+  downloadOfflineHdPack,
+  getOfflineHdPackStatus,
+  OfflinePackStatus,
+} from '../../audio/offlinePackManager';
 import { SwarmandalMode } from '../../audio/swarmandalSynth';
 import {
   formatPitchShrutiSummary,
@@ -91,6 +97,11 @@ interface RiyaazBottomBarProps {
   onCancelEnding?: () => void;
   onSetConcertRefHz?: (hz: 440 | 432) => void;
   onSetAudioProfile?: (profile: AudioRoomProfile) => void;
+  onSetAcousticSpace?: (space: AcousticSpaceId) => void;
+  onSetBinauralCrossfeed?: (enabled: boolean) => void;
+  onSetHumanizeAmount?: (amount: number) => void;
+  onToggleSurpeti?: () => void;
+  onSetSurpetiVolume?: (vol: number) => void;
   onSetHapticSam?: (enabled: boolean) => void;
 }
 
@@ -147,12 +158,31 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   onCancelEnding,
   onSetConcertRefHz,
   onSetAudioProfile,
+  onSetAcousticSpace,
+  onSetBinauralCrossfeed,
+  onSetHumanizeAmount,
+  onToggleSurpeti,
+  onSetSurpetiVolume,
   onSetHapticSam,
 }) => {
   const tapTimesRef = useRef<number[]>([]);
   const footerRef = useRef<HTMLElement | null>(null);
   const [openPanel, setOpenPanel] = useState<'studio_sound' | 'trainer' | null>(null);
   const [autoMatchingTabla, setAutoMatchingTabla] = useState<boolean>(false);
+  const [packStatus, setPackStatus] = useState<OfflinePackStatus | null>(null);
+  const [cachingPack, setCachingPack] = useState(false);
+  const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
+
+  useEffect(() => {
+    if (openPanel !== 'studio_sound') return;
+    let active = true;
+    void getOfflineHdPackStatus().then((st) => {
+      if (active) setPackStatus(st);
+    });
+    return () => {
+      active = false;
+    };
+  }, [openPanel]);
 
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -549,6 +579,28 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       className="accent-[var(--accent-tali)]"
                     />
                   </label>
+
+                  {onToggleSurpeti && (
+                    <label
+                      className="col-span-2 inline-flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: state.surpetiOn
+                          ? 'var(--accent-sam-soft)'
+                          : 'var(--bg-surface)',
+                        color: state.surpetiOn
+                          ? 'var(--accent-sam)'
+                          : 'var(--text-primary)',
+                      }}
+                    >
+                      <span>Sur-Peti (Shruti Box Reed Drone · {state.tanpuraTuning})</span>
+                      <input
+                        type="checkbox"
+                        checked={state.surpetiOn}
+                        onChange={() => onToggleSurpeti()}
+                        className="accent-[var(--accent-sam)]"
+                      />
+                    </label>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-3 gap-1.5 items-center pt-0.5">
@@ -615,6 +667,16 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       max: 1.0,
                       set: onSetTanpuraVolume,
                     },
+                    ...(onSetSurpetiVolume
+                      ? [
+                          {
+                            label: 'Sur-Peti',
+                            val: state.surpetiVolume,
+                            max: 1.0,
+                            set: onSetSurpetiVolume,
+                          },
+                        ]
+                      : []),
                     {
                       label: 'Swarmandal',
                       val: state.swarmandalVolume,
@@ -739,6 +801,131 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       <span className={scriptClass}>{t.roomAcousticLabel}</span>
                     </label>
                   </div>
+
+                  {/* Tier 3: 3 Acoustic Spaces + Binaural IEM Crossfeed + Living Accompanist Humanize */}
+                  {(onSetAcousticSpace || onSetBinauralCrossfeed || onSetHumanizeAmount) && (
+                    <div
+                      className="w-full space-y-2 pt-2"
+                      style={{ borderTop: '1px solid var(--border-subtle)' }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        {onSetAcousticSpace && (
+                          <div
+                            className="inline-flex rounded-lg p-0.5 gap-0.5"
+                            style={{
+                              backgroundColor: 'var(--bg-elevated)',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            {(
+                              [
+                                { id: 'practice_room', label: 'Practice Room' },
+                                { id: 'baithak_hall', label: 'Baithak Hall' },
+                                { id: 'darbar_hall', label: 'Darbar Hall' },
+                              ] as const
+                            ).map((sp) => {
+                              const active = state.acousticSpace === sp.id && state.roomReverbOn;
+                              return (
+                                <button
+                                  key={sp.id}
+                                  type="button"
+                                  onClick={() => onSetAcousticSpace(sp.id)}
+                                  className="px-2 py-0.5 rounded text-[10px] font-bold"
+                                  style={{
+                                    backgroundColor: active ? 'var(--accent-tali)' : 'transparent',
+                                    color: active ? '#fff' : 'var(--text-secondary)',
+                                  }}
+                                >
+                                  {sp.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {onSetBinauralCrossfeed && (
+                          <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={state.binauralCrossfeedOn}
+                              onChange={(e) => onSetBinauralCrossfeed(e.target.checked)}
+                              className="accent-[var(--accent-sam)]"
+                            />
+                            <span>IEM Crossfeed</span>
+                          </label>
+                        )}
+                      </div>
+
+                      {onSetHumanizeAmount && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="text-[10.5px] font-semibold whitespace-nowrap"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            Living Feel:
+                          </span>
+                          <span className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                            Strict
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={state.humanizeAmount}
+                            onChange={(e) => onSetHumanizeAmount(Number(e.target.value))}
+                            aria-label="Living Accompanist Humanize Amount"
+                            className="flex-1 accent-[var(--accent-sam)] cursor-pointer"
+                          />
+                          <span className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                            Ustad ({state.humanizeAmount}%)
+                          </span>
+                        </div>
+                      )}
+
+                      {packStatus?.supported && (
+                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                          <span style={{ color: 'var(--text-secondary)' }}>
+                            HD Offline Pack:{' '}
+                            <strong style={{ color: packStatus.isComplete ? 'var(--accent-tali)' : 'var(--text-primary)' }}>
+                              {cachingPack && cacheProgress
+                                ? `${cacheProgress.done}/${cacheProgress.total}`
+                                : `${packStatus.cachedCount}/${packStatus.totalCount} stems`}
+                            </strong>
+                          </span>
+                          {!packStatus.isComplete && (
+                            <button
+                              type="button"
+                              disabled={cachingPack}
+                              onClick={() => {
+                                setCachingPack(true);
+                                void downloadOfflineHdPack((done, total) => {
+                                  setCacheProgress({ done, total });
+                                }).then((next) => {
+                                  setPackStatus(next);
+                                  setCachingPack(false);
+                                  setCacheProgress(null);
+                                  onNotify?.(
+                                    next.isComplete
+                                      ? `✓ All ${next.totalCount} HD studio audio stems cached offline!`
+                                      : `Cached ${next.cachedCount}/${next.totalCount} stems.`
+                                  );
+                                });
+                              }}
+                              className="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                              style={{
+                                backgroundColor: 'var(--accent-sam-soft)',
+                                color: 'var(--accent-sam)',
+                                border: '1px solid var(--accent-sam)',
+                              }}
+                            >
+                              {cachingPack ? 'Caching...' : 'Cache Offline'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-1.5">
                   <button

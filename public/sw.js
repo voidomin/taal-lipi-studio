@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'taal-lipi-v11-offline';
+const CACHE_VERSION = 'taal-lipi-v12-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v5';
+const AUDIO_CACHE = 'taal-lipi-audio-v6';
 
 // Automatically populated at build time by vite.config.ts with hashed /assets/*.js & *.css bundles
 const BUILD_ASSET_URLS = /* __VITE_PRECACHE_ASSETS__ */ [];
@@ -161,6 +161,7 @@ const CORE_AUDIO_URLS = [
   '/samples/padhant/tta.wav',
   '/samples/padhant/tun.wav',
   '/samples/tabla/baithak_ir.wav',
+  '/samples/tabla/darbar_ir.wav',
   '/samples/tabla/ga_1.wav',
   '/samples/tabla/ga_2.wav',
   '/samples/tabla/ge_1.wav',
@@ -185,6 +186,7 @@ const CORE_AUDIO_URLS = [
   '/samples/tabla/na_ds_3.wav',
   '/samples/tabla/na_f_1.wav',
   '/samples/tabla/na_g_1.wav',
+  '/samples/tabla/practice_ir.wav',
   '/samples/tabla/ra_1.wav',
   '/samples/tabla/ra_2.wav',
   '/samples/tabla/ta_a_1.wav',

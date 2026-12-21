@@ -72,6 +72,7 @@ interface VocalRiyaazStageProps {
   onSetPitch: (pitch: PitchName, fineCents?: number) => void;
   onSetFineTuneCents: (cents: number) => void;
   onToggleTanpura: () => void;
+  onToggleSurpeti?: () => void;
   onSetTanpuraTuning: (tuning: TanpuraTuning) => void;
   onSetTanpuraSpeed: (speed: TanpuraSpeed) => void;
   onSetDualTanpura: (dual: boolean) => void;
@@ -111,6 +112,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
   onSetPitch,
   onSetFineTuneCents,
   onToggleTanpura,
+  onToggleSurpeti,
   onSetTanpuraTuning,
   onSetTanpuraSpeed,
   onSetDualTanpura,
@@ -1238,6 +1240,24 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
               >
                 Dual {playbackState.dualTanpuraEnabled ? 'ON' : 'OFF'}
               </button>
+
+              {onToggleSurpeti && (
+                <button
+                  type="button"
+                  onClick={onToggleSurpeti}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold ml-1"
+                  style={{
+                    backgroundColor: playbackState.surpetiOn
+                      ? 'var(--accent-sam)'
+                      : 'var(--bg-surface)',
+                    color: playbackState.surpetiOn ? '#fff' : 'var(--text-secondary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                  title="Sur-Peti (Shruti Box) Continuous Reed Drone"
+                >
+                  Sur-Peti {playbackState.surpetiOn ? 'ON' : 'OFF'}
+                </button>
+              )}
 
               {onSetConcertRefHz && (
                 <div

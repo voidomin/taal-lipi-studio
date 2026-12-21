@@ -312,6 +312,11 @@ export class LehraSynth {
     return this.zones.harp;
   }
 
+  /** Returns decoded Indian Harmonium zones so Sur-Peti (Shruti Box) shares them with zero extra RAM. */
+  public getHarmoniumZones(): CalibratedSampleZone[] {
+    return this.zones.harmonium;
+  }
+
   /** Creates an isolated clone sharing decoded sample buffers for OfflineAudioContext rendering. */
   public createOfflineClone(): LehraSynth {
     const clone = new LehraSynth();
@@ -802,7 +807,8 @@ export class LehraSynth {
     raga: LehraRagaId,
     volume: number,
     fineTuneCents = 0,
-    avartanOneBased = 1
+    avartanOneBased = 1,
+    humanizeFactor = 0.65
   ) {
     if (timbre === 'off' || volume <= 0.005) return;
 
@@ -854,18 +860,20 @@ export class LehraSynth {
       // - Mid-cycle breathes gently (0.94x) to leave pocket for Tabla
       // - Final quarter (*Mukhra* pickup into Sam) crescendos smoothly (1.02..1.10x)
       const cycleFrac = (matraOneBased - 1) / Math.max(1, totalMatras);
-      const phraseArch = isSamAttack
+      const rawArch = isSamAttack
         ? 1.18
         : cycleFrac >= 0.75
           ? 1.0 + ((cycleFrac - 0.75) / 0.25) * 0.11
           : cycleFrac >= 0.25 && cycleFrac < 0.65
             ? 0.94
             : 0.99;
-      const samBoost = phraseArch;
+      const h = Math.max(0, Math.min(1, humanizeFactor));
+      const samBoost = 1.0 + (rawArch - 1.0) * h;
       const isLegatoContinuation =
         !isSamAttack && Math.abs(noteStart - this.lastNoteEndTime) < 0.09;
-      // Every 4th Avartan, add a delicate 50ms upper *Kan-swara* grace inflection on sustained inner landing notes!
+      // Every 4th Avartan (when Living Accompanist Humanize >= 35%), add a delicate *Kan-swara* grace inflection!
       const usePeriodicKanOrnament =
+        h >= 0.35 &&
         avartanOneBased > 1 &&
         avartanOneBased % 4 === 0 &&
         !isSamAttack &&

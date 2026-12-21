@@ -76,7 +76,7 @@ export async function renderStudioAudioToWav(
   opts: WavRenderOptions
 ): Promise<{ blob: Blob; filename: string }> {
   const liveCtx = riyaazEngine.getAudioContext();
-  const { realBank, lehra: liveLehra, padhant, swarmandal } = riyaazEngine.getEngineModules();
+  const { realBank, lehra: liveLehra, padhant, swarmandal, surpeti } = riyaazEngine.getEngineModules();
 
   const { taal, state } = opts;
   const effectiveFineCents = state.fineTuneCents + (state.concertRefHz === 432 ? -32 : 0);
@@ -156,12 +156,21 @@ export async function renderStudioAudioToWav(
   centerBus.gain.value = 0.92;
   centerBus.connect(compNode);
 
-  // Subtle room reverb send when roomReverbOn is active
+  // Subtle room reverb send when roomReverbOn is active (honors selected Acoustic Space IR!)
   const wetSend = offline.createGain();
-  wetSend.gain.value = state.roomReverbOn ? 0.16 : 0.0;
+  wetSend.gain.value = state.roomReverbOn
+    ? state.acousticSpace === 'darbar_hall'
+      ? 0.22
+      : state.acousticSpace === 'practice_room'
+        ? 0.12
+        : 0.16
+    : 0.0;
   if (state.roomReverbOn) {
     const conv = offline.createConvolver();
-    conv.buffer = realBank.getRoomImpulse(offline as unknown as AudioContext);
+    conv.buffer = realBank.getRoomImpulse(
+      offline as unknown as AudioContext,
+      state.acousticSpace
+    );
     const revHp = offline.createBiquadFilter();
     revHp.type = 'highpass';
     revHp.frequency.value = 260;
@@ -239,6 +248,19 @@ export async function renderStudioAudioToWav(
     }
   }
 
+  // 1b. Optional Sur-Peti (Shruti Box) Continuous Reed Drone
+  if (state.surpetiOn && state.surpetiVolume > 0.01) {
+    surpeti.renderOffline(
+      offline,
+      compNode,
+      totalSec,
+      state.pitch,
+      effectiveFineCents,
+      state.tanpuraTuning,
+      state.surpetiVolume
+    );
+  }
+
   const fireOfflineTabla = (
     cat: SampleStrokeCategory,
     time: number,
@@ -282,7 +304,9 @@ export async function renderStudioAudioToWav(
         effectiveLehraTimbre,
         effectiveLehraRaga,
         Math.max(0.45, state.lehraVolume),
-        effectiveFineCents
+        effectiveFineCents,
+        avartanOneBased,
+        state.humanizeAmount / 100
       );
     }
 
