@@ -2,7 +2,7 @@ import { computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import { computeEndingTriggerStep } from '../core/taals/prakarsAndRepertoire';
 import { getTaalMatraMap, TaalDefinition } from '../core/taals/taals';
 import { TablaComposition } from '../db/schema';
-import { resolveBolStrokeEvents } from './bolStrokePlan';
+import { resolveBolStrokeEvents, StrokeChokeGroup } from './bolStrokePlan';
 import { LehraRagaId, LehraTimbre } from './lehraEngine';
 import { PlaybackState, riyaazEngine } from './riyaazEngine';
 import { SampleStrokeCategory } from './realSampleBank';
@@ -261,26 +261,65 @@ export async function renderStudioAudioToWav(
     );
   }
 
+  let activeOpenDayanGain: GainNode | null = null;
+  let activeOpenBayanGain: GainNode | null = null;
+  const isAtiDrut = state.bpm * effectiveSpeedScale >= 240;
+  const chokeTc = isAtiDrut ? 0.005 : 0.012;
+
   const fireOfflineTabla = (
     cat: SampleStrokeCategory,
+    chokeGroup: StrokeChokeGroup,
     time: number,
     gainVal: number,
     panVal: number
   ) => {
+    if (chokeGroup === 'dayan_closed' && activeOpenDayanGain) {
+      try {
+        activeOpenDayanGain.gain.setTargetAtTime(0.0001, time, chokeTc);
+      } catch {
+        // Ignore
+      }
+      activeOpenDayanGain = null;
+    } else if (chokeGroup === 'bayan_closed' && activeOpenBayanGain) {
+      try {
+        activeOpenBayanGain.gain.setTargetAtTime(0.0001, time, isAtiDrut ? 0.006 : 0.015);
+      } catch {
+        // Ignore
+      }
+      activeOpenBayanGain = null;
+    }
+
     const picked = realBank.selectStrokeSample(cat, state.pitch, effectiveFineCents);
     if (!picked) return;
     const src = offline.createBufferSource();
     src.buffer = picked.buffer;
     src.detune.setValueAtTime(picked.detuneCents, time);
+
+    const effGain = picked.gainTrim ? gainVal * picked.gainTrim : gainVal;
     const g = offline.createGain();
-    g.gain.setValueAtTime(gainVal, time);
+    g.gain.setValueAtTime(Math.min(1.3, effGain), time);
+
+    if (chokeGroup === 'dayan_open') {
+      activeOpenDayanGain = g;
+    } else if (chokeGroup === 'bayan_open') {
+      activeOpenBayanGain = g;
+    }
+
     const p = offline.createStereoPanner();
     p.pan.value = panVal;
     src.connect(g);
     g.connect(p);
     p.connect(compNode);
     if (state.roomReverbOn) {
-      p.connect(wetSend);
+      const isClosed = chokeGroup === 'dayan_closed' || chokeGroup === 'bayan_closed';
+      if (isClosed) {
+        const closedSend = offline.createGain();
+        closedSend.gain.value = 0.12;
+        p.connect(closedSend);
+        closedSend.connect(wetSend);
+      } else {
+        p.connect(wetSend);
+      }
     }
     src.start(time);
   };
@@ -335,7 +374,7 @@ export async function renderStudioAudioToWav(
     }
 
     if (meta?.marker?.kind === 'sam' && state.metronomeBell) {
-      fireOfflineTabla('ghungroo', tStart, 0.25, 0);
+      fireOfflineTabla('ghungroo', 'dayan_open', tStart, 0.18, 0);
     }
 
     if (state.manjeeraEnabled && meta?.marker) {
@@ -375,15 +414,43 @@ export async function renderStudioAudioToWav(
     }
 
     if (includeTabla) {
+      const isKhaliVibhag = Boolean(
+        meta && taal.vibhags[meta.vibhagIndex]?.marker.kind === 'khali'
+      );
+      const hNorm = state.humanizeAmount / 100;
       const slots = computeMatraSubSlots(bolTokens, matraDur);
-      slots.forEach(({ rawToken: rawTok, offsetSec, durationSec: subDur }) => {
+      slots.forEach(({ rawToken: rawTok, offsetSec, durationSec: subDur }, sIdx) => {
         const subT = tStart + offsetSec;
-        const dVol = state.dayanVolume * 0.92;
-        const bVol = state.bayanVolume * 0.94;
+        const isSamHit = sIdx === 0 && meta?.marker?.kind === 'sam';
+        const isPreSamPickup = matraOneBased === taal.matras && sIdx === slots.length - 1;
+        const rawAccent = isSamHit
+          ? 1.15
+          : sIdx === 0 && meta?.marker?.kind === 'tali'
+            ? 1.06
+            : isPreSamPickup
+              ? 1.03
+              : isKhaliVibhag
+                ? sIdx === 0
+                  ? 0.89
+                  : 0.85
+                : sIdx === 0
+                  ? 0.98
+                  : 0.94;
+        const strictAccent = isSamHit ? 1.04 : 0.98;
+        const accent = strictAccent + (rawAccent - strictAccent) * hNorm;
+
+        const dVol = state.dayanVolume * accent;
+        const bVol = state.bayanVolume * accent;
         const events = resolveBolStrokeEvents(rawTok, subDur, dVol, bVol);
         for (const ev of events) {
           const isBayan = ev.chokeGroup === 'bayan_open' || ev.chokeGroup === 'bayan_closed';
-          fireOfflineTabla(ev.category, subT + ev.delaySec, ev.gain, isBayan ? -0.08 : 0.08);
+          fireOfflineTabla(
+            ev.category,
+            ev.chokeGroup,
+            subT + ev.delaySec,
+            ev.gain,
+            isBayan ? -0.08 : 0.08
+          );
         }
       });
     }

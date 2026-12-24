@@ -38,6 +38,7 @@ export class DayanPitchTuner {
 
   private targetPitch: PitchName = 'C#';
   private targetFineCents = 0;
+  private autoMatchConcertRefHz: 440 | 432 = 440;
   private smoothedCents: number | null = null;
   private holdUntilMs = 0;
   private pendingAutoMatchCb: AutoMatchCallback | null = null;
@@ -141,13 +142,16 @@ export class DayanPitchTuner {
   public async startAutoMatchAppToTabla(
     currentPitch: PitchName,
     currentFineCents: number,
-    onMatched: AutoMatchCallback
+    onMatched: AutoMatchCallback,
+    concertRefHz: 440 | 432 = 440
   ): Promise<void> {
     this.pendingAutoMatchCb = onMatched;
+    this.autoMatchConcertRefHz = concertRefHz;
     this.state.isAutoMatchingApp = true;
     this.emit();
+    const effCents = currentFineCents + (concertRefHz === 432 ? -32 : 0);
     if (!this.state.isListening) {
-      await this.start(currentPitch, currentFineCents);
+      await this.start(currentPitch, effCents);
     }
   }
 
@@ -191,11 +195,13 @@ export class DayanPitchTuner {
       const detected = this.detectFundamentalHz(buf, this.ctx.sampleRate);
       if (detected && detected.clarity >= 0.68) {
         if (this.state.isAutoMatchingApp && this.pendingAutoMatchCb && detected.clarity >= 0.72) {
-          const matched = matchFrequencyToNearestSa(detected.hz);
+          const matched = matchFrequencyToNearestSa(detected.hz, this.autoMatchConcertRefHz);
           const cb = this.pendingAutoMatchCb;
           this.pendingAutoMatchCb = null;
           this.state.isAutoMatchingApp = false;
-          this.setTargetPitch(matched.pitch, matched.fineTuneCents);
+          const matchedEffCents =
+            matched.fineTuneCents + (this.autoMatchConcertRefHz === 432 ? -32 : 0);
+          this.setTargetPitch(matched.pitch, matchedEffCents);
           cb({
             pitch: matched.pitch,
             fineTuneCents: matched.fineTuneCents,

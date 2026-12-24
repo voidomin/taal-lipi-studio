@@ -370,24 +370,40 @@ export class RiyaazAudioEngine {
   public reloadSavedPrefs() {
     this.restoreSavedPrefs();
     if (this.ctx) {
+      const now = this.ctx.currentTime;
       const effCents = this.getEffectiveFineCents();
       this.tanpura.setPitch(this.state.pitch, effCents);
-    this.surpeti.setPitch(this.state.pitch, effCents);
+      this.surpeti.setPitch(this.state.pitch, effCents);
       this.tanpura.setTuning(this.state.tanpuraTuning);
+      this.surpeti.setTuning(this.state.tanpuraTuning);
       this.tanpura.setSpeed(this.state.tanpuraSpeed);
       this.tanpura.setDualEnabled(this.state.dualTanpuraEnabled);
       this.tanpura.setVolume(this.state.tanpuraVolume);
+      this.surpeti.setVolume(this.state.surpetiVolume);
+      if (this.convolver) {
+        this.convolver.buffer = this.realBank.getRoomImpulse(this.ctx, this.state.acousticSpace);
+      }
       if (this.wetBus) {
-        this.wetBus.gain.setTargetAtTime(
-          this.state.roomReverbOn ? 0.18 : 0.0,
-          this.ctx.currentTime,
+        this.wetBus.gain.setTargetAtTime(this.computeTargetWetGain(), now, 0.04);
+      }
+      if (this.crossfeedDirectGain) {
+        this.crossfeedDirectGain.gain.setTargetAtTime(
+          this.state.binauralCrossfeedOn ? 0.90 : 1.0,
+          now,
+          0.04
+        );
+      }
+      if (this.crossfeedBlendGain) {
+        this.crossfeedBlendGain.gain.setTargetAtTime(
+          this.state.binauralCrossfeedOn ? 0.22 : 0.0,
+          now,
           0.04
         );
       }
       if (this.lehraBus) {
         this.lehraBus.gain.setTargetAtTime(
           this.state.lehraVolume * 1.05,
-          this.ctx.currentTime,
+          now,
           0.03
         );
       }

@@ -192,18 +192,23 @@ export function getFineTunedPitchHz(pitch: PitchName, fineTuneCents = 0): number
 
 /**
  * Given any measured frequency in Hz (e.g. from striking physical Tabla Dayan `Na`),
- * finds the nearest PitchName `Sa` AND the exact fine-tune cent offset in [-50, +50]!
+ * finds the nearest PitchName `Sa` AND the exact fine-tune cent offset in [-50, +50]
+ * relative to the active concert pitch standard (`440 Hz` or `432 Hz`)!
  */
-export function matchFrequencyToNearestSa(detectedHz: number): {
+export function matchFrequencyToNearestSa(
+  detectedHz: number,
+  concertRefHz: 440 | 432 = 440
+): {
   pitch: PitchName;
   fineTuneCents: number;
 } {
   let bestPitch: PitchName = 'C#';
   let bestCents = 0;
   let bestAbs = Infinity;
+  const refShiftCents = concertRefHz === 432 ? -32 : 0;
 
   for (const p of PITCH_NAMES) {
-    const madhyaSa = PITCH_FREQUENCIES[p] * 2;
+    const madhyaSa = getFineTunedPitchHz(p, refShiftCents) * 2;
     let cents = 1200 * Math.log2(detectedHz / madhyaSa);
     while (cents > 600) cents -= 1200;
     while (cents < -600) cents += 1200;

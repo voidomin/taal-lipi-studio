@@ -298,6 +298,25 @@ export interface StudioTranslations {
   customTaalNamePlaceholder: string;
   customTaalPatternLabel: string;
   customTaalKhaliLabel: string;
+  surpetiChannel: string;
+  surpetiToggleLabel: string;
+  swarmandalChannel: string;
+  strumBtn: string;
+  dualTanpuraLabel: string;
+  finePitchLabel: string;
+  matchMyTablaBtn: string;
+  strikeNaPrompt: string;
+  manjeeraLabel: string;
+  samBellLabel: string;
+  spacePracticeRoom: string;
+  spaceBaithakHall: string;
+  spaceDarbarHall: string;
+  iemCrossfeedLabel: string;
+  livingFeelLabel: string;
+  livingStrictLabel: string;
+  livingUstadLabel: string;
+  hdOfflinePackLabel: string;
+  cacheOfflineBtn: string;
 }
 
 export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
@@ -374,7 +393,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'Sa',
 
     mixerBtn: 'Studio Sound',
-    mixerTitle: 'Accompaniment, 6-Ch Mixer & Custom Strokes',
+    mixerTitle: 'Accompaniment, 8-Ch Mixer & Custom Strokes',
     dayanChannel: 'Dayan (Treble)',
     bayanChannel: 'Bayan (Bass)',
     lehraChannel: 'Lehra (Nagma)',
@@ -598,6 +617,25 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     customTaalNamePlaceholder: 'e.g. Pancham Sawari',
     customTaalPatternLabel: 'Vibhag Pattern (e.g. 3+4+4+4)',
     customTaalKhaliLabel: 'Khali on Vibhag #',
+    surpetiChannel: 'Sur-Peti',
+    surpetiToggleLabel: 'Sur-Peti (Shruti Box)',
+    swarmandalChannel: 'Swarmandal',
+    strumBtn: '♫ Strum',
+    dualTanpuraLabel: 'Dual Tanpura',
+    finePitchLabel: 'Fine-Pitch (Shruti):',
+    matchMyTablaBtn: 'Match My Tabla',
+    strikeNaPrompt: 'Strike "Na"...',
+    manjeeraLabel: 'Manjeera',
+    samBellLabel: 'Sam Bell',
+    spacePracticeRoom: 'Practice Room',
+    spaceBaithakHall: 'Baithak Hall',
+    spaceDarbarHall: 'Darbar Hall',
+    iemCrossfeedLabel: 'IEM Crossfeed',
+    livingFeelLabel: 'Living Feel:',
+    livingStrictLabel: 'Strict',
+    livingUstadLabel: 'Ustad',
+    hdOfflinePackLabel: 'HD Offline Pack:',
+    cacheOfflineBtn: 'Cache Offline',
   },
 
   kn: {
@@ -673,7 +711,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'ಸ',
 
     mixerBtn: 'ಧ್ವನಿ ಮಿಕ್ಸರ್',
-    mixerTitle: 'ಲೆಹ್ರಾ ರಾಗ, ತಾನ್ಪುರ ಮತ್ತು ೬-ಚಾನೆಲ್ ಮಿಕ್ಸರ್',
+    mixerTitle: 'ಲೆಹ್ರಾ ರಾಗ, ತಾನ್ಪುರ ಮತ್ತು ೮-ಚಾನೆಲ್ ಮಿಕ್ಸರ್',
     dayanChannel: 'ದಾಯನ್ (ತಬಲಾ)',
     bayanChannel: 'ಬಾಯನ್ (ಡಗ್ಗಾ)',
     lehraChannel: 'ಲೆಹ್ರಾ (ನಗ್ಮಾ)',
@@ -897,6 +935,25 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     customTaalNamePlaceholder: 'ಉದಾ: ಪಂಚಮ ಸವಾರಿ',
     customTaalPatternLabel: 'ವಿಭಾಗ ವಿನ್ಯಾಸ (3+4+4+4)',
     customTaalKhaliLabel: 'ಖಾಲಿ ವಿಭಾಗ #',
+    surpetiChannel: 'ಸುರ್-ಪೇಟಿ',
+    surpetiToggleLabel: 'ಸುರ್-ಪೇಟಿ (ಶ್ರುತಿ ಪೆಟ್ಟಿಗೆ)',
+    swarmandalChannel: 'ಸ್ವರಮಂಡಲ',
+    strumBtn: '♫ ಮೀಟಿರಿ',
+    dualTanpuraLabel: 'ಜೋಡಿ ತಾನ್ಪುರ',
+    finePitchLabel: 'ಸೂಕ್ಷ್ಮ ಶ್ರುತಿ:',
+    matchMyTablaBtn: 'ನನ್ನ ತಬಲಾ ಶ್ರುತಿ ಹಿಡಿ',
+    strikeNaPrompt: '"ನಾ" ಬಾರಿಸಿ...',
+    manjeeraLabel: 'ಮಂಜೀರಾ',
+    samBellLabel: 'ಸಮ್ ಗೆಜ್ಜೆ',
+    spacePracticeRoom: 'ಅಭ್ಯಾಸ ಕೋಣೆ',
+    spaceBaithakHall: 'ಬೈಠಕ್ ಹಾಲ್',
+    spaceDarbarHall: 'ದರ್ಬಾರ್ ಸಭಾಂಗಣ',
+    iemCrossfeedLabel: 'IEM ಕ್ರಾಸ್‌ಫೀಡ್',
+    livingFeelLabel: 'ನೈಜ ಸಾಥ್:',
+    livingStrictLabel: 'ನಿಖರ',
+    livingUstadLabel: 'ಉಸ್ತಾದ್',
+    hdOfflinePackLabel: 'ಆಫ್‌ಲೈನ್ ಧ್ವನಿ ಪ್ಯಾಕ್:',
+    cacheOfflineBtn: 'ಆಫ್‌ಲೈನ್ ಉಳಿಸಿ',
   },
 
   hi: {
@@ -972,7 +1029,7 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     tonicSa: 'सा',
 
     mixerBtn: 'ध्वनि मिक्सर',
-    mixerTitle: 'लहरा राग, तानपूरा व ६-चैनल मिक्सर',
+    mixerTitle: 'लहरा राग, तानपूरा व ८-चैनल मिक्सर',
     dayanChannel: 'दायाँ (तबला)',
     bayanChannel: 'बायाँ (डग्गा)',
     lehraChannel: 'लहरा (नग़मा)',
@@ -1196,6 +1253,25 @@ export const UI_STRINGS: Record<ScriptCode, StudioTranslations> = {
     customTaalNamePlaceholder: 'जैसे पंचम सवारी',
     customTaalPatternLabel: 'विभाग क्रम (जैसे 3+4+4+4)',
     customTaalKhaliLabel: 'खाली विभाग #',
+    surpetiChannel: 'सुर-पेटी',
+    surpetiToggleLabel: 'सुर-पेटी (श्रुति बॉक्स)',
+    swarmandalChannel: 'स्वरमंडल',
+    strumBtn: '♫ झंकार',
+    dualTanpuraLabel: 'युगल तानपूरा',
+    finePitchLabel: 'सूक्ष्म श्रुति:',
+    matchMyTablaBtn: 'मेरे तबले से मिलाएँ',
+    strikeNaPrompt: '"ना" बजाएँ...',
+    manjeeraLabel: 'मंजीरा',
+    samBellLabel: 'सम घंटी',
+    spacePracticeRoom: 'अभ्यास कक्ष',
+    spaceBaithakHall: 'बैठक हॉल',
+    spaceDarbarHall: 'दरबार सभागार',
+    iemCrossfeedLabel: 'IEM क्रॉसफ़ीड',
+    livingFeelLabel: 'सजीव संगत:',
+    livingStrictLabel: 'सटीक',
+    livingUstadLabel: 'उस्ताद',
+    hdOfflinePackLabel: 'ऑफ़लाइन ऑडियो पैक:',
+    cacheOfflineBtn: 'ऑफ़लाइन सहेजें',
   },
 };
 

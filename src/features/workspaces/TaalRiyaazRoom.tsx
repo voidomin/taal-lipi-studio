@@ -470,7 +470,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <div ref={taalStripRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 flex-1">
+          <div ref={taalStripRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-3 flex-1">
           {allTaals.map((taalItem) => {
             const isSel = taalItem.id === selectedTaal.id;
             return (

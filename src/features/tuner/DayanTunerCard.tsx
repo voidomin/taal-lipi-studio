@@ -227,7 +227,7 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
 
   const clampedCents = cents !== null ? Math.max(-50, Math.min(50, cents)) : 0;
   const needlePct = 50 + (clampedCents / 50) * 46;
-  const targetHz = (getFineTunedPitchHz(pitch, fineTuneCents) * 2).toFixed(1);
+  const targetHz = (getFineTunedPitchHz(pitch, effectiveCents) * 2).toFixed(1);
   const fineLabel =
     fineTuneCents === 0
       ? ''
@@ -306,7 +306,8 @@ export const DayanTunerCard: React.FC<DayanTunerCardProps> = ({
           >
             {PITCH_NAMES.map((p) => (
               <option key={p} value={p}>
-                {t.tonicSa}: {p} ({(getFineTunedPitchHz(p, 0) * 2).toFixed(1)} Hz)
+                {t.tonicSa}: {p} (
+                {(getFineTunedPitchHz(p, concertRefHz === 432 ? -32 : 0) * 2).toFixed(1)} Hz)
               </option>
             ))}
           </select>

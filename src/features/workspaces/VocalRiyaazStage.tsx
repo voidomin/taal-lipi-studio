@@ -981,7 +981,14 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                   </span>
                 </div>
                 <p className={`text-[10.5px] mt-0.5 ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
-                  {activeAlankarPreset.hint[script]}
+                  {alankarId === 'aroha_avaroha'
+                    ? `${ragaArohaTokens.map((tok) => renderSwaraInScript(tok, script)).join(' ')}  —  ${[
+                        ...ragaArohaTokens,
+                      ]
+                        .reverse()
+                        .map((tok) => renderSwaraInScript(tok, script))
+                        .join(' ')}`
+                    : activeAlankarPreset.hint[script]}
                 </p>
               </div>
 
@@ -1245,7 +1252,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                 <button
                   type="button"
                   onClick={onToggleSurpeti}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold ml-1"
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ml-1 ${scriptClass}`}
                   style={{
                     backgroundColor: playbackState.surpetiOn
                       ? 'var(--accent-sam)'
@@ -1253,9 +1260,9 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
                     color: playbackState.surpetiOn ? '#fff' : 'var(--text-secondary)',
                     border: '1px solid var(--border-subtle)',
                   }}
-                  title="Sur-Peti (Shruti Box) Continuous Reed Drone"
+                  title={t.surpetiToggleLabel}
                 >
-                  Sur-Peti {playbackState.surpetiOn ? 'ON' : 'OFF'}
+                  {t.surpetiChannel} {playbackState.surpetiOn ? 'ON' : 'OFF'}
                 </button>
               )}
 

@@ -522,6 +522,10 @@ export const App: React.FC = () => {
   }, [selectedTaal]);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [workspace, role]);
+
+  useEffect(() => {
     if (workspace === 'bandish_studio') {
       riyaazEngine.setLayaLock(null);
     } else {

@@ -101,13 +101,13 @@ export const LayerIsolationStrip: React.FC<LayerIsolationStripProps> = ({
 
   if (variant === 'popover_wrap') {
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {layers.map((ly) => (
           <button
             key={ly.id}
             type="button"
             onClick={ly.onClick}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${scriptClass}`}
             style={{
               backgroundColor: ly.active ? 'var(--accent-sam)' : 'var(--bg-elevated)',
               color: ly.active ? '#ffffff' : 'var(--text-muted)',

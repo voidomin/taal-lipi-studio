@@ -1,6 +1,7 @@
-const CACHE_VERSION = 'taal-lipi-v13-offline';
+const CACHE_VERSION = 'taal-lipi-v14-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v7';
+const AUDIO_CACHE = 'taal-lipi-audio-v8';
+const FONT_CACHE = 'taal-lipi-fonts-v1';
 
 // Automatically populated at build time by vite.config.ts with hashed /assets/*.js & *.css bundles
 const BUILD_ASSET_URLS = /* __VITE_PRECACHE_ASSETS__ */ [];
@@ -266,7 +267,7 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((k) => k !== SHELL_CACHE && k !== AUDIO_CACHE)
+          .filter((k) => k !== SHELL_CACHE && k !== AUDIO_CACHE && k !== FONT_CACHE)
           .map((k) => caches.delete(k))
       );
       await self.clients.claim();
@@ -279,6 +280,28 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // 0. Google Fonts (Noto Sans Kannada & Devanagari stylesheets + .woff2 glyphs): Cache-First for 100% cold-offline script fidelity!
+  if (
+    url.hostname === 'fonts.googleapis.com' ||
+    url.hostname === 'fonts.gstatic.com'
+  ) {
+    event.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((networkRes) => {
+            if (networkRes && (networkRes.status === 200 || networkRes.type === 'opaque')) {
+              void cache.put(req, networkRes.clone());
+            }
+            return networkRes;
+          });
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // 1. Audio samples & icons: Cache-First (instant 0ms offline audio on Android & iOS!)

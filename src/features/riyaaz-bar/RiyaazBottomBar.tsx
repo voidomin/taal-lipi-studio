@@ -452,19 +452,14 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold">
-                    Fine-Pitch (Shruti Offset):{' '}
+                  <span className={`text-[11px] font-bold ${scriptClass}`}>
+                    {t.finePitchLabel}{' '}
                     <strong style={{ color: 'var(--accent-sam)' }}>
                       {state.fineTuneCents > 0
                         ? `+${state.fineTuneCents}`
                         : state.fineTuneCents}
                       c
                     </strong>
-                    {state.fineTuneCents === 0 && (
-                      <span className="ml-1 font-normal" style={{ color: 'var(--text-muted)' }}>
-                        (Standard)
-                      </span>
-                    )}
                   </span>
                   <div className="flex items-center gap-1">
                     {state.fineTuneCents !== 0 && (
@@ -506,7 +501,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                               onNotify?.(
                                 `✓ Matched Tabla: Sa = ${matched.pitch} (${sign}${matched.fineTuneCents}c)`
                               );
-                            }
+                            },
+                            state.concertRefHz
                           )
                           .catch(() => {
                             dayanPitchTuner.stop();
@@ -524,8 +520,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       }}
                     >
                       <Sparkles className="w-3 h-3" />
-                      <span>
-                        {autoMatchingTabla ? 'Strike "Na"...' : 'Match My Tabla'}
+                      <span className={scriptClass}>
+                        {autoMatchingTabla ? t.strikeNaPrompt : t.matchMyTablaBtn}
                       </span>
                     </button>
                   </div>
@@ -571,7 +567,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                         : 'var(--text-primary)',
                     }}
                   >
-                    <span>Dual Tanpura</span>
+                    <span className={scriptClass}>{t.dualTanpuraLabel}</span>
                     <input
                       type="checkbox"
                       checked={state.dualTanpuraEnabled}
@@ -582,7 +578,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
                   {onToggleSurpeti && (
                     <label
-                      className="col-span-2 inline-flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                      className={`col-span-2 inline-flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${scriptClass}`}
                       style={{
                         backgroundColor: state.surpetiOn
                           ? 'var(--accent-sam-soft)'
@@ -592,7 +588,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                           : 'var(--text-primary)',
                       }}
                     >
-                      <span>Sur-Peti (Shruti Box Reed Drone · {state.tanpuraTuning})</span>
+                      <span>{t.surpetiToggleLabel} · {state.tanpuraTuning}</span>
                       <input
                         type="checkbox"
                         checked={state.surpetiOn}
@@ -624,14 +620,14 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                   <button
                     type="button"
                     onClick={onStrumSwarmandal}
-                    className="px-2 py-1 rounded-lg text-[11px] font-bold"
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold ${scriptClass}`}
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       color: 'var(--accent-tali)',
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    ♫ Strum
+                    {t.strumBtn}
                   </button>
                 </div>
               </div>
@@ -670,7 +666,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     ...(onSetSurpetiVolume
                       ? [
                           {
-                            label: 'Sur-Peti',
+                            label: t.surpetiChannel,
                             val: state.surpetiVolume,
                             max: 1.0,
                             set: onSetSurpetiVolume,
@@ -678,7 +674,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                         ]
                       : []),
                     {
-                      label: 'Swarmandal',
+                      label: t.swarmandalChannel,
                       val: state.swarmandalVolume,
                       max: 1.0,
                       set: onSetSwarmandalVolume,
@@ -819,9 +815,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                           >
                             {(
                               [
-                                { id: 'practice_room', label: 'Practice Room' },
-                                { id: 'baithak_hall', label: 'Baithak Hall' },
-                                { id: 'darbar_hall', label: 'Darbar Hall' },
+                                { id: 'practice_room', label: t.spacePracticeRoom },
+                                { id: 'baithak_hall', label: t.spaceBaithakHall },
+                                { id: 'darbar_hall', label: t.spaceDarbarHall },
                               ] as const
                             ).map((sp) => {
                               const active = state.acousticSpace === sp.id && state.roomReverbOn;
@@ -830,7 +826,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                                   key={sp.id}
                                   type="button"
                                   onClick={() => onSetAcousticSpace(sp.id)}
-                                  className="px-2 py-0.5 rounded text-[10px] font-bold"
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${scriptClass}`}
                                   style={{
                                     backgroundColor: active ? 'var(--accent-tali)' : 'transparent',
                                     color: active ? '#fff' : 'var(--text-secondary)',
@@ -844,14 +840,14 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                         )}
 
                         {onSetBinauralCrossfeed && (
-                          <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer">
+                          <label className={`inline-flex items-center gap-1 text-[10.5px] font-semibold cursor-pointer ${scriptClass}`}>
                             <input
                               type="checkbox"
                               checked={state.binauralCrossfeedOn}
                               onChange={(e) => onSetBinauralCrossfeed(e.target.checked)}
                               className="accent-[var(--accent-sam)]"
                             />
-                            <span>IEM Crossfeed</span>
+                            <span>{t.iemCrossfeedLabel}</span>
                           </label>
                         )}
                       </div>
@@ -859,13 +855,13 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                       {onSetHumanizeAmount && (
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className="text-[10.5px] font-semibold whitespace-nowrap"
+                            className={`text-[10.5px] font-semibold whitespace-nowrap ${scriptClass}`}
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            Living Feel:
+                            {t.livingFeelLabel}
                           </span>
-                          <span className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
-                            Strict
+                          <span className={`text-[9.5px] ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                            {t.livingStrictLabel}
                           </span>
                           <input
                             type="range"
@@ -877,20 +873,20 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                             aria-label="Living Accompanist Humanize Amount"
                             className="flex-1 accent-[var(--accent-sam)] cursor-pointer"
                           />
-                          <span className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
-                            Ustad ({state.humanizeAmount}%)
+                          <span className={`text-[9.5px] ${scriptClass}`} style={{ color: 'var(--text-muted)' }}>
+                            {t.livingUstadLabel} ({formatNumberInScript(state.humanizeAmount, script)}%)
                           </span>
                         </div>
                       )}
 
                       {packStatus?.supported && (
-                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <div className={`flex items-center justify-between gap-2 text-[10.5px] ${scriptClass}`}>
                           <span style={{ color: 'var(--text-secondary)' }}>
-                            HD Offline Pack:{' '}
+                            {t.hdOfflinePackLabel}{' '}
                             <strong style={{ color: packStatus.isComplete ? 'var(--accent-tali)' : 'var(--text-primary)' }}>
                               {cachingPack && cacheProgress
-                                ? `${cacheProgress.done}/${cacheProgress.total}`
-                                : `${packStatus.cachedCount}/${packStatus.totalCount} stems`}
+                                ? `${formatNumberInScript(cacheProgress.done, script)}/${formatNumberInScript(cacheProgress.total, script)}`
+                                : `${formatNumberInScript(packStatus.cachedCount, script)}/${formatNumberInScript(packStatus.totalCount, script)}`}
                             </strong>
                           </span>
                           {!packStatus.isComplete && (
@@ -912,14 +908,14 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                                   );
                                 });
                               }}
-                              className="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${scriptClass}`}
                               style={{
                                 backgroundColor: 'var(--accent-sam-soft)',
                                 color: 'var(--accent-sam)',
                                 border: '1px solid var(--accent-sam)',
                               }}
                             >
-                              {cachingPack ? 'Caching...' : 'Cache Offline'}
+                              {cachingPack ? '...' : t.cacheOfflineBtn}
                             </button>
                           )}
                         </div>
@@ -941,7 +937,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                         : 'var(--text-muted)',
                     }}
                   >
-                    <span>Manjeera</span>
+                    <span>{t.manjeeraLabel}</span>
                   </button>
 
                   <button
@@ -962,14 +958,14 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                     ) : (
                       <BellOff className="w-3.5 h-3.5" />
                     )}
-                    <span>{t.sam} Bell</span>
+                    <span>{t.samBellLabel}</span>
                   </button>
 
                   {onSetHapticSam && (
                     <button
                       type="button"
                       onClick={() => onSetHapticSam(!state.hapticSamEnabled)}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ${scriptClass}`}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-bold ${scriptClass}`}
                       style={{
                         backgroundColor: state.hapticSamEnabled
                           ? 'var(--accent-sam-soft)'
@@ -979,7 +975,8 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                           : 'var(--text-muted)',
                       }}
                     >
-                      <span>📳 {t.hapticSamLabel}</span>
+                      <span aria-hidden="true">📳</span>
+                      <span>{t.hapticSamLabel}</span>
                     </button>
                   )}
                 </div>
