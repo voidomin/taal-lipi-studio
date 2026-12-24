@@ -2440,29 +2440,38 @@ export class RiyaazAudioEngine {
       }
     }
 
+    const isClosedStroke =
+      chokeGroup === 'dayan_closed' || chokeGroup === 'bayan_closed';
     const velFilter = this.ctx.createBiquadFilter();
-    if (velNorm < 0.48) {
+    if (!isClosedStroke && velNorm < 0.48) {
+      // Soft open *rakha* strokes warm up smoothly; closed strokes (Ta-Ka / Ti-Ra-Ki-Ta) stay crisp & dry!
       velFilter.type = 'lowpass';
       const cutoff =
-        chokeGroup === 'bayan_open' || chokeGroup === 'bayan_closed'
+        chokeGroup === 'bayan_open'
           ? 2800 + velNorm * 5200
           : 4100 + velNorm * 7800;
       velFilter.frequency.setValueAtTime(cutoff, time);
       velFilter.Q.setValueAtTime(0.65, time);
-    } else if (velNorm > 0.74) {
+    } else if (velNorm > 0.72 || category === 'kat') {
       velFilter.type = 'peaking';
       const biteFreq =
         category === 'kat' || chokeGroup === 'bayan_closed'
-          ? 1850
-          : chokeGroup === 'bayan_open'
-            ? 920
-            : 2950;
+          ? 1950
+          : chokeGroup === 'dayan_closed'
+            ? 2650
+            : chokeGroup === 'bayan_open'
+              ? 920
+              : 2950;
+      const boostDb =
+        category === 'kat'
+          ? 1.8 + Math.max(0, velNorm - 0.5) * 3.2
+          : Math.max(0, velNorm - 0.72) * 7.8;
       velFilter.frequency.setValueAtTime(biteFreq, time);
       velFilter.Q.setValueAtTime(1.15, time);
-      velFilter.gain.setValueAtTime((velNorm - 0.74) * 8.2, time); // up to +2.1 dB dynamic accent snap
+      velFilter.gain.setValueAtTime(boostDb, time);
     } else {
       velFilter.type = 'lowpass';
-      velFilter.frequency.setValueAtTime(13500, time);
+      velFilter.frequency.setValueAtTime(15000, time);
       velFilter.Q.setValueAtTime(0.5, time);
     }
 

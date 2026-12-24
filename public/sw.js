@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'taal-lipi-v12-offline';
+const CACHE_VERSION = 'taal-lipi-v13-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const AUDIO_CACHE = 'taal-lipi-audio-v6';
+const AUDIO_CACHE = 'taal-lipi-audio-v7';
 
 // Automatically populated at build time by vite.config.ts with hashed /assets/*.js & *.css bundles
 const BUILD_ASSET_URLS = /* __VITE_PRECACHE_ASSETS__ */ [];
