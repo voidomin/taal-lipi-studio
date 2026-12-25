@@ -2231,7 +2231,11 @@ export class RiyaazAudioEngine {
     if (this.state.metronomeBell && marker && marker.kind === 'sam' && !isGapMuteNow) {
       this.triggerSamGhungroo(startTime);
     }
-    if (this.state.manjeeraEnabled && marker && !isGapMuteNow) {
+    if (
+      this.state.manjeeraEnabled &&
+      (marker || this.state.bpm <= 220) &&
+      !isGapMuteNow
+    ) {
       this.swarmandal.triggerManjeera(this.ctx, this.dryBus, startTime, marker, 0.52);
     }
 

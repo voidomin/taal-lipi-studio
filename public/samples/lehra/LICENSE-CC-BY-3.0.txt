@@ -11,9 +11,13 @@ Audio Sample Licenses & Attributions
      * `santoor/` (High-Tension Steel-Wire Box Zither — `Chordophones/Zithers/Dan Tranh`)
      * `bansuri/` (Carved-Wood Hollow-Bore Bass & Tenor Duct Flutes — `Aerophones/Edge-blown Aerophones/Baroque Bass & Tenor Recorder`)
      * `sarangi_tarab/` (Bowed Metallic Sympathetic Wires — `Chordophones/Zithers/Psaltery, Bowed and Plucked`)
-     * `../tabla/ghungroo.wav`, `../tabla/manjeera_open.mp3`, `../tabla/manjeera_closed.mp3` (Brass Ankle Bells & Himalayan Bronze Hand Bells)
+     * `../tabla/ghungroo.wav` (Brass Ankle Bells)
      * `../claps/` (Multi-velocity human hand claps)
    - Source: https://github.com/sgossner/VCSL (Versilian Studios LLC, CC0 1.0 Public Domain Dedication).
+
+4. Wikimedia Commons Open Audio — Paired Cast-Bronze Manjeera / Finger Cymbals
+   - Files: `../tabla/manjeera_open.mp3`, `../tabla/manjeera_closed.mp3`
+   - Source: https://commons.wikimedia.org/wiki/File:Finger_cymbals.ogg (Wikimedia Commons)
 
 3. Creative Commons Attribution 3.0 Unported (CC BY 3.0) — Tone.js Instruments
    - Folders: `harmonium/`, `harp/` (Swarmandal Concert Harp), `sarangi/` (formant-mastered bowed Cello & Violin body)

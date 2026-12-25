@@ -25,6 +25,7 @@ export class SwarmandalAndManjeeraEngine {
     | null = null;
   private manjeeraOpenBuf: AudioBuffer | null = null;
   private manjeeraClosedBuf: AudioBuffer | null = null;
+  private activeOpenManjeeraGain: GainNode | null = null;
   private sweepToggle = 0;
   private manjeeraRr = 0;
 
@@ -222,31 +223,54 @@ export class SwarmandalAndManjeeraEngine {
     ctx: AudioContext,
     destination: AudioNode,
     time: number,
-    marker: AngMarker,
+    marker?: AngMarker,
     volume = 0.48
   ) {
     if (volume <= 0.005) return;
 
-    const isKhali = marker.kind === 'khali';
+    const isOpenClash = marker?.kind === 'sam' || marker?.kind === 'tali';
+
+    // Physical two-hand bronze cup choke: clapping the cups shut ("Chak") damps any previous open "Chhan" ring!
+    if (!isOpenClash && this.activeOpenManjeeraGain) {
+      try {
+        this.activeOpenManjeeraGain.gain.cancelScheduledValues(time);
+        this.activeOpenManjeeraGain.gain.setTargetAtTime(0.0001, time, 0.009);
+      } catch {
+        // Ignore if already ended
+      }
+      this.activeOpenManjeeraGain = null;
+    }
+
     const real = this.realManjeeraProvider?.();
-    let buf: AudioBuffer | null = isKhali ? real?.closed ?? null : real?.open ?? null;
+    let buf: AudioBuffer | null = isOpenClash
+      ? real?.open ?? null
+      : real?.closed ?? null;
     if (!buf) {
       this.ensureManjeeraBuffers(ctx);
-      buf = isKhali ? this.manjeeraClosedBuf : this.manjeeraOpenBuf;
+      buf = isOpenClash ? this.manjeeraOpenBuf : this.manjeeraClosedBuf;
     }
     if (!buf) return;
 
     this.manjeeraRr = (this.manjeeraRr + 1) % 5;
-    const microCents = [-11, 7, -4, 12, -8][this.manjeeraRr];
+    const microCents = [-14, 9, -6, 16, -10][this.manjeeraRr];
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.detune.setValueAtTime(microCents, time);
 
     const gainMul =
-      marker.kind === 'sam' ? 0.68 : marker.kind === 'tali' ? 0.48 : 0.34;
+      marker?.kind === 'sam'
+        ? 0.72
+        : marker?.kind === 'tali'
+          ? 0.54
+          : marker?.kind === 'khali'
+            ? 0.48
+            : 0.24; // Gentle closed "chak" chhand pulse on inner beats
     const g = ctx.createGain();
     g.gain.setValueAtTime(Math.min(0.95, volume * gainMul), time);
+    if (isOpenClash) {
+      this.activeOpenManjeeraGain = g;
+    }
 
     src.connect(g);
     g.connect(destination);

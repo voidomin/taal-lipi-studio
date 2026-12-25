@@ -377,12 +377,15 @@ export async function renderStudioAudioToWav(
       fireOfflineTabla('ghungroo', 'dayan_open', tStart, 0.18, 0);
     }
 
-    if (state.manjeeraEnabled && meta?.marker) {
+    if (
+      state.manjeeraEnabled &&
+      (meta?.marker || state.bpm * effectiveSpeedScale <= 220)
+    ) {
       swarmandal.triggerManjeera(
         offline as unknown as AudioContext,
         centerBus,
         tStart,
-        meta.marker,
+        meta?.marker,
         0.52
       );
     }
