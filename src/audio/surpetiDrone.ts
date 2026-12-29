@@ -1,6 +1,22 @@
 import { CalibratedSampleZone } from './lehraEngine';
 import { getFineTunedPitchHz, PitchName, TanpuraTuning } from './tanpuraDrone';
 
+const SURPETI_CURVE_LEN = 32;
+function buildSurpetiFadeIn(peak: number): Float32Array {
+  const c = new Float32Array(SURPETI_CURVE_LEN);
+  for (let i = 0; i < SURPETI_CURVE_LEN; i++) {
+    c[i] = Math.max(0.0002, peak * Math.sin((i / (SURPETI_CURVE_LEN - 1)) * Math.PI * 0.5));
+  }
+  return c;
+}
+function buildSurpetiFadeOut(peak: number): Float32Array {
+  const c = new Float32Array(SURPETI_CURVE_LEN);
+  for (let i = 0; i < SURPETI_CURVE_LEN; i++) {
+    c[i] = Math.max(0.0002, peak * Math.cos((i / (SURPETI_CURVE_LEN - 1)) * Math.PI * 0.5));
+  }
+  return c;
+}
+
 /**
  * Authentic Sur-Peti (Indian Shruti Box) Continuous Reed Drone Engine:
  * - Zero extra sample download: reuses the studio-calibrated Indian Harmonium reed bank
@@ -142,10 +158,9 @@ export class SurpetiDrone {
 
         const g = this.ctx.createGain();
         const peak = Math.min(0.45, note.weight * 0.44 * zone.normGain);
-        g.gain.setValueAtTime(0.0002, startTime);
-        g.gain.linearRampToValueAtTime(peak, startTime + fadeSec);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeIn(peak), startTime, fadeSec);
         g.gain.setValueAtTime(peak, startTime + grainDur - fadeSec);
-        g.gain.linearRampToValueAtTime(0.0002, startTime + grainDur);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeOut(peak), startTime + grainDur - fadeSec, fadeSec);
 
         src.connect(g);
         g.connect(this.warmLp);
@@ -162,10 +177,9 @@ export class SurpetiDrone {
         osc.detune.setValueAtTime(note.detuneOffset, startTime);
         const g = this.ctx.createGain();
         const peak = note.weight * 0.14;
-        g.gain.setValueAtTime(0.0002, startTime);
-        g.gain.linearRampToValueAtTime(peak, startTime + fadeSec);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeIn(peak), startTime, fadeSec);
         g.gain.setValueAtTime(peak, startTime + grainDur - fadeSec);
-        g.gain.linearRampToValueAtTime(0.0002, startTime + grainDur);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeOut(peak), startTime + grainDur - fadeSec, fadeSec);
         osc.connect(g);
         g.connect(this.warmLp);
         osc.start(startTime);
@@ -220,12 +234,13 @@ export class SurpetiDrone {
 
         const g = offline.createGain();
         const peak = Math.min(0.45, note.weight * 0.44 * picked.zone.normGain);
-        const fIn = t === 0 ? 0.12 : fadeSec;
-        const fOut = Math.min(fadeSec, Math.max(0.08, (end - t) * 0.35));
-        g.gain.setValueAtTime(0.0002, t);
-        g.gain.linearRampToValueAtTime(peak, Math.min(end, t + fIn));
-        g.gain.setValueAtTime(peak, Math.max(t + fIn, end - fOut));
-        g.gain.linearRampToValueAtTime(0.0002, end);
+        const segDur = Math.max(0.08, end - t);
+        const fIn = Math.min(segDur * 0.45, t === 0 ? 0.12 : fadeSec);
+        const fOut = Math.min(segDur * 0.45, Math.max(0.04, segDur * 0.35));
+        const holdAt = Math.max(t + fIn, end - fOut);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeIn(peak), t, Math.max(0.02, fIn));
+        g.gain.setValueAtTime(peak, holdAt);
+        g.gain.setValueCurveAtTime(buildSurpetiFadeOut(peak), holdAt, Math.max(0.02, end - holdAt));
 
         src.connect(g);
         g.connect(lp);

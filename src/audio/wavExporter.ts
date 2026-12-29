@@ -187,6 +187,23 @@ export async function renderStudioAudioToWav(
   padhantBus.connect(padhantHp);
   padhantHp.connect(centerBus);
 
+  // Subtle ensemble room buses matching live engine (Swarmandal 0.24, Claps/Manjeera/Ghungroo 0.16)
+  const swarmandalBus = offline.createGain();
+  swarmandalBus.connect(centerBus);
+  const ensemblePercBus = offline.createGain();
+  ensemblePercBus.connect(centerBus);
+  if (state.roomReverbOn) {
+    const swRev = offline.createGain();
+    swRev.gain.value = 0.24;
+    swarmandalBus.connect(swRev);
+    swRev.connect(wetSend);
+
+    const epRev = offline.createGain();
+    epRev.gain.value = 0.16;
+    ensemblePercBus.connect(epRev);
+    epRev.connect(wetSend);
+  }
+
   const effectiveLehraTimbre: LehraTimbre =
     opts.kind === 'lehra_backing' && state.lehraTimbre === 'off'
       ? 'harmonium'
@@ -213,7 +230,7 @@ export async function renderStudioAudioToWav(
       const tanPanner = offline.createStereoPanner();
       tanPanner.pan.value = panPos;
       const tanGain = offline.createGain();
-      tanGain.gain.value = state.tanpuraVolume * 0.85 * trim;
+      tanGain.gain.value = state.tanpuraVolume * 0.85 * trim * tanpuraSample.gainTrim;
       tanGain.connect(tanPanner);
       tanPanner.connect(compNode);
 
@@ -225,6 +242,13 @@ export async function renderStudioAudioToWav(
       const grainDur = tanpuraSample.buffer.duration / rate;
       const overlap = state.tanpuraSpeed === 'slow' ? 0.86 : state.tanpuraSpeed === 'fast' ? 0.56 : 0.72;
       const stepDur = Math.max(1.4, grainDur * overlap);
+      const epLen = 32;
+      const epIn = new Float32Array(epLen);
+      const epOut = new Float32Array(epLen);
+      for (let i = 0; i < epLen; i++) {
+        epIn[i] = Math.max(0.0001, Math.sin((i / (epLen - 1)) * Math.PI * 0.5));
+        epOut[i] = Math.max(0.0001, Math.cos((i / (epLen - 1)) * Math.PI * 0.5));
+      }
 
       for (let t = startOffsetSec; t < totalSec; t += stepDur) {
         const src = offline.createBufferSource();
@@ -232,10 +256,15 @@ export async function renderStudioAudioToWav(
         src.playbackRate.setValueAtTime(rate, t);
         const g = offline.createGain();
         const fade = Math.min(1.0, grainDur * 0.22);
-        g.gain.setValueAtTime(t === 0 ? 0.85 : 0.001, t);
-        g.gain.linearRampToValueAtTime(1.0, t + fade);
-        g.gain.setValueAtTime(1.0, t + Math.max(fade, grainDur - fade));
-        g.gain.linearRampToValueAtTime(0.001, t + grainDur);
+        if (t === 0) {
+          g.gain.setValueAtTime(0.85, t);
+          g.gain.linearRampToValueAtTime(1.0, t + fade);
+        } else {
+          g.gain.setValueCurveAtTime(epIn, t, fade);
+        }
+        const outStart = t + Math.max(fade, grainDur - fade);
+        g.gain.setValueAtTime(1.0, outStart);
+        g.gain.setValueCurveAtTime(epOut, outStart, fade);
         src.connect(g);
         g.connect(tanGain);
         src.start(t);
@@ -363,7 +392,7 @@ export async function renderStudioAudioToWav(
       if ((avartanOneBased - 1) % cycleInterval === 0) {
         swarmandal.triggerSwarmandalSweep(
           offline as unknown as AudioContext,
-          centerBus,
+          swarmandalBus,
           tStart,
           effectiveLehraRaga,
           state.pitch,
@@ -380,7 +409,7 @@ export async function renderStudioAudioToWav(
     if (state.manjeeraEnabled) {
       swarmandal.triggerManjeera(
         offline as unknown as AudioContext,
-        centerBus,
+        ensemblePercBus,
         tStart,
         taal.id,
         matraOneBased,
@@ -392,7 +421,7 @@ export async function renderStudioAudioToWav(
     if (meta?.marker && state.clapsEnabled) {
       padhant.triggerAngClapOrWave(
         offline as unknown as AudioContext,
-        centerBus,
+        ensemblePercBus,
         tStart,
         meta.marker,
         state.clapsVolume

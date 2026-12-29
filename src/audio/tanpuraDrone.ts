@@ -18,6 +18,23 @@ export type TanpuraSpeed = 'slow' | 'medium' | 'fast';
 export interface TanpuraSampleEntry {
   buffer: AudioBuffer;
   naturalHz: number;
+  gainTrim?: number;
+}
+
+const EP_CURVE_LEN = 32;
+function buildEqualPowerFadeIn(peak: number): Float32Array {
+  const c = new Float32Array(EP_CURVE_LEN);
+  for (let i = 0; i < EP_CURVE_LEN; i++) {
+    c[i] = Math.max(0.0001, peak * Math.sin((i / (EP_CURVE_LEN - 1)) * Math.PI * 0.5));
+  }
+  return c;
+}
+function buildEqualPowerFadeOut(peak: number): Float32Array {
+  const c = new Float32Array(EP_CURVE_LEN);
+  for (let i = 0; i < EP_CURVE_LEN; i++) {
+    c[i] = Math.max(0.0001, peak * Math.cos((i / (EP_CURVE_LEN - 1)) * Math.PI * 0.5));
+  }
+  return c;
 }
 
 export const PITCH_FREQUENCIES: Record<PitchName, number> = {
@@ -376,15 +393,19 @@ export class TanpuraDrone {
     src.buffer = sample.buffer;
     src.playbackRate.setValueAtTime(rate, startTime);
 
-    const streamTrim = this.dualEnabled ? (which === 'primary' ? 0.78 : 0.68) : 1.0;
+    const rootTrim = sample.gainTrim ?? 1.0;
+    const streamTrim = (this.dualEnabled ? (which === 'primary' ? 0.78 : 0.68) : 1.0) * rootTrim;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(streamTrim, startTime + fadeSec);
+    g.gain.setValueCurveAtTime(buildEqualPowerFadeIn(streamTrim), startTime, fadeSec);
     g.gain.setValueAtTime(
       streamTrim,
       startTime + Math.max(fadeSec, effectiveDur - fadeSec)
     );
-    g.gain.linearRampToValueAtTime(0.0001, startTime + effectiveDur);
+    g.gain.setValueCurveAtTime(
+      buildEqualPowerFadeOut(streamTrim),
+      startTime + Math.max(fadeSec, effectiveDur - fadeSec),
+      fadeSec
+    );
 
     const targetOut =
       which === 'secondary'
