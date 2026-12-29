@@ -3,6 +3,7 @@ node_modules/
 
 # Production build
 dist/
+coverage/
 
 # Android generated build outputs (synced from dist/ automatically via cap sync)
 android/.gradle/
