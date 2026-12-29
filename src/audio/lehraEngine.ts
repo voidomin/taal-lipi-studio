@@ -68,107 +68,106 @@ const INSTRUMENT_SAMPLE_SPECS: Record<
     { url: '/samples/lehra/harmonium/A4.mp3', naturalHz: 442.49 },
     { url: '/samples/lehra/harmonium/C5.mp3', naturalHz: 526.5 },
   ],
-  // 10-zone Goat-Skin Belly Formant Bowed Sarangi Body (C3..E5, Mandra to Taar)
+  // 10-zone -> 8 steady Goat-Skin Belly Formant Bowed Sarangi Body zones (C3..E5, Mandra to Taar)
+  // Dropped unstable E3.mp3 (-12.6c bow sag) & C4.mp3 (24.5c mid-bow wobble); sub-sample calibrated.
   sarangi: [
-    { url: '/samples/lehra/sarangi/C3.mp3', naturalHz: 130.75 },
-    { url: '/samples/lehra/sarangi/E3.mp3', naturalHz: 164.31 },
-    { url: '/samples/lehra/sarangi/G3.mp3', naturalHz: 195.88 },
-    { url: '/samples/lehra/sarangi/A3.mp3', naturalHz: 220.31 },
-    { url: '/samples/lehra/sarangi/C4.mp3', naturalHz: 260.27 },
-    { url: '/samples/lehra/sarangi/E4.mp3', naturalHz: 330.07 },
-    { url: '/samples/lehra/sarangi/G4.mp3', naturalHz: 392.27 },
-    { url: '/samples/lehra/sarangi/A4.mp3', naturalHz: 444.4 },
-    { url: '/samples/lehra/sarangi/C5.mp3', naturalHz: 523.16 },
-    { url: '/samples/lehra/sarangi/E5.mp3', naturalHz: 665.54 },
+    { url: '/samples/lehra/sarangi/C3.mp3', naturalHz: 130.76 },
+    { url: '/samples/lehra/sarangi/G3.mp3', naturalHz: 195.97 },
+    { url: '/samples/lehra/sarangi/A3.mp3', naturalHz: 220.42 },
+    { url: '/samples/lehra/sarangi/E4.mp3', naturalHz: 330.02 },
+    { url: '/samples/lehra/sarangi/G4.mp3', naturalHz: 392.45 },
+    { url: '/samples/lehra/sarangi/A4.mp3', naturalHz: 444.05 },
+    { url: '/samples/lehra/sarangi/C5.mp3', naturalHz: 522.55 },
+    { url: '/samples/lehra/sarangi/E5.mp3', naturalHz: 666.0 },
   ],
-  // Real recorded CC0 Bowed Metallic Wire Sympathetic *Tarab* Layer (VCSL Bowed Psaltery)
+  // Real recorded CC0 Bowed Metallic Wire Sympathetic *Tarab* Layer (VCSL Bowed Psaltery), sub-sample calibrated
   sarangi_tarab: [
-    { url: '/samples/lehra/sarangi_tarab/AS4.mp3', naturalHz: 466.02 },
-    { url: '/samples/lehra/sarangi_tarab/C5.mp3', naturalHz: 522.34 },
-    { url: '/samples/lehra/sarangi_tarab/D5.mp3', naturalHz: 586.18 },
-    { url: '/samples/lehra/sarangi_tarab/E5.mp3', naturalHz: 659.35 },
-    { url: '/samples/lehra/sarangi_tarab/FS5.mp3', naturalHz: 740.47 },
-    { url: '/samples/lehra/sarangi_tarab/GS5.mp3', naturalHz: 829.48 },
+    { url: '/samples/lehra/sarangi_tarab/AS4.mp3', naturalHz: 466.45 },
+    { url: '/samples/lehra/sarangi_tarab/C5.mp3', naturalHz: 522.8 },
+    { url: '/samples/lehra/sarangi_tarab/D5.mp3', naturalHz: 587.8 },
+    { url: '/samples/lehra/sarangi_tarab/E5.mp3', naturalHz: 658.8 },
+    { url: '/samples/lehra/sarangi_tarab/FS5.mp3', naturalHz: 740.4 },
+    { url: '/samples/lehra/sarangi_tarab/GS5.mp3', naturalHz: 830.5 },
   ],
-  // 14-zone Carved-Wood Hollow-Bore Flute Bank (CC0 VCSL Bass & Tenor Wood Flutes, C#3..F#5)
+  // 14-zone Carved-Wood Hollow-Bore Flute Bank (CC0 VCSL Bass & Tenor Wood Flutes, C#3..F#5), sub-sample calibrated
   bansuri: [
-    { url: '/samples/lehra/bansuri/CS3.mp3', naturalHz: 134.86 },
-    { url: '/samples/lehra/bansuri/FS3.mp3', naturalHz: 184.95 },
-    { url: '/samples/lehra/bansuri/GS3.mp3', naturalHz: 207.52 },
-    { url: '/samples/lehra/bansuri/AS3.mp3', naturalHz: 232.17 },
-    { url: '/samples/lehra/bansuri/C4.mp3', naturalHz: 262.51 },
-    { url: '/samples/lehra/bansuri/D4.mp3', naturalHz: 293.5 },
-    { url: '/samples/lehra/bansuri/E4.mp3', naturalHz: 329.06 },
-    { url: '/samples/lehra/bansuri/FS4.mp3', naturalHz: 370.6 },
-    { url: '/samples/lehra/bansuri/GS4.mp3', naturalHz: 415.66 },
-    { url: '/samples/lehra/bansuri/AS4.mp3', naturalHz: 466.59 },
-    { url: '/samples/lehra/bansuri/C5.mp3', naturalHz: 524.19 },
-    { url: '/samples/lehra/bansuri/D5.mp3', naturalHz: 587.75 },
-    { url: '/samples/lehra/bansuri/E5.mp3', naturalHz: 660.06 },
-    { url: '/samples/lehra/bansuri/FS5.mp3', naturalHz: 741.46 },
+    { url: '/samples/lehra/bansuri/CS3.mp3', naturalHz: 134.96 },
+    { url: '/samples/lehra/bansuri/FS3.mp3', naturalHz: 185.06 },
+    { url: '/samples/lehra/bansuri/GS3.mp3', naturalHz: 207.65 },
+    { url: '/samples/lehra/bansuri/AS3.mp3', naturalHz: 232.85 },
+    { url: '/samples/lehra/bansuri/C4.mp3', naturalHz: 262.15 },
+    { url: '/samples/lehra/bansuri/D4.mp3', naturalHz: 293.75 },
+    { url: '/samples/lehra/bansuri/E4.mp3', naturalHz: 329.05 },
+    { url: '/samples/lehra/bansuri/FS4.mp3', naturalHz: 370.72 },
+    { url: '/samples/lehra/bansuri/GS4.mp3', naturalHz: 415.99 },
+    { url: '/samples/lehra/bansuri/AS4.mp3', naturalHz: 466.55 },
+    { url: '/samples/lehra/bansuri/C5.mp3', naturalHz: 522.65 },
+    { url: '/samples/lehra/bansuri/D5.mp3', naturalHz: 587.82 },
+    { url: '/samples/lehra/bansuri/E5.mp3', naturalHz: 659.82 },
+    { url: '/samples/lehra/bansuri/FS5.mp3', naturalHz: 741.25 },
   ],
-  // 13-zone High-Tension Steel-Wire Box Zither Bank for Kashmiri Santoor (CC0 VCSL Dan Tranh, C#3..F#5)
+  // 13-zone High-Tension Steel-Wire Box Zither Bank for Kashmiri Santoor (CC0 VCSL Dan Tranh, C#3..F#5), perceptual decay calibrated
   santoor: [
-    { url: '/samples/lehra/santoor/CS3.mp3', naturalHz: 140.0 },
-    { url: '/samples/lehra/santoor/DS3.mp3', naturalHz: 157.5 },
-    { url: '/samples/lehra/santoor/FS3.mp3', naturalHz: 186.08 },
-    { url: '/samples/lehra/santoor/GS3.mp3', naturalHz: 210.0 },
-    { url: '/samples/lehra/santoor/B3.mp3', naturalHz: 247.75 },
-    { url: '/samples/lehra/santoor/CS4.mp3', naturalHz: 284.52 },
-    { url: '/samples/lehra/santoor/DS4.mp3', naturalHz: 312.77 },
-    { url: '/samples/lehra/santoor/FS4.mp3', naturalHz: 367.5 },
-    { url: '/samples/lehra/santoor/GS4.mp3', naturalHz: 412.15 },
-    { url: '/samples/lehra/santoor/B4.mp3', naturalHz: 495.51 },
-    { url: '/samples/lehra/santoor/CS5.mp3', naturalHz: 551.25 },
-    { url: '/samples/lehra/santoor/DS5.mp3', naturalHz: 621.13 },
-    { url: '/samples/lehra/santoor/FS5.mp3', naturalHz: 735.0 },
+    { url: '/samples/lehra/santoor/CS3.mp3', naturalHz: 140.84 },
+    { url: '/samples/lehra/santoor/DS3.mp3', naturalHz: 158.24 },
+    { url: '/samples/lehra/santoor/FS3.mp3', naturalHz: 186.5 },
+    { url: '/samples/lehra/santoor/GS3.mp3', naturalHz: 210.72 },
+    { url: '/samples/lehra/santoor/B3.mp3', naturalHz: 249.54 },
+    { url: '/samples/lehra/santoor/CS4.mp3', naturalHz: 286.68 },
+    { url: '/samples/lehra/santoor/DS4.mp3', naturalHz: 313.11 },
+    { url: '/samples/lehra/santoor/FS4.mp3', naturalHz: 368.62 },
+    { url: '/samples/lehra/santoor/GS4.mp3', naturalHz: 413.96 },
+    { url: '/samples/lehra/santoor/B4.mp3', naturalHz: 494.4 },
+    { url: '/samples/lehra/santoor/CS5.mp3', naturalHz: 554.22 },
+    { url: '/samples/lehra/santoor/DS5.mp3', naturalHz: 623.25 },
+    { url: '/samples/lehra/santoor/FS5.mp3', naturalHz: 737.6 },
   ],
-  // Studio multi-sampled Indian Concert Sitar (16 zones, CC0, Dr. Narayan Bhagawan Raikar), YIN pitch-calibrated
+  // Studio multi-sampled Indian Concert Sitar (16 zones, CC0, Dr. Narayan Bhagawan Raikar), sub-sample calibrated
   sitar: [
-    { url: '/samples/lehra/sitar/C3.mp3', naturalHz: 131.5 },
+    { url: '/samples/lehra/sitar/C3.mp3', naturalHz: 131.58 },
     { url: '/samples/lehra/sitar/D3.mp3', naturalHz: 147.88 },
-    { url: '/samples/lehra/sitar/E3.mp3', naturalHz: 166.33 },
-    { url: '/samples/lehra/sitar/F3.mp3', naturalHz: 175.39 },
-    { url: '/samples/lehra/sitar/G3.mp3', naturalHz: 198.1 },
+    { url: '/samples/lehra/sitar/E3.mp3', naturalHz: 166.31 },
+    { url: '/samples/lehra/sitar/F3.mp3', naturalHz: 175.74 },
+    { url: '/samples/lehra/sitar/G3.mp3', naturalHz: 198.08 },
     { url: '/samples/lehra/sitar/A3.mp3', naturalHz: 219.5 },
-    { url: '/samples/lehra/sitar/C4.mp3', naturalHz: 262.58 },
-    { url: '/samples/lehra/sitar/D4.mp3', naturalHz: 296.71 },
-    { url: '/samples/lehra/sitar/E4.mp3', naturalHz: 329.02 },
-    { url: '/samples/lehra/sitar/F4.mp3', naturalHz: 349.84 },
-    { url: '/samples/lehra/sitar/G4.mp3', naturalHz: 394.38 },
-    { url: '/samples/lehra/sitar/A4.mp3', naturalHz: 437.04 },
-    { url: '/samples/lehra/sitar/C5.mp3', naturalHz: 526.04 },
-    { url: '/samples/lehra/sitar/D5.mp3', naturalHz: 599.91 },
-    { url: '/samples/lehra/sitar/E5.mp3', naturalHz: 664.03 },
-    { url: '/samples/lehra/sitar/F5.mp3', naturalHz: 696.78 },
+    { url: '/samples/lehra/sitar/C4.mp3', naturalHz: 262.6 },
+    { url: '/samples/lehra/sitar/D4.mp3', naturalHz: 294.85 },
+    { url: '/samples/lehra/sitar/E4.mp3', naturalHz: 328.98 },
+    { url: '/samples/lehra/sitar/F4.mp3', naturalHz: 349.79 },
+    { url: '/samples/lehra/sitar/G4.mp3', naturalHz: 394.46 },
+    { url: '/samples/lehra/sitar/A4.mp3', naturalHz: 437.25 },
+    { url: '/samples/lehra/sitar/C5.mp3', naturalHz: 525.46 },
+    { url: '/samples/lehra/sitar/D5.mp3', naturalHz: 591.44 },
+    { url: '/samples/lehra/sitar/E5.mp3', naturalHz: 664.08 },
+    { url: '/samples/lehra/sitar/F5.mp3', naturalHz: 702.45 },
   ],
-  // Real recorded CC0 Sitar *Meend* Fret-Pull Slides (12 zones, Dr. Narayan Bhagawan Raikar), YIN settled-pitch calibrated
+  // Real recorded CC0 Sitar *Meend* Fret-Pull Slides (12 zones, Dr. Narayan Bhagawan Raikar), sub-sample calibrated
   sitar_slide: [
-    { url: '/samples/lehra/sitar_slide/C3.mp3', naturalHz: 131.0 },
-    { url: '/samples/lehra/sitar_slide/E3.mp3', naturalHz: 164.45 },
-    { url: '/samples/lehra/sitar_slide/G3.mp3', naturalHz: 196.28 },
-    { url: '/samples/lehra/sitar_slide/A3.mp3', naturalHz: 219.11 },
-    { url: '/samples/lehra/sitar_slide/C4.mp3', naturalHz: 260.67 },
-    { url: '/samples/lehra/sitar_slide/E4.mp3', naturalHz: 325.55 },
-    { url: '/samples/lehra/sitar_slide/G4.mp3', naturalHz: 394.86 },
-    { url: '/samples/lehra/sitar_slide/A4.mp3', naturalHz: 434.53 },
-    { url: '/samples/lehra/sitar_slide/C5.mp3', naturalHz: 527.18 },
-    { url: '/samples/lehra/sitar_slide/D5.mp3', naturalHz: 589.15 },
-    { url: '/samples/lehra/sitar_slide/E5.mp3', naturalHz: 657.86 },
-    { url: '/samples/lehra/sitar_slide/G5.mp3', naturalHz: 791.56 },
+    { url: '/samples/lehra/sitar_slide/C3.mp3', naturalHz: 130.74 },
+    { url: '/samples/lehra/sitar_slide/E3.mp3', naturalHz: 164.68 },
+    { url: '/samples/lehra/sitar_slide/G3.mp3', naturalHz: 195.78 },
+    { url: '/samples/lehra/sitar_slide/A3.mp3', naturalHz: 219.72 },
+    { url: '/samples/lehra/sitar_slide/C4.mp3', naturalHz: 261.25 },
+    { url: '/samples/lehra/sitar_slide/E4.mp3', naturalHz: 327.88 },
+    { url: '/samples/lehra/sitar_slide/G4.mp3', naturalHz: 392.8 },
+    { url: '/samples/lehra/sitar_slide/A4.mp3', naturalHz: 438.84 },
+    { url: '/samples/lehra/sitar_slide/C5.mp3', naturalHz: 522.95 },
+    { url: '/samples/lehra/sitar_slide/D5.mp3', naturalHz: 586.93 },
+    { url: '/samples/lehra/sitar_slide/E5.mp3', naturalHz: 658.57 },
+    { url: '/samples/lehra/sitar_slide/G5.mp3', naturalHz: 783.55 },
   ],
-  // Real recorded Concert Harp multi-samples (CC-BY 3.0) powering both Swarmandal & Kashmiri Santoor
+  // Real recorded Concert Harp multi-samples (CC-BY 3.0) powering Swarmandal, sub-sample calibrated
   harp: [
-    { url: '/samples/lehra/harp/C3.mp3', naturalHz: 130.28 },
-    { url: '/samples/lehra/harp/E3.mp3', naturalHz: 164.48 },
-    { url: '/samples/lehra/harp/G3.mp3', naturalHz: 196.35 },
-    { url: '/samples/lehra/harp/B3.mp3', naturalHz: 247.02 },
-    { url: '/samples/lehra/harp/D4.mp3', naturalHz: 292.36 },
-    { url: '/samples/lehra/harp/F4.mp3', naturalHz: 350.85 },
-    { url: '/samples/lehra/harp/A4.mp3', naturalHz: 435.74 },
-    { url: '/samples/lehra/harp/C5.mp3', naturalHz: 517.28 },
-    { url: '/samples/lehra/harp/E5.mp3', naturalHz: 661.31 },
-    { url: '/samples/lehra/harp/G5.mp3', naturalHz: 794.24 },
+    { url: '/samples/lehra/harp/C3.mp3', naturalHz: 130.65 },
+    { url: '/samples/lehra/harp/E3.mp3', naturalHz: 164.39 },
+    { url: '/samples/lehra/harp/G3.mp3', naturalHz: 195.05 },
+    { url: '/samples/lehra/harp/B3.mp3', naturalHz: 245.22 },
+    { url: '/samples/lehra/harp/D4.mp3', naturalHz: 291.58 },
+    { url: '/samples/lehra/harp/F4.mp3', naturalHz: 348.99 },
+    { url: '/samples/lehra/harp/A4.mp3', naturalHz: 437.51 },
+    { url: '/samples/lehra/harp/C5.mp3', naturalHz: 520.22 },
+    { url: '/samples/lehra/harp/E5.mp3', naturalHz: 654.9 },
+    { url: '/samples/lehra/harp/G5.mp3', naturalHz: 780.14 },
   ],
 };
 
@@ -254,7 +253,8 @@ function calibrateSampleZone(
     : snapToRisingZeroCrossing(
         ch0,
         Math.min(
-          Math.floor(ch0.length * 0.35),
+          Math.floor(ch0.length * 0.22),
+          attackIdx + Math.floor(0.28 * sr),
           Math.max(attackIdx + Math.floor(0.08 * sr), steadyWin * win)
         )
       );
@@ -807,7 +807,7 @@ export class LehraSynth {
     raga: LehraRagaId,
     volume: number,
     fineTuneCents = 0,
-    avartanOneBased = 1,
+    _avartanOneBased = 1,
     humanizeFactor = 0.65
   ) {
     if (timbre === 'off' || volume <= 0.005) return;
@@ -871,15 +871,8 @@ export class LehraSynth {
       const samBoost = 1.0 + (rawArch - 1.0) * h;
       const isLegatoContinuation =
         !isSamAttack && Math.abs(noteStart - this.lastNoteEndTime) < 0.09;
-      // Every 4th Avartan (when Living Accompanist Humanize >= 35%), add a delicate *Kan-swara* grace inflection!
-      const usePeriodicKanOrnament =
-        h >= 0.35 &&
-        avartanOneBased > 1 &&
-        avartanOneBased % 4 === 0 &&
-        !isSamAttack &&
-        cell.length === 1 &&
-        extraHoldBeats >= 1 &&
-        noteDurSec >= 0.55;
+      // Disabled blind +112c chromatic kan spike (was out-of-raga on non-semitone swaras like Ga in Yaman)
+      const usePeriodicKanOrnament = false;
 
       if (timbre === 'santoor') {
         this.scheduleSantoorVoice(
@@ -1174,8 +1167,8 @@ export class LehraSynth {
     }
 
     const glideDurSec = useKanOrnament ? 0.048 : timbre === 'sarangi' ? 0.032 : 0.022;
-    const vibratoCents =
-      timbre === 'sarangi' ? 7.5 : timbre === 'bansuri' ? 5.0 : 0.0;
+    // Keep pure acoustic recorded bow/breath tone — zero synthetic 5.2 Hz sine LFO wobble!
+    const vibratoCents = 0;
 
     // Primary acoustic voice (uses pressurized steady offset on legato notes & fast ornaments!)
     const useSteady = isLegatoContinuation || durationSec < 0.36;
@@ -1216,7 +1209,7 @@ export class LehraSynth {
           startTime,
           stopTime,
           true,
-          3.5
+          0
         );
       }
     }

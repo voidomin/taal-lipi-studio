@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'taal-lipi-v17-offline';
+const CACHE_VERSION = 'taal-lipi-v18-offline';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const AUDIO_CACHE = 'taal-lipi-audio-v11';
 const FONT_CACHE = 'taal-lipi-fonts-v1';

@@ -155,6 +155,8 @@ export class RiyaazAudioEngine {
   private lehraBus: GainNode | null = null;
   private padhantBus: GainNode | null = null;
   private tanpuraBus: GainNode | null = null;
+  private ensemblePercBus: GainNode | null = null;
+  private swarmandalBus: GainNode | null = null;
   private profileLowShelf: BiquadFilterNode | null = null;
   private profileMidNotch: BiquadFilterNode | null = null;
   private profileHighShelf: BiquadFilterNode | null = null;
@@ -773,6 +775,21 @@ export class RiyaazAudioEngine {
       this.tanpuraBus.connect(this.dryBus);
       this.tanpuraBus.connect(tanpuraRoomSend);
       tanpuraRoomSend.connect(this.convolver);
+
+      // Subtle ensemble room buses so Swarmandal, Claps, Manjeera & Ghungroo share the active room space
+      this.swarmandalBus = this.ctx.createGain();
+      const swarmandalRevSend = this.ctx.createGain();
+      swarmandalRevSend.gain.value = 0.24;
+      this.swarmandalBus.connect(this.dryBus);
+      this.swarmandalBus.connect(swarmandalRevSend);
+      swarmandalRevSend.connect(this.convolver);
+
+      this.ensemblePercBus = this.ctx.createGain();
+      const ensemblePercRevSend = this.ctx.createGain();
+      ensemblePercRevSend.gain.value = 0.16;
+      this.ensemblePercBus.connect(this.dryBus);
+      this.ensemblePercBus.connect(ensemblePercRevSend);
+      ensemblePercRevSend.connect(this.convolver);
 
       // Dedicated 160 Hz high-pass Padhant bus so spoken vocal plosives never muddy Bayan or pump compressor
       this.padhantBus = this.ctx.createGain();
@@ -2220,7 +2237,7 @@ export class RiyaazAudioEngine {
       if ((avartanOneBased - 1) % cycleInterval === 0) {
         this.swarmandal.triggerSwarmandalSweep(
           this.ctx,
-          this.dryBus,
+          this.swarmandalBus ?? this.dryBus,
           startTime,
           this.state.lehraRaga,
           this.state.pitch,
@@ -2237,7 +2254,7 @@ export class RiyaazAudioEngine {
     if (this.state.manjeeraEnabled && !isGapMuteNow) {
       this.swarmandal.triggerManjeera(
         this.ctx,
-        this.dryBus,
+        this.ensemblePercBus ?? this.dryBus,
         startTime,
         this.taal.id,
         matraOneBased,
@@ -2250,7 +2267,7 @@ export class RiyaazAudioEngine {
     if (marker && this.state.clapsEnabled && this.state.clapsVolume > 0.01 && !isGapMuteNow) {
       this.padhant.triggerAngClapOrWave(
         this.ctx,
-        this.dryBus,
+        this.ensemblePercBus ?? this.dryBus,
         startTime,
         marker,
         this.state.clapsVolume
@@ -2557,7 +2574,7 @@ export class RiyaazAudioEngine {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.18, time);
       src.connect(g);
-      g.connect(this.dryBus);
+      g.connect(this.ensemblePercBus ?? this.dryBus);
       src.start(time);
     }
   }

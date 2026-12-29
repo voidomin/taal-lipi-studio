@@ -14,7 +14,7 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
   na: [
     { file: 'na_c_1.wav', naturalHz: 262.86 },
     { file: 'na_cs_1.wav', naturalHz: 278.36 },
-    { file: 'na_d_1.wav', naturalHz: 288.56 },
+    { file: 'na_d_1.wav', naturalHz: 288.56, rmsTrim: 0.68 },
     { file: 'na_ds_1.wav', naturalHz: 309.11 },
     { file: 'na_ds_2.wav', naturalHz: 309.11 },
     { file: 'na_ds_3.wav', naturalHz: 309.32 },
@@ -61,18 +61,18 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'ti_3.wav' },
   ],
   ra: [
-    { file: 'ra_1.wav' },
-    { file: 'ra_2.wav' },
+    { file: 'ra_1.wav', rmsTrim: 1.22 },
+    { file: 'ra_2.wav', rmsTrim: 0.84 },
   ],
   tta: [
-    { file: 'tta_1.wav' },
-    { file: 'tta_2.wav' },
-    { file: 'tta_3.wav' },
+    { file: 'tta_1.wav', rmsTrim: 0.82 },
+    { file: 'tta_2.wav', rmsTrim: 1.14 },
+    { file: 'tta_3.wav', rmsTrim: 1.14 },
   ],
   ge: [
     { file: 'ge_1.wav' },
-    { file: 'ge_2.wav' },
-    { file: 'ge_3.wav' },
+    { file: 'ge_2.wav', rmsTrim: 1.18 },
+    { file: 'ge_3.wav', rmsTrim: 0.74 },
     { file: 'ge_4.wav' },
   ],
   ga: [
@@ -85,8 +85,8 @@ const SAMPLE_MANIFEST: Record<string, SampleZoneEntry[]> = {
     { file: 'ke_3.wav' },
   ],
   kat: [
-    { file: 'kat_1.wav' },
-    { file: 'kat_2.wav' },
+    { file: 'kat_1.wav', rmsTrim: 1.18 },
+    { file: 'kat_2.wav', rmsTrim: 0.86 },
   ],
   ghungroo: [
     { file: 'ghungroo.wav' },
@@ -113,6 +113,7 @@ export type TanpuraRootId = 'c3' | 'ds3' | 'fs3' | 'a3';
 interface TanpuraRootSpec {
   id: TanpuraRootId;
   naturalHz: number;
+  gainTrim: number;
   urls: Record<TanpuraTuning, string>;
 }
 
@@ -120,6 +121,7 @@ const TANPURA_ROOT_SPECS: Record<TanpuraRootId, TanpuraRootSpec> = {
   c3: {
     id: 'c3',
     naturalHz: 131.25,
+    gainTrim: 0.94,
     urls: {
       PA: '/samples/tabla/tanpura_g.mp3',
       MA: '/samples/tabla/tanpura_ma.mp3',
@@ -130,6 +132,7 @@ const TANPURA_ROOT_SPECS: Record<TanpuraRootId, TanpuraRootSpec> = {
   ds3: {
     id: 'ds3',
     naturalHz: 155.56,
+    gainTrim: 1.08,
     urls: {
       PA: '/samples/tanpura/ds3_pa.mp3',
       MA: '/samples/tanpura/ds3_ma.mp3',
@@ -140,6 +143,7 @@ const TANPURA_ROOT_SPECS: Record<TanpuraRootId, TanpuraRootSpec> = {
   fs3: {
     id: 'fs3',
     naturalHz: 185.0,
+    gainTrim: 1.13,
     urls: {
       PA: '/samples/tanpura/fs3_pa.mp3',
       MA: '/samples/tanpura/fs3_ma.mp3',
@@ -150,6 +154,7 @@ const TANPURA_ROOT_SPECS: Record<TanpuraRootId, TanpuraRootSpec> = {
   a3: {
     id: 'a3',
     naturalHz: 220.0,
+    gainTrim: 1.2,
     urls: {
       PA: '/samples/tanpura/a3_pa.mp3',
       MA: '/samples/tanpura/a3_ma.mp3',
@@ -201,6 +206,7 @@ export class RealTablaSampleBank {
   private isLoaded = false;
   private roundRobinCounters = new Map<string, number>();
   private roomImpulse: AudioBuffer | null = null;
+  private baithakBalanced = false;
 
   public setCustomStrokeBuffer(category: string, buffer: AudioBuffer) {
     this.customBuffers.set(category, buffer);
@@ -282,7 +288,7 @@ export class RealTablaSampleBank {
     tuning: TanpuraTuning = 'PA',
     pitch: PitchName = 'C#',
     fineTuneCents = 0
-  ): { buffer: AudioBuffer; naturalHz: number } | null {
+  ): { buffer: AudioBuffer; naturalHz: number; gainTrim: number } | null {
     const preferredRoot = resolveNearestTanpuraRoot(pitch, fineTuneCents);
     const candidateRoots: TanpuraRootId[] =
       preferredRoot === 'c3' ? ['c3'] : [preferredRoot, 'c3'];
@@ -294,7 +300,7 @@ export class RealTablaSampleBank {
         this.tanpuraRootBuffers.get(url) ??
         this.tanpuraRootBuffers.get(spec.urls.PA);
       if (buf) {
-        return { buffer: buf, naturalHz: spec.naturalHz };
+        return { buffer: buf, naturalHz: spec.naturalHz, gainTrim: spec.gainTrim };
       }
     }
 
@@ -309,15 +315,15 @@ export class RealTablaSampleBank {
     const legacyBuf =
       this.buffers.get(legacyFile) ?? this.buffers.get('tanpura_g.mp3');
     if (!legacyBuf) return null;
-    return { buffer: legacyBuf, naturalHz: 131.25 };
+    return { buffer: legacyBuf, naturalHz: 131.25, gainTrim: 0.94 };
   }
 
   public getTanpuraSamples(
     pitch: PitchName = 'C#',
     fineTuneCents = 0
-  ): Partial<Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number }>> {
+  ): Partial<Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number; gainTrim: number }>> {
     const out: Partial<
-      Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number }>
+      Record<TanpuraTuning, { buffer: AudioBuffer; naturalHz: number; gainTrim: number }>
     > = {};
     for (const tuning of ['PA', 'MA', 'NI', 'SA'] as TanpuraTuning[]) {
       const entry = this.getTanpuraBuffer(tuning, pitch, fineTuneCents);
@@ -345,6 +351,27 @@ export class RealTablaSampleBank {
           : 'baithak_ir.wav';
     const realIr = this.buffers.get(file) ?? this.buffers.get('baithak_ir.wav');
     if (realIr) {
+      // Balance baithak_ir.wav (+1.63 dB left tilt) once in-place without clipping
+      if (file === 'baithak_ir.wav' && !this.baithakBalanced && realIr.numberOfChannels >= 2) {
+        const ch0 = realIr.getChannelData(0);
+        const ch1 = realIr.getChannelData(1);
+        let lSq = 0;
+        let rSq = 0;
+        for (let i = 0; i < ch0.length; i++) {
+          lSq += ch0[i] * ch0[i];
+          rSq += ch1[i] * ch1[i];
+        }
+        if (lSq > 0 && rSq > 0) {
+          const target = Math.sqrt(lSq * rSq);
+          const gL = Math.sqrt(target / lSq);
+          const gR = Math.sqrt(target / rSq);
+          for (let i = 0; i < ch0.length; i++) {
+            ch0[i] *= gL;
+            ch1[i] *= gR;
+          }
+        }
+        this.baithakBalanced = true;
+      }
       return realIr;
     }
     if (this.roomImpulse && this.roomImpulse.sampleRate === ctx.sampleRate) {
@@ -424,11 +451,12 @@ export class RealTablaSampleBank {
       const buffer = this.buffers.get(chosen.entry.file);
       if (!buffer) return null;
 
-      // Add tiny human micro-variation (±3 cents)
+      // Add tiny human micro-variation (±3 cents) and apply per-take rmsTrim leveling
       const microHumanCents = ((rr % 3) - 1) * 2.5;
       return {
         buffer,
         detuneCents: chosen.cents + microHumanCents,
+        gainTrim: chosen.entry.rmsTrim ?? 1.0,
       };
     }
 
