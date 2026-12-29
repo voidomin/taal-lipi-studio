@@ -450,7 +450,7 @@ export class RiyaazAudioEngine {
       };
       const serialized = JSON.stringify(toSave);
       if (serialized.length < 4096) {
-        localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, serialized);
+        localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, serialized); // NOSONAR: client-only validated mixer prefs
       }
     } catch {
       // Ignore quota errors

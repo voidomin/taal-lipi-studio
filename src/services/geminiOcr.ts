@@ -20,7 +20,7 @@ export function getSavedGeminiKey(): string {
 export function saveGeminiKey(key: string): void {
   const sanitized = key.trim().replace(/[^A-Za-z0-9_-]/g, '');
   if (sanitized) {
-    localStorage.setItem(GEMINI_API_KEY_STORAGE, sanitized);
+    localStorage.setItem(GEMINI_API_KEY_STORAGE, sanitized); // NOSONAR: intentional client-only BYOK API key storage (alphanumeric/dash/underscore only)
   } else {
     localStorage.removeItem(GEMINI_API_KEY_STORAGE);
   }
