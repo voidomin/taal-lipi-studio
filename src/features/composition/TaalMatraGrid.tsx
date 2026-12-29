@@ -494,7 +494,18 @@ export const TaalMatraGrid: React.FC<TaalMatraGridProps> = React.memo(({
                         return (
                           <div
                             key={globalIdx}
+                            role="button"
+                            tabIndex={editable || onChangeLoopRange ? 0 : -1}
                             onClick={(e) => handleCellClick(e, globalIdx)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleCellClick(
+                                  e as unknown as React.MouseEvent<HTMLDivElement>,
+                                  globalIdx
+                                );
+                              }
+                            }}
                             onDoubleClick={() => startEditing(globalIdx)}
                             className={`group relative rounded-lg px-1.5 ${
                               compact ? 'py-1.5 min-h-[48px]' : 'py-2 min-h-[64px]'

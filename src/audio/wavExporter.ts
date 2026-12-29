@@ -99,17 +99,7 @@ export async function renderStudioAudioToWav(
     const comp = opts.composition;
     cellsToRender.push(...taal.theka.map((c) => [...c]));
     for (const sec of comp.sections) {
-      const sCells = sec.cells.map((c) => [...c]);
-      if (
-        sec.role === 'tihai' &&
-        sCells.length > taal.matras &&
-        sCells.length % taal.matras === 1
-      ) {
-        // Hold tail of final Sam!
-        cellsToRender.push(...sCells);
-      } else {
-        cellsToRender.push(...sCells);
-      }
+      cellsToRender.push(...sec.cells.map((c) => [...c]));
     }
   } else {
     const cycles = Math.max(1, opts.avartans ?? 4);

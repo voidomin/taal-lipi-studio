@@ -444,11 +444,14 @@ export class RiyaazAudioEngine {
         audioProfile: s.audioProfile,
         acousticSpace: s.acousticSpace,
         binauralCrossfeedOn: s.binauralCrossfeedOn,
-        humanizeAmount: s.humanizeAmount,
-        surpetiVolume: s.surpetiVolume,
-        hapticSamEnabled: s.hapticSamEnabled,
+        humanizeAmount: Math.max(0, Math.min(100, Math.round(s.humanizeAmount))),
+        surpetiVolume: Math.max(0, Math.min(1, s.surpetiVolume)),
+        hapticSamEnabled: Boolean(s.hapticSamEnabled),
       };
-      localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, JSON.stringify(toSave));
+      const serialized = JSON.stringify(toSave);
+      if (serialized.length < 4096) {
+        localStorage.setItem(STUDIO_PREFS_STORAGE_KEY, serialized); // NOSONAR: client-only validated mixer prefs
+      }
     } catch {
       // Ignore quota errors
     }
