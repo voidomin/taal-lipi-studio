@@ -17,7 +17,9 @@ import {
   getSwaraJustRatio,
   LEHRA_RAGA_LIST,
   renderSwaraInScript,
+  resetCustomNagmaSwaras,
   resolveLehraForTaal,
+  saveCustomNagmaSwaras,
   VOCAL_ALANKAR_PATTERNS,
 } from '../lehras/lehraCompositions';
 import { generateSmartPaltasFromKayda } from '../palta/paltaGenerator';
@@ -567,5 +569,35 @@ describe('Laya-Gated Taal Forms, 420 BPM Ati-Drut & Radel-Style Sam Endings', ()
     const firstPreset = COMPOSED_KAYDA_PRESETS[0];
     expect(resolveCanonicalPreset({ id: `seed-v7-${firstPreset.id}` })?.id).toBe(firstPreset.id);
     expect(resolveCanonicalPreset('non-existent-id')).toBeUndefined();
+  });
+
+  it('sanitizes and persists custom Nagma overrides in localStorage', () => {
+    const store = new Map<string, string>();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    (globalThis as { localStorage?: Storage }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+      clear: () => store.clear(),
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      get length() {
+        return store.size;
+      },
+    };
+    try {
+      const custom16 = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['S'] : ['G']));
+      saveCustomNagmaSwaras('yaman', 16, custom16);
+      const resolved = resolveLehraForTaal('yaman', 16);
+      expect(resolved.isCustomEdited).toBe(true);
+      expect(resolved.matraSwaras).toEqual(custom16);
+      resetCustomNagmaSwaras('yaman', 16);
+      expect(resolveLehraForTaal('yaman', 16).isCustomEdited).toBeFalsy();
+    } finally {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
   });
 });
