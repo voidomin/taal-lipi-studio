@@ -54,10 +54,16 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/55 backdrop-blur-xs"
       onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
         className="w-full max-w-3xl max-h-[88vh] rounded-2xl overflow-hidden flex flex-col shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -65,6 +71,7 @@ export const StudioGuideModal: React.FC<StudioGuideModalProps> = ({
           color: 'var(--text-primary)',
         }}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div

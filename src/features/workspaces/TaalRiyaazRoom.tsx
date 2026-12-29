@@ -1338,6 +1338,14 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                   return (
                     <div
                       key={prakar.id}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          (e.currentTarget as HTMLDivElement).click();
+                        }
+                      }}
                       onClick={() => {
                         setSelectedPrakarId(prakar.id);
                         const nextCells =
@@ -1530,6 +1538,14 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                   return (
                     <div
                       key={ending.id}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectEndingId?.(ending.id);
+                        }
+                      }}
                       onClick={() => onSelectEndingId && onSelectEndingId(ending.id)}
                       className={`rounded-xl p-3 space-y-2 cursor-pointer transition-all ${scriptClass}`}
                       style={{
@@ -1978,6 +1994,17 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                     return (
                       <div
                         key={matraNum}
+                        role="button"
+                        tabIndex={editingNagmaBeat !== null ? 0 : -1}
+                        onKeyDown={(e) => {
+                          if (
+                            editingNagmaBeat !== null &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            setEditingNagmaBeat(idx);
+                          }
+                        }}
                         onClick={() => {
                           if (editingNagmaBeat !== null) {
                             setEditingNagmaBeat(idx);

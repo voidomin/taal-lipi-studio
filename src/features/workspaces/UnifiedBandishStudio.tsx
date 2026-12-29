@@ -1226,6 +1226,17 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                     return (
                       <div
                         key={comp.id}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectComposition(comp);
+                            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                              setSidebarOpen(false);
+                            }
+                          }
+                        }}
                         onClick={() => {
                           onSelectComposition(comp);
                           if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -2564,6 +2575,14 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                       return (
                         <div
                           key={sc.id}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectComposition(sc);
+                            }
+                          }}
                           onClick={() => onSelectComposition(sc)}
                           className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
                           style={{
@@ -2591,7 +2610,12 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <div
+                            role="toolbar"
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
+                          >
                             <button
                               type="button"
                               disabled={idx === 0}

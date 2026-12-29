@@ -18,7 +18,12 @@ export function getSavedGeminiKey(): string {
 }
 
 export function saveGeminiKey(key: string): void {
-  localStorage.setItem(GEMINI_API_KEY_STORAGE, key.trim());
+  const sanitized = key.trim().replace(/[^A-Za-z0-9_-]/g, '');
+  if (sanitized) {
+    localStorage.setItem(GEMINI_API_KEY_STORAGE, sanitized);
+  } else {
+    localStorage.removeItem(GEMINI_API_KEY_STORAGE);
+  }
 }
 
 async function fileToBase64(file: File): Promise<{ base64: string; mimeType: string }> {

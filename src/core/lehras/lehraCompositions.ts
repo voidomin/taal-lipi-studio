@@ -833,8 +833,13 @@ export function saveCustomNagmaSwaras(
 ) {
   try {
     if (typeof localStorage === 'undefined') return;
+    const safeMatras = Math.max(1, Math.min(64, Math.floor(totalMatras)));
+    const safeCells = matraSwaras
+      .slice(0, 64)
+      .map((cell) => cell.slice(0, 16).map((tok) => String(tok).slice(0, 12)));
     const map = readCustomNagmasMap();
-    map[`${raga}_${totalMatras}`] = matraSwaras;
+    const safeKey = `${String(raga).replace(/[^a-z0-9_]/gi, '')}_${safeMatras}`;
+    map[safeKey] = safeCells;
     localStorage.setItem(CUSTOM_NAGMA_STORAGE_KEY, JSON.stringify(map));
   } catch {
     // Ignore storage errors

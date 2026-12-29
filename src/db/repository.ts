@@ -381,7 +381,8 @@ export const compositionRepo = {
 
 export function computeStreakDays(logs: RiyaazSessionLog[]): number {
   if (logs.length === 0) return 0;
-  const uniqueDays = Array.from(new Set(logs.map((l) => l.dateKey))).sort().reverse();
+  const uniqueDays = Array.from(new Set(logs.map((l) => l.dateKey)))
+    .sort((a, b) => b.localeCompare(a));
   let streak = 0;
   const cursor = new Date();
 
