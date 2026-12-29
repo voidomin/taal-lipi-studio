@@ -592,10 +592,10 @@ export class RiyaazAudioEngine {
       this.dryBus.gain.value = 0.96;
       this.wetBus.gain.value = this.computeTargetWetGain();
 
-      // High-pass the room reverb return at 260 Hz so Bayan bass & closed strokes never turn muddy!
+      // High-pass the room reverb return at 185 Hz so Bayan sub-bass stays tight while warm room body shines!
       const reverbHp = this.ctx.createBiquadFilter();
       reverbHp.type = 'highpass';
-      reverbHp.frequency.value = 260;
+      reverbHp.frequency.value = 185;
 
       this.dryBus.connect(profileLowShelf);
       this.convolver.connect(reverbHp);
@@ -1402,14 +1402,17 @@ export class RiyaazAudioEngine {
     if (!this.state.roomReverbOn) return 0.0;
     const isDry = this.state.audioProfile === 'dry_earphones';
     const isPhone = this.state.audioProfile === 'phone_speaker';
+    // Calibrated against Web Audio ConvolverNode.normalize (~ -10 to -12 dB internal scaling)
+    // so Practice Room (tight wood), Baithak Hall (warm chamber), and Darbar Hall (lush auditorium)
+    // are immediately and musically distinct!
     const spaceScale =
       this.state.acousticSpace === 'practice_room'
-        ? 0.72
+        ? 0.65
         : this.state.acousticSpace === 'darbar_hall'
-          ? 1.28
+          ? 1.58
           : 1.0;
-    const base = isDry ? 0.08 : isPhone ? 0.06 : 0.28;
-    return Math.min(0.42, base * spaceScale);
+    const base = isDry ? 0.36 : isPhone ? 0.24 : 0.58;
+    return Math.min(1.05, base * spaceScale);
   }
 
   public setAcousticSpace(space: AcousticSpaceId) {
@@ -2231,12 +2234,16 @@ export class RiyaazAudioEngine {
     if (this.state.metronomeBell && marker && marker.kind === 'sam' && !isGapMuteNow) {
       this.triggerSamGhungroo(startTime);
     }
-    if (
-      this.state.manjeeraEnabled &&
-      (marker || this.state.bpm <= 220) &&
-      !isGapMuteNow
-    ) {
-      this.swarmandal.triggerManjeera(this.ctx, this.dryBus, startTime, marker, 0.52);
+    if (this.state.manjeeraEnabled && !isGapMuteNow) {
+      this.swarmandal.triggerManjeera(
+        this.ctx,
+        this.dryBus,
+        startTime,
+        this.taal.id,
+        matraOneBased,
+        marker,
+        0.52
+      );
     }
 
     // 3. Independent Baithak Hand-Claps on Sam/Tali & Wave on Khali!

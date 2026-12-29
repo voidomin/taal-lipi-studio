@@ -17,6 +17,48 @@ export type SwarmandalMode = 'off' | 'every_sam' | 'every_2' | 'every_4';
  * - Manjeera renders authentic bell-bronze hand cymbals (open bell ring on Sam/Tali,
  *   crisp damped bronze touch on Khali).
  */
+export interface ManjeeraStrikePlan {
+  kind: 'open' | 'closed';
+  gainMul: number;
+}
+
+/**
+ * Resolves the authentic Hindustani Manjeera (Kansa Hand Cymbals) stroke for any Taal & Matra:
+ * - Bhajan / Folk Taals (`keherwa` 8-beat & `dadra` 6-beat): plays the iconic spaced *Chhin · Chak*
+ *   groove (`1: Open, 3: Closed, 5: Open, 7: Closed` for Keherwa; `1: Open, 3: Closed, 4: Open, 6: Closed`
+ *   for Dadra), resting cleanly on weak off-beats.
+ * - Classical Taals (`teentaal`, `jhaptaal`, `rupak`, `ektaal`, `deepchandi`, `dhamar`, etc.):
+ *   marks ONLY the Taal's true Vibhag Angs (`Sam`/`Tali` = Open, `Khali` = Closed) and stays SILENT
+ *   on inner matras (2, 3, 4, etc.) so Tabla & vocals breathe cleanly.
+ */
+export function resolveManjeeraAction(
+  taalId: string,
+  matraOneBased: number,
+  marker?: AngMarker
+): ManjeeraStrikePlan | null {
+  if (taalId === 'keherwa') {
+    if (matraOneBased === 1) return { kind: 'open', gainMul: 0.72 };
+    if (matraOneBased === 3) return { kind: 'closed', gainMul: 0.44 };
+    if (matraOneBased === 5) return { kind: 'open', gainMul: 0.50 };
+    if (matraOneBased === 7) return { kind: 'closed', gainMul: 0.42 };
+    return null;
+  }
+
+  if (taalId === 'dadra') {
+    if (matraOneBased === 1) return { kind: 'open', gainMul: 0.72 };
+    if (matraOneBased === 3) return { kind: 'closed', gainMul: 0.42 };
+    if (matraOneBased === 4) return { kind: 'open', gainMul: 0.50 };
+    if (matraOneBased === 6) return { kind: 'closed', gainMul: 0.40 };
+    return null;
+  }
+
+  // All classical & custom Taals: mark strictly on Vibhag Angs (Sam/Tali = Open, Khali = Closed; inner beats silent)
+  if (!marker) return null;
+  if (marker.kind === 'sam') return { kind: 'open', gainMul: 0.72 };
+  if (marker.kind === 'tali') return { kind: 'open', gainMul: 0.54 };
+  return { kind: 'closed', gainMul: 0.48 };
+}
+
 export class SwarmandalAndManjeeraEngine {
   private stringCache = new Map<string, AudioBuffer>();
   private harpZonesProvider: (() => CalibratedSampleZone[]) | null = null;
@@ -223,14 +265,19 @@ export class SwarmandalAndManjeeraEngine {
     ctx: AudioContext,
     destination: AudioNode,
     time: number,
+    taalId: string,
+    matraOneBased: number,
     marker?: AngMarker,
     volume = 0.48
   ) {
     if (volume <= 0.005) return;
 
-    const isOpenClash = marker?.kind === 'sam' || marker?.kind === 'tali';
+    const action = resolveManjeeraAction(taalId, matraOneBased, marker);
+    if (!action) return;
 
-    // Physical two-hand bronze cup choke: clapping the cups shut ("Chak") damps any previous open "Chhan" ring!
+    const isOpenClash = action.kind === 'open';
+
+    // Physical two-hand bronze cup choke: clapping the cups shut ("Chak") damps any previous open "Chhin" ring!
     if (!isOpenClash && this.activeOpenManjeeraGain) {
       try {
         this.activeOpenManjeeraGain.gain.cancelScheduledValues(time);
@@ -252,22 +299,14 @@ export class SwarmandalAndManjeeraEngine {
     if (!buf) return;
 
     this.manjeeraRr = (this.manjeeraRr + 1) % 5;
-    const microCents = [-14, 9, -6, 16, -10][this.manjeeraRr];
+    const microCents = [-12, 8, -5, 14, -9][this.manjeeraRr];
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.detune.setValueAtTime(microCents, time);
 
-    const gainMul =
-      marker?.kind === 'sam'
-        ? 0.72
-        : marker?.kind === 'tali'
-          ? 0.54
-          : marker?.kind === 'khali'
-            ? 0.48
-            : 0.24; // Gentle closed "chak" chhand pulse on inner beats
     const g = ctx.createGain();
-    g.gain.setValueAtTime(Math.min(0.95, volume * gainMul), time);
+    g.gain.setValueAtTime(Math.min(0.95, volume * action.gainMul), time);
     if (isOpenClash) {
       this.activeOpenManjeeraGain = g;
     }

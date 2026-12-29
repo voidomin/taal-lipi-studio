@@ -156,14 +156,14 @@ export async function renderStudioAudioToWav(
   centerBus.gain.value = 0.92;
   centerBus.connect(compNode);
 
-  // Subtle room reverb send when roomReverbOn is active (honors selected Acoustic Space IR!)
+  // Room reverb send when roomReverbOn is active (matches live calibrated wet balance across all 3 spaces!)
   const wetSend = offline.createGain();
   wetSend.gain.value = state.roomReverbOn
     ? state.acousticSpace === 'darbar_hall'
-      ? 0.22
+      ? 0.72
       : state.acousticSpace === 'practice_room'
-        ? 0.12
-        : 0.16
+        ? 0.32
+        : 0.48
     : 0.0;
   if (state.roomReverbOn) {
     const conv = offline.createConvolver();
@@ -173,7 +173,7 @@ export async function renderStudioAudioToWav(
     );
     const revHp = offline.createBiquadFilter();
     revHp.type = 'highpass';
-    revHp.frequency.value = 260;
+    revHp.frequency.value = 185;
     wetSend.connect(conv);
     conv.connect(revHp);
     revHp.connect(compNode);
@@ -377,14 +377,13 @@ export async function renderStudioAudioToWav(
       fireOfflineTabla('ghungroo', 'dayan_open', tStart, 0.18, 0);
     }
 
-    if (
-      state.manjeeraEnabled &&
-      (meta?.marker || state.bpm * effectiveSpeedScale <= 220)
-    ) {
+    if (state.manjeeraEnabled) {
       swarmandal.triggerManjeera(
         offline as unknown as AudioContext,
         centerBus,
         tStart,
+        taal.id,
+        matraOneBased,
         meta?.marker,
         0.52
       );

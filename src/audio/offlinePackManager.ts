@@ -1,4 +1,4 @@
-export const HD_AUDIO_CACHE_NAME = 'taal-lipi-audio-v10';
+export const HD_AUDIO_CACHE_NAME = 'taal-lipi-audio-v11';
 
 export interface OfflinePackStatus {
   supported: boolean;
