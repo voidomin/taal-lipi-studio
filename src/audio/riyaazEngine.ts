@@ -1,5 +1,9 @@
 import { computeMatraSubSlots } from '../core/scripts/bolDictionary';
 import {
+  buildMukhdaPickup,
+  buildSmartAutoTihai,
+} from '../core/taals/liveAccompanist';
+import {
   computeEndingTriggerStep,
   getPrakarLayaMeta,
   THEKA_PRAKARS,
@@ -77,6 +81,14 @@ export interface PendingTransitionState {
   beatsRemaining: number;
 }
 
+export interface PendingFillState {
+  active: boolean;
+  label: string;
+  phase: 'queued' | 'playing';
+  beatsUntilStart: number;
+  beatsRemaining: number;
+}
+
 export interface PlaybackState {
   isPlaying: boolean;
   isCountingIn: boolean;
@@ -131,6 +143,7 @@ export interface PlaybackState {
   layaLock: LayaLockConstraint | null;
   pendingEnding: PendingEndingState | null;
   pendingTransition: PendingTransitionState | null;
+  pendingFill: PendingFillState | null;
 }
 
 type StateListener = (state: PlaybackState) => void;
@@ -218,6 +231,12 @@ export class RiyaazAudioEngine {
     lock: LayaLockConstraint | null;
     targetBpm?: number;
   } | null = null;
+  private queuedFill: {
+    cells: string[][];
+    label: string;
+    triggerStep: number;
+    cursor: number;
+  } | null = null;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -285,6 +304,7 @@ export class RiyaazAudioEngine {
     layaLock: null,
     pendingEnding: null,
     pendingTransition: null,
+    pendingFill: null,
   };
 
   constructor() {
@@ -1418,6 +1438,62 @@ export class RiyaazAudioEngine {
     }
   }
 
+  public triggerMukhdaPickup(): boolean {
+    if (!this.state.isPlaying || this.state.mode !== 'theka' || !this.taal) {
+      return false;
+    }
+    const plan = buildMukhdaPickup(this.taal.matras, this.scheduledMatraIdx);
+    this.queuedFill = {
+      cells: plan.cells,
+      label: plan.label,
+      triggerStep: plan.triggerStep,
+      cursor: 0,
+    };
+    this.state.pendingFill = {
+      active: true,
+      label: plan.label,
+      phase: plan.waitBeats === 0 ? 'playing' : 'queued',
+      beatsUntilStart: plan.waitBeats,
+      beatsRemaining: plan.waitBeats + plan.cells.length,
+    };
+    this.emit();
+    return true;
+  }
+
+  public triggerAutoTihaiFill(preferDamdar = true): boolean {
+    if (!this.state.isPlaying || this.state.mode !== 'theka' || !this.taal) {
+      return false;
+    }
+    const plan = buildSmartAutoTihai(this.taal.matras, this.scheduledMatraIdx, {
+      preferDamdar,
+      includeSamHit: false,
+    });
+    if (plan.cells.length === 0) return false;
+    this.queuedFill = {
+      cells: plan.cells,
+      label: plan.label,
+      triggerStep: plan.triggerStep,
+      cursor: 0,
+    };
+    this.state.pendingFill = {
+      active: true,
+      label: plan.label,
+      phase: plan.waitBeats === 0 ? 'playing' : 'queued',
+      beatsUntilStart: plan.waitBeats,
+      beatsRemaining: plan.waitBeats + plan.cells.length,
+    };
+    this.emit();
+    return true;
+  }
+
+  public cancelQueuedFill() {
+    this.queuedFill = null;
+    if (this.state.pendingFill) {
+      this.state.pendingFill = null;
+      this.emit();
+    }
+  }
+
   private computeTargetWetGain(): number {
     if (!this.state.roomReverbOn) return 0.0;
     const isDry = this.state.audioProfile === 'dry_earphones';
@@ -1820,6 +1896,8 @@ export class RiyaazAudioEngine {
     this.state.pendingEnding = null;
     this.queuedPrakar = null;
     this.state.pendingTransition = null;
+    this.queuedFill = null;
+    this.state.pendingFill = null;
     if (this.endingStopTimer !== null) {
       clearTimeout(this.endingStopTimer);
       this.endingStopTimer = null;
@@ -1850,6 +1928,8 @@ export class RiyaazAudioEngine {
     this.state.pendingEnding = null;
     this.queuedPrakar = null;
     this.state.pendingTransition = null;
+    this.queuedFill = null;
+    this.state.pendingFill = null;
     if (this.endingStopTimer !== null) {
       clearTimeout(this.endingStopTimer);
       this.endingStopTimer = null;
@@ -1974,6 +2054,28 @@ export class RiyaazAudioEngine {
         ending!.triggerStep !== null &&
         this.scheduledMatraIdx >= ending!.triggerStep;
 
+      const fill = this.queuedFill;
+      const inActiveFillNow =
+        !inActiveEndingNow &&
+        Boolean(fill) &&
+        this.state.mode === 'theka' &&
+        this.scheduledMatraIdx >= fill!.triggerStep;
+
+      let capFillSnapshot: PendingFillState | null = null;
+      if (fill && !inActiveEndingNow) {
+        const capStepForFill = this.scheduledMatraIdx;
+        capFillSnapshot = {
+          active: true,
+          label: fill.label,
+          phase: capStepForFill >= fill.triggerStep ? 'playing' : 'queued',
+          beatsUntilStart: Math.max(0, fill.triggerStep - capStepForFill),
+          beatsRemaining: Math.max(
+            0,
+            fill.triggerStep + fill.cells.length - capStepForFill
+          ),
+        };
+      }
+
       if (inActiveEndingNow && ending) {
         bolTokens = ending.cells[ending.cursor] ?? ['dha'];
         activeLbl = ending.label;
@@ -1994,6 +2096,14 @@ export class RiyaazAudioEngine {
               this.toggleTanpura();
             }
           }, stopDelayMs);
+        }
+      } else if (inActiveFillNow && fill) {
+        bolTokens = fill.cells[fill.cursor] ?? ['dha'];
+        activeLbl = fill.label;
+        fill.cursor += 1;
+        if (fill.cursor >= fill.cells.length) {
+          this.queuedFill = null;
+          capFillSnapshot = null;
         }
       } else if (this.state.mode === 'solo_sequence') {
         const item = this.soloQueue[this.soloQueueIdx];
@@ -2178,6 +2288,7 @@ export class RiyaazAudioEngine {
           if (this.activeEnding) {
             this.state.pendingEnding = capPendingSnapshot;
           }
+          this.state.pendingFill = capFillSnapshot;
           this.emit();
         }, delayMs);
         this.uiTimers.push(tid);

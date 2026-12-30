@@ -1441,6 +1441,21 @@ export const App: React.FC = () => {
             onCancelEnding={() => riyaazEngine.cancelEndWithTihai()}
             onQueuePrakarOnNextSam={handleQueuePrakarOnNextSam}
             onCancelQueuedPrakar={() => riyaazEngine.cancelQueuedPrakar()}
+            onTriggerMukhda={() => {
+              if (!riyaazEngine.triggerMukhdaPickup()) {
+                showToast('Start Taal playback first to trigger Mukhda → Sam');
+              } else {
+                showToast('✨ Mukhda pickup queued → Sam');
+              }
+            }}
+            onTriggerAutoTihai={() => {
+              if (!riyaazEngine.triggerAutoTihaiFill(true)) {
+                showToast('Start Taal playback first to trigger Auto-Tihai');
+              } else {
+                showToast('🥁 Auto-Tihai queued → Sam');
+              }
+            }}
+            onCancelFill={() => riyaazEngine.cancelQueuedFill()}
             onOpenDailyRoutines={() => setGuideModalTab('routines')}
             onExportWavWithEnding={(cells, ed) =>
               void handleDownloadWav('lehra_backing', cells, ed)

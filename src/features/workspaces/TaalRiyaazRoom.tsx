@@ -37,12 +37,18 @@ import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { parseBulkBolLine, renderBol } from '../../core/scripts/transliterate';
 import { getLehraTimbreOptions } from '../shared/audioOptionConfigs';
 import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
+import { LiveAccompanistStrip } from '../shared/LiveAccompanistStrip';
 import {
   buildLayakariDemoCells,
   LAYAKARI_BY_ID,
   LAYAKARI_SPECS,
   LayakariId,
 } from '../../core/taals/layakari';
+import {
+  buildLayakariTrainerCells,
+  getLaggiPatternForTaal,
+  Phase2LayakariId,
+} from '../../core/taals/liveAccompanist';
 import {
   computeEndingTriggerStep,
   getPrakarLayaMeta,
@@ -103,6 +109,9 @@ interface TaalRiyaazRoomProps {
   onCancelQueuedPrakar?: () => void;
   onExportWavWithEnding?: (cells: string[][], ending: ThekaEnding) => void;
   onOpenDailyRoutines?: () => void;
+  onTriggerMukhda?: () => void;
+  onTriggerAutoTihai?: () => void;
+  onCancelFill?: () => void;
 }
 
 export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
@@ -147,6 +156,9 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   onCancelQueuedPrakar,
   onExportWavWithEnding,
   onOpenDailyRoutines,
+  onTriggerMukhda,
+  onTriggerAutoTihai,
+  onCancelFill,
 }) => {
   const t = UI_STRINGS[script];
   const scriptClass =
@@ -159,6 +171,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [layaFilter, setLayaFilter] = useState<'all' | LayaBand>('all');
   const [selectedPrakarId, setSelectedPrakarId] = useState<string>('');
   const [selectedLayakariId, setSelectedLayakariId] = useState<LayakariId>('barabar');
+  const [laggiActive, setLaggiActive] = useState<boolean>(false);
   const [showSwaraStrip, setShowSwaraStrip] = useState<boolean>(true);
   const [editingNagmaBeat, setEditingNagmaBeat] = useState<number | null>(null);
   const [nagmaEditVersion, setNagmaEditVersion] = useState<number>(0);
@@ -166,6 +179,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   useEffect(() => {
     setSelectedPrakarId('');
     setLayaFilter('all');
+    setLaggiActive(false);
     setEditingNagmaBeat(null);
   }, [selectedTaal.id]);
 
@@ -220,14 +234,23 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
     endingsForTaal.find((e) => e.id === selectedEndingId) ?? endingsForTaal[0];
 
   const activeLayakari = LAYAKARI_BY_ID[selectedLayakariId];
+  const activeLaggiSpec = useMemo(
+    () => getLaggiPatternForTaal(selectedTaal.id, selectedTaal.matras),
+    [selectedTaal.id, selectedTaal.matras]
+  );
 
   const displayedTaalCells = useMemo(() => {
-    const base = activePrakar ? activePrakar.cells : selectedTaal.theka;
+    const base =
+      laggiActive && activeLaggiSpec
+        ? activeLaggiSpec.cells
+        : activePrakar
+          ? activePrakar.cells
+          : selectedTaal.theka;
     if (selectedLayakariId === 'barabar') {
       return base;
     }
     return buildLayakariDemoCells(base, activeLayakari);
-  }, [activePrakar, selectedTaal.theka, selectedLayakariId, activeLayakari]);
+  }, [laggiActive, activeLaggiSpec, activePrakar, selectedTaal.theka, selectedLayakariId, activeLayakari]);
 
   const activeLehraNagma = useMemo(() => {
     void nagmaEditVersion;
@@ -953,6 +976,57 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               </div>
             );
           })()}
+
+          {/* Phase 2 Live Accompanist & Layakari Trainer Strip */}
+          <LiveAccompanistStrip
+            selectedTaal={selectedTaal}
+            playbackState={playbackState}
+            laggiActive={laggiActive}
+            activeLayakariId={
+              (['barabar', 'aad', 'dugun', 'tigun', 'chaugun'] as const).includes(
+                selectedLayakariId as Phase2LayakariId
+              )
+                ? (selectedLayakariId as Phase2LayakariId)
+                : 'barabar'
+            }
+            onToggleLaggi={() => {
+              if (!activeLaggiSpec) return;
+              const nextOn = !laggiActive;
+              setLaggiActive(nextOn);
+              const nextCells = nextOn
+                ? activeLaggiSpec.cells
+                : activePrakar
+                  ? activePrakar.cells
+                  : selectedTaal.theka;
+              const lbl = nextOn
+                ? `${getTaalNameInScript(selectedTaal, script)} · ${activeLaggiSpec.label}`
+                : `${getTaalNameInScript(selectedTaal, script)} · ${
+                    activePrakar ? activePrakar.names[script] : t.baseTheka
+                  }`;
+              if (isPlayingThisTaal) {
+                onUpdateTaalCellsLive(nextCells, lbl);
+              }
+            }}
+            onTriggerMukhda={() => onTriggerMukhda?.()}
+            onTriggerAutoTihai={() => onTriggerAutoTihai?.()}
+            onCancelFill={() => onCancelFill?.()}
+            onSelectLayakari={(id) => {
+              setSelectedLayakariId(id);
+              const base =
+                laggiActive && activeLaggiSpec
+                  ? activeLaggiSpec.cells
+                  : activePrakar
+                    ? activePrakar.cells
+                    : selectedTaal.theka;
+              const demoCells = buildLayakariTrainerCells(base, id);
+              const lbl = `${getTaalNameInScript(selectedTaal, script)} · ${LAYAKARI_BY_ID[id].labels[script]}`;
+              if (isPlayingThisTaal) {
+                onUpdateTaalCellsLive(demoCells, lbl);
+              } else {
+                onPlayTaalCells(selectedTaal, demoCells, lbl);
+              }
+            }}
+          />
 
           {/* Segmented Explorer Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2">
