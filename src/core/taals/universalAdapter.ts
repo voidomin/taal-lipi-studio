@@ -1,4 +1,5 @@
 import { CompositionSection, TablaComposition } from '../../db/schema';
+import { ScriptCode } from '../scripts/bolDictionary';
 import { TaalDefinition } from './taals';
 
 export type TaalAdaptMode =
@@ -18,6 +19,7 @@ export interface BolFamilyInfo {
   id: BolFamilyId;
   label: string;
   shortLabel: string;
+  shortLabels: Record<ScriptCode, string>;
 }
 
 export const BOL_FAMILIES: Record<BolFamilyId, BolFamilyInfo> = {
@@ -25,31 +27,37 @@ export const BOL_FAMILIES: Record<BolFamilyId, BolFamilyInfo> = {
     id: 'tirakita',
     label: 'TiRaKiTa Phrases',
     shortLabel: 'TiRaKiTa',
+    shortLabels: { en: 'TiRaKiTa', kn: 'ತಿರಕಿಟ', hi: 'तिरकिट' },
   },
   tete_tite: {
     id: 'tete_tite',
     label: 'TeTe / TiTe Phrases',
     shortLabel: 'TeTe',
+    shortLabels: { en: 'TeTe', kn: 'ತೇಟೇ', hi: 'तेटे' },
   },
   dhage_kinara: {
     id: 'dhage_kinara',
     label: 'DhaGe & Kinara',
     shortLabel: 'DhaGe',
+    shortLabels: { en: 'DhaGe', kn: 'ಧಾಗೆ', hi: 'धागे' },
   },
   laggi_folk: {
     id: 'laggi_folk',
     label: 'Laggi & Light Folk',
     shortLabel: 'Laggi',
+    shortLabels: { en: 'Laggi', kn: 'ಲಗ್ಗಿ', hi: 'लग्गी' },
   },
   tihai_cadence: {
     id: 'tihai_cadence',
     label: 'Tihai & Cadences',
     shortLabel: 'Tihai',
+    shortLabels: { en: 'Tihai', kn: 'ತಿಹಾಯಿ', hi: 'तिहाई' },
   },
   foundation: {
     id: 'foundation',
     label: 'Foundation / Chalan',
     shortLabel: 'Foundation',
+    shortLabels: { en: 'Foundation', kn: 'ಮೂಲ', hi: 'मूल' },
   },
 };
 
@@ -57,12 +65,14 @@ export const TAAL_ADAPT_MODES: Array<{
   id: TaalAdaptMode;
   label: string;
   shortLabel: string;
+  shortLabels: Record<ScriptCode, string>;
   description: string;
 }> = [
   {
     id: 'vibhag_balance',
     label: 'Vibhag Balance',
     shortLabel: 'Vibhag',
+    shortLabels: { en: 'Vibhag', kn: 'ವಿಭಾಗ', hi: 'विभाग' },
     description:
       'Maps open Bhari (Dha/Dhin) and closed Khali (Ta/Tin/Na) halves onto the target taal vibhags.',
   },
@@ -70,6 +80,7 @@ export const TAAL_ADAPT_MODES: Array<{
     id: 'layakari_compress',
     label: 'Layakari Compress',
     shortLabel: 'Compress',
+    shortLabels: { en: 'Compress', kn: 'ಸಂಕ್ಷಿಪ್ತ', hi: 'संक्षिप्त' },
     description:
       'Fits the entire phrase cleanly into 1 cycle of the target taal by adjusting bol density.',
   },
@@ -77,6 +88,7 @@ export const TAAL_ADAPT_MODES: Array<{
     id: 'cycle_fit',
     label: 'Cycle Fit',
     shortLabel: 'Cycle Fit',
+    shortLabels: { en: 'Cycle Fit', kn: 'ಆವರ್ತನ', hi: 'आवर्तन' },
     description:
       'Preserves exact bol order and wraps cleanly across full cycles landing on Sam.',
   },

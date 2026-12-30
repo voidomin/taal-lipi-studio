@@ -274,12 +274,16 @@ export const LEHRA_RAGA_LIST: LehraRagaMeta[] = [
 
 export type RagaPrahar = 'all' | 'morning' | 'evening' | 'night' | 'pentatonic';
 
-export const RAGA_PRAHAR_OPTIONS: Array<{ id: RagaPrahar; label: string }> = [
-  { id: 'all', label: 'All (26)' },
-  { id: 'morning', label: 'Morning' },
-  { id: 'evening', label: 'Evening' },
-  { id: 'night', label: 'Night' },
-  { id: 'pentatonic', label: 'Pentatonic' },
+export const RAGA_PRAHAR_OPTIONS: Array<{
+  id: RagaPrahar;
+  label: string;
+  labels: Record<ScriptCode, string>;
+}> = [
+  { id: 'all', label: 'All (26)', labels: { en: 'All (26)', kn: 'ಎಲ್ಲಾ (26)', hi: 'सभी (26)' } },
+  { id: 'morning', label: 'Morning', labels: { en: 'Morning', kn: 'ಪ್ರಾತಃಕಾಲ', hi: 'प्रातः' } },
+  { id: 'evening', label: 'Evening', labels: { en: 'Evening', kn: 'ಸಂಜೆ', hi: 'संध्या' } },
+  { id: 'night', label: 'Night', labels: { en: 'Night', kn: 'ರಾತ್ರಿ', hi: 'रात्रि' } },
+  { id: 'pentatonic', label: 'Pentatonic', labels: { en: 'Pentatonic', kn: 'ಔಡವ', hi: 'औडव' } },
 ];
 
 const RAGA_PRAHAR_TAGS: Record<LehraRagaId, Exclude<RagaPrahar, 'all'>[]> = {

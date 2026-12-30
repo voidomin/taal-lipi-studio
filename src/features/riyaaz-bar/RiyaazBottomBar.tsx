@@ -296,9 +296,33 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 <div className="grid grid-cols-3 rounded-full p-0.5 gap-0.5 studio-pill-track">
                   {(
                     [
-                      { id: 'mix', label: 'Mix & Layers' },
-                      { id: 'tone', label: 'Pitch & Tone' },
-                      { id: 'room', label: 'Room & More' },
+                      {
+                        id: 'mix',
+                        label:
+                          script === 'kn'
+                            ? 'ಮಿಕ್ಸ್ & ಪದರ'
+                            : script === 'hi'
+                              ? 'मिक्स व परत'
+                              : 'Mix & Layers',
+                      },
+                      {
+                        id: 'tone',
+                        label:
+                          script === 'kn'
+                            ? 'ಶ್ರುತಿ & ಸ್ವರ'
+                            : script === 'hi'
+                              ? 'श्रुति व स्वर'
+                              : 'Pitch & Tone',
+                      },
+                      {
+                        id: 'room',
+                        label:
+                          script === 'kn'
+                            ? 'ಕೊಠಡಿ & ಇತರೆ'
+                            : script === 'hi'
+                              ? 'कक्ष व अन्य'
+                              : 'Room & More',
+                      },
                     ] as const
                   ).map((tab) => {
                     const active = soundTab === tab.id;

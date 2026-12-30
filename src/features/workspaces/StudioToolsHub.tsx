@@ -138,10 +138,14 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
         }}
       >
         <div
-          className="hidden lg:block px-2.5 pb-2 text-[10.5px] font-bold uppercase tracking-[0.08em]"
+          className={`hidden lg:block px-2.5 pb-2 text-[10.5px] font-bold uppercase tracking-[0.08em] ${scriptClass}`}
           style={{ color: 'var(--text-muted)' }}
         >
-          Studio Utilities
+          {script === 'kn'
+            ? 'ಸ್ಟುಡಿಯೋ ಉಪಕರಣಗಳು'
+            : script === 'hi'
+              ? 'स्टूडियो उपकरण'
+              : 'Studio Utilities'}
         </div>
         <div className="flex lg:flex-col items-stretch gap-1 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
           {tabs.map((item) => {
