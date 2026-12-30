@@ -127,17 +127,23 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
   ];
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="pb-28 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6 lg:items-start space-y-5 lg:space-y-0">
       <h2 className="sr-only">{t.ws3NavShort}</h2>
-      {/* Clean Horizontal Tool Switcher */}
-      <div
-        className="rounded-2xl p-3 no-print"
+      {/* Clean Vertical Sidebar on Desktop (matching Stitch Tools Hub) / Horizontal Scroll Strip on Mobile */}
+      <aside
+        className="rounded-2xl p-2.5 lg:p-3 no-print lg:sticky lg:top-20"
         style={{
-          backgroundColor: 'var(--bg-surface)',
+          backgroundColor: 'var(--bg-elevated)',
           border: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+        <div
+          className="hidden lg:block px-2.5 pb-2 text-[10.5px] font-bold uppercase tracking-[0.08em]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Studio Utilities
+        </div>
+        <div className="flex lg:flex-col items-stretch gap-1 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
           {tabs.map((item) => {
             const active = tab === item.id;
             return (
@@ -145,15 +151,11 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${scriptClass}`}
+                className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 text-left ${scriptClass} ${
+                  active ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor: active
-                    ? 'var(--accent-sam)'
-                    : 'var(--bg-elevated)',
-                  color: active ? '#fff' : 'var(--text-secondary)',
-                  border: `1px solid ${
-                    active ? 'var(--accent-sam)' : 'var(--border-subtle)'
-                  }`,
+                  color: active ? 'var(--accent-sam)' : 'var(--text-secondary)',
                 }}
               >
                 {item.icon}
@@ -162,7 +164,9 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
             );
           })}
         </div>
-      </div>
+      </aside>
+
+      <div className="min-w-0 space-y-5">
 
       {/* Tool 1: Tihai, 3x3 Chakradar & Kamaali Calculator */}
       {tab === 'tihai' && (
@@ -298,6 +302,7 @@ export const StudioToolsHub: React.FC<StudioToolsHubProps> = ({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

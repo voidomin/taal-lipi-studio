@@ -20,7 +20,13 @@ export type LehraRagaId =
   | 'darbari'
   | 'kafi'
   | 'madhuvanti'
-  | 'bhupali';
+  | 'bhupali'
+  | 'hamsadhwani'
+  | 'bairagi'
+  | 'puriya_dhanashree'
+  | 'shivranjani'
+  | 'bihag'
+  | 'yaman_kalyan';
 
 export interface LehraNagmaPreset {
   id: string;
@@ -233,6 +239,36 @@ export const LEHRA_RAGA_LIST: LehraRagaMeta[] = [
     id: 'bhupali',
     names: { en: 'Raga Bhupali', kn: 'ರಾಗ ಭೂಪಾಲಿ', hi: 'राग भूपाली' },
     swarmandalScale: ['S', 'R', 'G', 'P', 'D', "S'", "R'", "G'"],
+  },
+  {
+    id: 'hamsadhwani',
+    names: { en: 'Raga Hamsadhwani', kn: 'ರಾಗ ಹಂಸಧ್ವನಿ', hi: 'राग हंसध्वनि' },
+    swarmandalScale: ['S', 'R', 'G', 'P', 'N', "S'", "R'", "G'"],
+  },
+  {
+    id: 'bairagi',
+    names: { en: 'Raga Bairagi', kn: 'ರಾಗ ಬೈರಾಗಿ', hi: 'राग बैरागी' },
+    swarmandalScale: ['S', 'r', 'M', 'P', 'n', "S'", "r'"],
+  },
+  {
+    id: 'puriya_dhanashree',
+    names: { en: 'Puriya Dhanashree', kn: 'ಪೂರಿಯಾ ಧನಾಶ್ರೀ', hi: 'पूरिया धनाश्री' },
+    swarmandalScale: ['N_', 'r', 'G', 'm', 'P', 'd', 'N', "S'"],
+  },
+  {
+    id: 'shivranjani',
+    names: { en: 'Raga Shivranjani', kn: 'ರಾಗ ಶಿವರಂಜನಿ', hi: 'राग शिवरंजनी' },
+    swarmandalScale: ['S', 'R', 'g', 'P', 'D', "S'", "R'"],
+  },
+  {
+    id: 'bihag',
+    names: { en: 'Raga Bihag', kn: 'ರಾಗ ಬಿಹಾಗ್', hi: 'राग बिहाग' },
+    swarmandalScale: ['N_', 'S', 'G', 'M', 'P', 'N', "S'", "G'"],
+  },
+  {
+    id: 'yaman_kalyan',
+    names: { en: 'Yaman Kalyan', kn: 'ಯಮನ್ ಕಲ್ಯಾಣ್', hi: 'यमन कल्याण' },
+    swarmandalScale: ['N_', 'R', 'G', 'M', 'm', 'P', 'D', 'N', "S'"],
   },
 ];
 
@@ -656,6 +692,132 @@ export const AUTHENTIC_LEHRA_NAGMAS: LehraNagmaPreset[] = [
       ['D_'], ['S'], ['R'], ['G'],
       ['P'], ['—'], ['D'], ["S'"],
       ['D', 'P'], ['G', 'R'], ['S'], ['R'],
+    ],
+  },
+  {
+    id: 'nagma-hamsadhwani-16',
+    raga: 'hamsadhwani',
+    taalMatras: 16,
+    names: {
+      en: 'Hamsadhwani — Bright Auspicious Nagma',
+      kn: 'ಹಂಸಧ್ವನಿ — ಪ್ರಸನ್ನ ಮಂಗಳಕರ ಲೆಹ್ರಾ',
+      hi: 'हंसध्वनि — मंगलमय व उज्ज्वल नग़मा',
+    },
+    mood: {
+      en: 'Crisp pentatonic S-R-G-P-N sparkles cleanly during solo Kaydas & Relas.',
+      kn: 'ಕಾಯ್ದಾ ಮತ್ತು ರೇಲಾಗಳಲ್ಲಿ ಸ್ಪಷ್ಟವಾಗಿ ಬೆಳಗುವ ಔಡವ ರಾಗ.',
+      hi: 'कायदा व रेला के साथ चमकने वाला स्वच्छ औडव नग़मा।',
+    },
+    matraSwaras: [
+      ["S'"], ['—'], ['N'], ['P'],
+      ['G'], ['—'], ['R'], ['S'],
+      ['R'], ['G'], ['P'], ['N'],
+      ['P', 'G'], ['R', 'S'], ['R'], ['N_'],
+    ],
+  },
+  {
+    id: 'nagma-bairagi-16',
+    raga: 'bairagi',
+    taalMatras: 16,
+    names: {
+      en: 'Bairagi — Calm Morning Meditative Nagma',
+      kn: 'ಬೈರಾಗಿ — ಶಾಂತ ಪ್ರಾತಃಕಾಲದ ಧ್ಯಾನ ಲೆಹ್ರಾ',
+      hi: 'बैरागी — शांत प्रातःकालीन नग़मा',
+    },
+    mood: {
+      en: 'Centered Komal Re & Ni austerity ideal for slow Vilambit & Madhya practice.',
+      kn: 'ವಿಳಂಬಿತ್ ಮತ್ತು ಮಧ್ಯ ಲಯ ರಿಯಾಜ್‌ಗೆ ಅತ್ಯುತ್ತಮ ಶಾಂತ ನಾದ.',
+      hi: 'विलंबित व मध्य लय रियाज़ हेतु अत्यंत शांत प्रातः राग।',
+    },
+    matraSwaras: [
+      ['S'], ['—'], ['r'], ['M'],
+      ['P'], ['—'], ['n'], ['P'],
+      ['M'], ['—'], ['r'], ['S'],
+      ['n_'], ['S'], ['r'], ['M'],
+    ],
+  },
+  {
+    id: 'nagma-puriya-dhanashree-16',
+    raga: 'puriya_dhanashree',
+    taalMatras: 16,
+    names: {
+      en: 'Puriya Dhanashree — Deep Twilight Nagma',
+      kn: 'ಪೂರಿಯಾ ಧನಾಶ್ರೀ — ಗಂಭೀರ ಸಂಧ್ಯಾ ಲೆಹ್ರಾ',
+      hi: 'पूरिया धनाश्री — गंभीर संध्या नग़मा',
+    },
+    mood: {
+      en: 'Rich dusk tension resolving gracefully from Komal Re & Teevra Ma to Sa.',
+      kn: 'ಕೋಮಲ ರಿ ಮತ್ತು ತೀವ್ರ ಮದೊಂದಿಗೆ ಸಂಧ್ಯಾಕಾಲದ ಭಾವಪೂರ್ಣ ಲೆಹ್ರಾ.',
+      hi: 'कोमल रे और तीव्र म के साथ संध्याकालीन गंभीर भाव।',
+    },
+    matraSwaras: [
+      ['P'], ['—'], ['d'], ['P'],
+      ['m'], ['G'], ['r'], ['G'],
+      ['m'], ['P'], ['d'], ['N'],
+      ["S'"], ['N', 'd'], ['P', 'm'], ['G', 'r'],
+    ],
+  },
+  {
+    id: 'nagma-shivranjani-16',
+    raga: 'shivranjani',
+    taalMatras: 16,
+    names: {
+      en: 'Shivranjani — Expressive Evening Nagma',
+      kn: 'ಶಿವರಂಜನಿ — ಭಾವಪೂರ್ಣ ಸಂಜೆಯ ಲೆಹ್ರಾ',
+      hi: 'शिवरंजनी — भावुक संध्या नग़मा',
+    },
+    mood: {
+      en: 'Poignant Komal Ga contour ideal for expressive solo & slow Dadra/Teentaal.',
+      kn: 'ಕೋಮಲ ಗಾಂಧಾರದ ಮಧುರ ಭಾವದೊಂದಿಗೆ ಮನಸ್ಪರ್ಶಿ ಲೆಹ್ರಾ.',
+      hi: 'कोमल गंधार की कोमलता से भरा भावपूर्ण नग़मा।',
+    },
+    matraSwaras: [
+      ['S'], ['—'], ['R'], ['g'],
+      ['P'], ['—'], ['D'], ['P'],
+      ['g'], ['R'], ['S'], ['D_'],
+      ['S'], ['R'], ['g'], ['P'],
+    ],
+  },
+  {
+    id: 'nagma-bihag-16',
+    raga: 'bihag',
+    taalMatras: 16,
+    names: {
+      en: 'Bihag — Lyrical Late-Evening Nagma',
+      kn: 'ಬಿಹಾಗ್ — ಲಯಬದ್ಧ ರಾತ್ರಿಯ ಲೆಹ್ರಾ',
+      hi: 'बिहाग — मधुर रात्रि नग़मा',
+    },
+    mood: {
+      en: 'Flowing classical elegance anchored around Shuddha Ga & Pancham.',
+      kn: 'ಶುದ್ಧ ಗ ಮತ್ತು ಪಂಚಮದ ಸುತ್ತ ಹರಿಯುವ ಸೊಗಸಾದ ಲೆಹ್ರಾ.',
+      hi: 'शुद्ध ग और पंचम के इर्द-गिर्द बहता सुरीला नग़मा।',
+    },
+    matraSwaras: [
+      ['G'], ['—'], ['M'], ['P'],
+      ['N'], ["S'"], ['—'], ['N'],
+      ['D'], ['P'], ['m'], ['G'],
+      ['M'], ['G'], ['R'], ['S'],
+    ],
+  },
+  {
+    id: 'nagma-yaman-kalyan-16',
+    raga: 'yaman_kalyan',
+    taalMatras: 16,
+    names: {
+      en: 'Yaman Kalyan — Classical Dual-Ma Nagma',
+      kn: 'ಯಮನ್ ಕಲ್ಯಾಣ್ — ಶಾಸ್ತ್ರೀಯ ಉಭಯ ಮಧ್ಯಮ ಲೆಹ್ರಾ',
+      hi: 'यमन कल्याण — शास्त्रीय उभय मध्यम नग़मा',
+    },
+    mood: {
+      en: 'Traditional evening solo blending Teevra Ma ascent with gentle Shuddha Ma touch.',
+      kn: 'ತೀವ್ರ ಮ ಆರೋಹಣದೊಂದಿಗೆ ಮೃದು ಶುದ್ಧ ಮ ಸ್ಪರ್ಶವಿರುವ ಸಾಂಪ್ರದಾಯಿಕ ಲೆಹ್ರಾ.',
+      hi: 'तीव्र म की बढ़त और शुद्ध म के मधुर स्पर्श के साथ पारंपरिक नग़मा।',
+    },
+    matraSwaras: [
+      ["S'"], ['—'], ['N'], ['D'],
+      ['P'], ['m'], ['G'], ['M'],
+      ['G'], ['R'], ['N_'], ['R'],
+      ['G'], ['m'], ['P'], ['N'],
     ],
   },
 

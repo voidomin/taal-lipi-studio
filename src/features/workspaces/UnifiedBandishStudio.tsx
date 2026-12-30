@@ -61,6 +61,12 @@ import {
   TAAL_BY_ID,
   TaalDefinition,
 } from '../../core/taals/taals';
+import {
+  adaptCellsToTaal,
+  classifyBolFamily,
+  TAAL_ADAPT_MODES,
+  TaalAdaptMode,
+} from '../../core/taals/universalAdapter';
 import { LayaSubdivision } from '../../core/tihai/tihaiCalculator';
 import { compositionRepo, DeletedCompositionEntry } from '../../db/repository';
 import {
@@ -106,6 +112,7 @@ interface UnifiedBandishStudioProps {
   onUpdateComposition: (updated: TablaComposition) => void;
   onPlaySection: (section: CompositionSection) => void;
   onAuditionCells: (cells: string[][], label: string) => void;
+  onPlayInTaal?: (cells: string[][], taal: TaalDefinition, label: string) => void;
   onPlayFullSolo: () => void;
   onPlaySetlist?: (comps: TablaComposition[]) => void;
   onPlayBaseTaal: () => void;
@@ -147,6 +154,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   onUpdateComposition,
   onPlaySection,
   onAuditionCells,
+  onPlayInTaal,
   onPlayFullSolo,
   onPlaySetlist,
   onPlayBaseTaal,
@@ -181,6 +189,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [trashDrawerOpen, setTrashDrawerOpen] = useState<boolean>(false);
 
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
+  const [adaptTargetTaalId, setAdaptTargetTaalId] = useState<string>('');
+  const [adaptMode, setAdaptMode] = useState<TaalAdaptMode>('vibhag_balance');
   const [paletteMode, setPaletteMode] = useState<'replace' | 'append'>('replace');
   const [lineEditSectionId, setLineEditSectionId] = useState<string | null>(null);
   const [lineDraft, setLineDraft] = useState<string>('');
@@ -301,6 +311,26 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
     activeComposition.sections.find(
       (s) => s.role === 'kayda' || s.role === 'body' || s.role === 'mukhra'
     ) ?? activeComposition.sections[0];
+
+  useEffect(() => {
+    setAdaptTargetTaalId('');
+  }, [activeComposition.id]);
+
+  const activeBolFamily = useMemo(
+    () => classifyBolFamily(primarySection.cells, activeComposition.type),
+    [primarySection.cells, activeComposition.type]
+  );
+
+  const adaptTaalOptions = useMemo(() => getAllTaals([]), []);
+  const adaptTargetTaal: TaalDefinition | null =
+    adaptTargetTaalId && adaptTargetTaalId !== activeComposition.taalId
+      ? TAAL_BY_ID[adaptTargetTaalId] ?? null
+      : null;
+
+  const adaptedPreviewCells = useMemo(() => {
+    if (!adaptTargetTaal) return null;
+    return adaptCellsToTaal(primarySection.cells, adaptTargetTaal, adaptMode);
+  }, [adaptTargetTaal, primarySection.cells, adaptMode]);
 
   const paltas: CompositionSection[] = activeComposition.sections.filter(
     (s) => s.role === 'palta'
@@ -810,13 +840,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLLAPSIBLE REPERTOIRE SIDEBAR (Collapsible on ALL screen sizes!) */}
         {sidebarOpen && (
-          <aside
-            className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 rounded-2xl p-4 space-y-3.5 no-print"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 studio-card p-4 space-y-3.5 no-print">
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h3
@@ -1520,13 +1544,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
           }
         >
           {/* BANDISH HEADER + QUICK SECTION JUMP PILLS + EDIT MODE TOGGLE */}
-          <div
-            className="rounded-2xl p-5 sm:p-6 space-y-4"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <div className="studio-card p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5 flex-1 min-w-[240px]">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1609,9 +1627,115 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                         {GHARANA_LABELS[activeComposition.gharana]?.[script] ??
                           activeComposition.gharana}
                       </span>
+                      <span
+                        className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--accent-bayan-soft)',
+                          color: 'var(--accent-bayan)',
+                        }}
+                        title={`Bol Family: ${activeBolFamily.label}`}
+                      >
+                        {activeBolFamily.shortLabel}
+                      </span>
+                      <select
+                        value={adaptTargetTaalId}
+                        onChange={(e) => setAdaptTargetTaalId(e.target.value)}
+                        aria-label="Play this composition in another taal"
+                        className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold outline-none cursor-pointer"
+                        style={{
+                          backgroundColor: adaptTargetTaal
+                            ? 'var(--accent-sam-soft)'
+                            : 'var(--bg-elevated)',
+                          color: adaptTargetTaal
+                            ? 'var(--accent-sam)'
+                            : 'var(--text-secondary)',
+                          border: `1px solid ${
+                            adaptTargetTaal
+                              ? 'var(--accent-sam)'
+                              : 'var(--border-subtle)'
+                          }`,
+                        }}
+                      >
+                        <option value="">Play in Taal: Original</option>
+                        {adaptTaalOptions
+                          .filter((opt) => opt.id !== activeComposition.taalId)
+                          .map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              → {getTaalNameInScript(opt, script)} ({opt.matras}m)
+                            </option>
+                          ))}
+                      </select>
                     </>
                   )}
                 </div>
+
+                {/* Universal Taal Adapter Bar (visible only when adapting to another taal) */}
+                {adaptTargetTaal && adaptedPreviewCells && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11.5px]"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold" style={{ color: 'var(--accent-sam)' }}>
+                        Adapted → {getTaalNameInScript(adaptTargetTaal, script)} ({adaptTargetTaal.matras}m)
+                      </span>
+                      <div className="inline-flex rounded-full p-0.5 gap-0.5 studio-pill-track">
+                        {TAAL_ADAPT_MODES.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setAdaptMode(m.id)}
+                            className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold transition-all ${
+                              adaptMode === m.id ? 'studio-pill-active' : 'hover:opacity-80'
+                            }`}
+                            style={{
+                              color:
+                                adaptMode === m.id
+                                  ? 'var(--accent-bayan)'
+                                  : 'var(--text-secondary)',
+                            }}
+                            title={m.description}
+                          >
+                            {m.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const lbl = `${activeComposition.title} (${adaptTargetTaal.name})`;
+                          if (onPlayInTaal) {
+                            onPlayInTaal(adaptedPreviewCells, adaptTargetTaal, lbl);
+                          } else {
+                            onAuditionCells(adaptedPreviewCells, lbl);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-white"
+                        style={{ backgroundColor: 'var(--accent-sam)' }}
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>Play Adapted</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAdaptTargetTaalId('')}
+                        className="px-2 py-1 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {isEditMode ? (
                   <textarea
@@ -2675,9 +2799,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
             (viewMode === 'manuscript' || activeStep?.kind === 'theme') && (
             <section
               ref={themeRef}
-              className="rounded-2xl p-5 space-y-4 scroll-mt-28"
+              className="studio-card p-5 space-y-4 scroll-mt-28"
               style={{
-                backgroundColor: 'var(--bg-surface)',
                 border: `1.5px solid ${
                   isSectionCurrentlyPlaying(primarySection.id)
                     ? 'var(--accent-sam)'
@@ -3164,9 +3287,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
           {(viewMode === 'manuscript' || activeStep?.kind === 'tihai') && (
           <section
             ref={tihaiRef}
-            className="rounded-2xl p-5 space-y-4 scroll-mt-28"
+            className="studio-card p-5 space-y-4 scroll-mt-28"
             style={{
-              backgroundColor: 'var(--bg-surface)',
               border: '1.5px solid var(--accent-tali)',
             }}
           >

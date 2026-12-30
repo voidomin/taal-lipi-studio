@@ -36,6 +36,10 @@ import {
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { parseBulkBolLine, renderBol } from '../../core/scripts/transliterate';
 import { getLehraTimbreOptions } from '../shared/audioOptionConfigs';
+import {
+  LEHRA_INSTRUMENT_COLORS,
+  LehraInstrumentIcon,
+} from '../shared/LehraInstrumentIcon';
 import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
 import { LiveAccompanistStrip } from '../shared/LiveAccompanistStrip';
 import {
@@ -412,13 +416,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   return (
     <div className="space-y-4 pb-24">
       {/* Top Taal Cycle Selector Strip */}
-      <div
-        className="rounded-2xl p-3.5 space-y-2.5"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
+      <div className="studio-card p-3.5 sm:p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-2.5">
             <h2
@@ -469,7 +467,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             <button
               type="button"
               onClick={onOpenBandishStudio}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs ${scriptClass}`}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-90 ${scriptClass}`}
               style={{ backgroundColor: 'var(--accent-sam)' }}
             >
               <span>{t.openBandishStudioCta}</span>
@@ -657,13 +655,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
       {/* 2-Column Sticky Riyaaz Split-Pane */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Column: Circular Taal Chakra + Primary Transport */}
-        <div
-          className="md:col-span-4 md:sticky md:top-28 rounded-2xl p-4 space-y-3.5"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <div className="md:col-span-4 md:sticky md:top-24 studio-card p-4 sm:p-5 space-y-3.5">
           <div>
             <h3
               className={`font-classic text-2xl font-bold leading-tight ${scriptClass}`}
@@ -977,6 +969,20 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             );
           })()}
 
+          {/* Compact Above-the-Fold Live Vibhag Matra Grid (right beside sticky Taal Chakra!) */}
+          <TaalMatraGrid
+            taal={selectedTaal}
+            cells={displayedTaalCells}
+            script={script}
+            editable={false}
+            showVisualControls={true}
+            isSectionPlaying={isPlayingThisTaal}
+            activePlaybackMatra={playbackState.currentMatra}
+            activePlaybackSubBeat={playbackState.currentSubBeat}
+            loopRange={playbackState.loopRange}
+            onChangeLoopRange={onSetLoopRange}
+          />
+
           {/* Phase 2 Live Accompanist & Layakari Trainer Strip */}
           <LiveAccompanistStrip
             selectedTaal={selectedTaal}
@@ -1028,22 +1034,16 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             }}
           />
 
-          {/* Segmented Explorer Tabs */}
+          {/* Segmented Explorer Tabs (Calm underline pill switcher) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className="inline-flex flex-wrap rounded-xl p-1 gap-1"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
+            <div className="inline-flex flex-wrap rounded-full p-1 gap-0.5 studio-pill-track">
               <button
                 type="button"
                 onClick={() => setRightPaneTab('prakars')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'prakars' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'prakars' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'prakars'
                       ? 'var(--accent-sam)'
@@ -1060,10 +1060,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('endings')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'endings' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'endings' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'endings'
                       ? 'var(--accent-sam)'
@@ -1079,13 +1079,13 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('layakari')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'layakari' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'layakari' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'layakari'
-                      ? 'var(--accent-tali)'
+                      ? 'var(--accent-bayan)'
                       : 'var(--text-secondary)',
                 }}
               >
@@ -1096,10 +1096,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('lehra')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'lehra' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'lehra' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'lehra' || playbackState.lehraTimbre !== 'off'
                       ? 'var(--accent-sam)'
@@ -1867,24 +1867,31 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {getLehraTimbreOptions(t).map((inst) => {
                   const active = playbackState.lehraTimbre === inst.id;
+                  const visual = LEHRA_INSTRUMENT_COLORS[inst.id];
                   return (
                     <button
                       key={inst.id}
                       type="button"
                       onClick={() => onSetLehraTimbre(inst.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${scriptClass}`}
                       style={{
                         backgroundColor: active
-                          ? 'var(--accent-sam)'
+                          ? visual.accent
                           : 'var(--bg-surface)',
-                        color: active ? '#fff' : 'var(--text-primary)',
-                        border: '1px solid var(--border-subtle)',
+                        color: active ? '#fff' : visual.accent,
+                        border: `1.5px solid ${
+                          active ? visual.accent : 'var(--border-subtle)'
+                        }`,
+                        boxShadow: active
+                          ? `0 2px 10px ${visual.softBg}`
+                          : 'none',
                       }}
                     >
-                      {inst.label}
+                      <LehraInstrumentIcon instrument={inst.id} className="w-3.5 h-3.5 shrink-0" />
+                      <span>{inst.label}</span>
                     </button>
                   );
                 })}
@@ -2132,20 +2139,6 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </button>
               </div>
             ))}
-
-          {/* Live Vibhag Matra Grid */}
-          <TaalMatraGrid
-            taal={selectedTaal}
-            cells={displayedTaalCells}
-            script={script}
-            editable={false}
-            showVisualControls={true}
-            isSectionPlaying={isPlayingThisTaal}
-            activePlaybackMatra={playbackState.currentMatra}
-            activePlaybackSubBeat={playbackState.currentSubBeat}
-            loopRange={playbackState.loopRange}
-            onChangeLoopRange={onSetLoopRange}
-          />
         </div>
       </div>
     </div>

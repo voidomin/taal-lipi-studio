@@ -906,50 +906,46 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Deterministic Responsive Top Studio Header (1 row on xl+, clean 2-tier on mobile/tablet/1024px) */}
+      {/* Deterministic Responsive Top Studio Header (Editorial calm single row on xl+, clean 2-tier on mobile/tablet) */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-md px-3 sm:px-6 py-2 no-print"
+        className="sticky top-0 z-30 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-2.5 no-print"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 95%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
           borderBottom: '1px solid var(--border-subtle)',
-          paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))',
-          paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+          paddingTop: 'calc(0.625rem + env(safe-area-inset-top, 0px))',
+          paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-[1440px] mx-auto space-y-2 xl:space-y-0 xl:flex xl:items-center xl:justify-between xl:gap-4">
+        <div className="max-w-[1440px] mx-auto space-y-2 xl:space-y-0 xl:flex xl:items-center xl:justify-between xl:gap-6">
           {/* Row 1 (Mobile/Tablet) / Left+Right (Desktop Wrapper) */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Brand Identity + Symbol + Role Switcher (Tabla | Vocal) */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <img
                 src="/favicon.svg"
                 alt="Taal Lipi"
-                className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg shadow-xs shrink-0"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full shadow-xs shrink-0"
               />
               <h1
-                className={`font-classic text-lg sm:text-2xl font-bold leading-none ${scriptClass}`}
+                className={`font-classic text-xl sm:text-[23px] font-bold tracking-tight leading-none ${scriptClass}`}
                 style={{ color: 'var(--text-primary)' }}
               >
                 {t.appTitle}
               </h1>
               <div
-                className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  border: '1px solid var(--border-strong)',
-                }}
+                className="inline-flex items-center rounded-full p-0.5 gap-0.5 studio-pill-track"
                 role="group"
                 aria-label="Practice Role Mode"
               >
                 <button
                   type="button"
                   onClick={() => handleSelectRole('tabla')}
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all ${scriptClass}`}
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold transition-all ${scriptClass} ${
+                    role === 'tabla' ? 'studio-pill-active' : ''
+                  }`}
                   style={{
-                    backgroundColor:
-                      role === 'tabla' ? 'var(--accent-sam)' : 'transparent',
-                    color: role === 'tabla' ? '#fff' : 'var(--text-secondary)',
+                    color: role === 'tabla' ? 'var(--accent-sam)' : 'var(--text-secondary)',
                   }}
                 >
                   {t.roleTabla}
@@ -957,11 +953,11 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSelectRole('vocal')}
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all ${scriptClass}`}
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold transition-all ${scriptClass} ${
+                    role === 'vocal' ? 'studio-pill-active' : ''
+                  }`}
                   style={{
-                    backgroundColor:
-                      role === 'vocal' ? 'var(--accent-sam)' : 'transparent',
-                    color: role === 'vocal' ? '#fff' : 'var(--text-secondary)',
+                    color: role === 'vocal' ? 'var(--accent-sam)' : 'var(--text-secondary)',
                   }}
                 >
                   {t.roleVocal}
@@ -1037,15 +1033,11 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Center: 3 Unified Workspaces Switcher (Full-width 3-col grid on mobile/tablet/1024px, pill bar on xl+) */}
+          {/* Center: 3 Unified Workspaces Switcher (Editorial segmented pill matching Stitch design) */}
           <nav
             className={`${
               role === 'vocal' ? 'grid grid-cols-2' : 'grid grid-cols-3'
-            } xl:inline-flex items-center rounded-xl p-1 gap-1`}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-strong)',
-            }}
+            } xl:inline-flex items-center rounded-full p-1 gap-0.5 studio-pill-track`}
           >
             {workspaceNavItems.map((item) => {
               const active = workspace === item.id;
@@ -1064,10 +1056,11 @@ export const App: React.FC = () => {
                       setWorkspace(item.id);
                     }
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all truncate ${scriptClass}`}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11.5px] sm:text-xs font-semibold transition-all truncate ${scriptClass} ${
+                    active ? 'studio-pill-active' : 'hover:opacity-80'
+                  }`}
                   style={{
-                    backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
-                    color: active ? '#fff' : 'var(--text-secondary)',
+                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                   }}
                 >
                   {item.icon}
@@ -1116,15 +1109,11 @@ export const App: React.FC = () => {
             )}
 
             <div
-              className="inline-flex items-center rounded-xl p-0.5 gap-0.5"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1.5px solid var(--border-strong)',
-              }}
+              className="inline-flex items-center rounded-full p-0.5 gap-0.5 studio-pill-track"
             >
               <Languages
                 className="w-3.5 h-3.5 mx-1.5"
-                style={{ color: 'var(--accent-sam)' }}
+                style={{ color: 'var(--text-muted)' }}
               />
               {(['en', 'kn', 'hi'] as ScriptCode[]).map((code) => {
                 const active = script === code;
@@ -1139,10 +1128,11 @@ export const App: React.FC = () => {
                     key={code}
                     type="button"
                     onClick={() => setScript(code)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${fCls}`}
+                    className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold transition-all ${fCls} ${
+                      active ? 'studio-pill-active' : 'hover:opacity-80'
+                    }`}
                     style={{
-                      backgroundColor: active ? 'var(--accent-sam)' : 'transparent',
-                      color: active ? '#fff' : 'var(--text-secondary)',
+                      color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                     }}
                   >
                     {SCRIPT_LABELS[code].native}
@@ -1515,6 +1505,9 @@ export const App: React.FC = () => {
                 label,
                 activeComposition.id
               );
+            }}
+            onPlayInTaal={(cells, targetTaalObj, label) => {
+              riyaazEngine.playTaalNow(targetTaalObj, cells, label);
             }}
             onPlayFullSolo={() =>
               riyaazEngine.playFullSoloSequence(activeCompTaal, activeComposition)
