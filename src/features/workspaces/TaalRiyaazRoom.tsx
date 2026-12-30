@@ -412,13 +412,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   return (
     <div className="space-y-4 pb-24">
       {/* Top Taal Cycle Selector Strip */}
-      <div
-        className="rounded-2xl p-3.5 space-y-2.5"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
+      <div className="studio-card p-3.5 sm:p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-2.5">
             <h2
@@ -657,13 +651,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
       {/* 2-Column Sticky Riyaaz Split-Pane */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Column: Circular Taal Chakra + Primary Transport */}
-        <div
-          className="md:col-span-4 md:sticky md:top-28 rounded-2xl p-4 space-y-3.5"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <div className="md:col-span-4 md:sticky md:top-24 studio-card p-4 sm:p-5 space-y-3.5">
           <div>
             <h3
               className={`font-classic text-2xl font-bold leading-tight ${scriptClass}`}

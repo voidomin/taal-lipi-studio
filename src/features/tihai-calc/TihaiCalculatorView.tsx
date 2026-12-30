@@ -123,13 +123,7 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
 
   return (
     <div className="space-y-6 pb-28">
-      <div
-        className="rounded-2xl p-6 space-y-4"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
+      <div className="studio-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Calculator className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
@@ -348,13 +342,7 @@ export const TihaiCalculatorView: React.FC<TihaiCalculatorViewProps> = ({
 
       {/* Results Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div
-          className="rounded-2xl p-5 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <div className="studio-card p-5 space-y-3">
           {calcKind === 'simple' ? (
             <>
               <h4 className={`font-classic text-xl font-bold ${scriptClass}`}>

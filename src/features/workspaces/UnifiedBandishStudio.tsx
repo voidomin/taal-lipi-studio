@@ -810,13 +810,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLLAPSIBLE REPERTOIRE SIDEBAR (Collapsible on ALL screen sizes!) */}
         {sidebarOpen && (
-          <aside
-            className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 rounded-2xl p-4 space-y-3.5 no-print"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 studio-card p-4 space-y-3.5 no-print">
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h3
@@ -1520,13 +1514,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
           }
         >
           {/* BANDISH HEADER + QUICK SECTION JUMP PILLS + EDIT MODE TOGGLE */}
-          <div
-            className="rounded-2xl p-5 sm:p-6 space-y-4"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <div className="studio-card p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5 flex-1 min-w-[240px]">
                 <div className="flex flex-wrap items-center gap-2">
@@ -2675,9 +2663,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
             (viewMode === 'manuscript' || activeStep?.kind === 'theme') && (
             <section
               ref={themeRef}
-              className="rounded-2xl p-5 space-y-4 scroll-mt-28"
+              className="studio-card p-5 space-y-4 scroll-mt-28"
               style={{
-                backgroundColor: 'var(--bg-surface)',
                 border: `1.5px solid ${
                   isSectionCurrentlyPlaying(primarySection.id)
                     ? 'var(--accent-sam)'
@@ -3164,9 +3151,8 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
           {(viewMode === 'manuscript' || activeStep?.kind === 'tihai') && (
           <section
             ref={tihaiRef}
-            className="rounded-2xl p-5 space-y-4 scroll-mt-28"
+            className="studio-card p-5 space-y-4 scroll-mt-28"
             style={{
-              backgroundColor: 'var(--bg-surface)',
               border: '1.5px solid var(--accent-tali)',
             }}
           >

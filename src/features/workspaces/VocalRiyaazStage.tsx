@@ -474,13 +474,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
       {/* Main 2-Column Vocal Stage: Left = Circular Taal Chakra + Prakar, Right = Live Swara Pitch Monitor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left: Centered Circular Taal Chakra + Theka/Prakar Controls */}
-        <section
-          className="lg:col-span-5 rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-between gap-4"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <section className="lg:col-span-5 studio-card p-5 flex flex-col items-center justify-between gap-4">
           <div className="w-full flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Live Taal Chakra
@@ -712,13 +706,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
         </section>
 
         {/* Right: Live Vocal Swara Pitch Monitor */}
-        <section
-          className="lg:col-span-7 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <section className="lg:col-span-7 studio-card p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-1.5">
@@ -1085,13 +1073,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
       {/* Bottom 2-Card Accompaniment Strip: Dual Acoustic Tanpura + Raga Swarmandal & Manjeera */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Card 1: Dual Acoustic Tanpura & Fine Pitch */}
-        <section
-          className="rounded-2xl p-4 sm:p-5 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <section className="studio-card p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Volume2 className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
@@ -1293,13 +1275,7 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
         </section>
 
         {/* Card 2: Raga Atmosphere (Swarmandal & Manjeera) */}
-        <section
-          className="rounded-2xl p-4 sm:p-5 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <section className="studio-card p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-sam)' }} />
