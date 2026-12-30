@@ -1,6 +1,7 @@
 import React from 'react';
 import { Flag, Gauge, Sparkles, X, Zap } from 'lucide-react';
 import { PlaybackState } from '../../audio/riyaazEngine';
+import { ScriptCode } from '../../core/scripts/bolDictionary';
 import {
   getLaggiPatternForTaal,
   LAYAKARI_TRAINER_OPTIONS,
@@ -8,9 +9,73 @@ import {
 } from '../../core/taals/liveAccompanist';
 import { TaalDefinition } from '../../core/taals/taals';
 
+const LABELS: Record<
+  ScriptCode,
+  {
+    live: string;
+    laggi: string;
+    laggiOn: string;
+    mukhda: string;
+    autoTihai: string;
+    layakari: string;
+    queued: string;
+    layaNames: Record<Phase2LayakariId, string>;
+  }
+> = {
+  en: {
+    live: 'Live',
+    laggi: 'Laggi',
+    laggiOn: 'Laggi ON',
+    mukhda: 'Mukhda → Sam',
+    autoTihai: 'Auto-Tihai',
+    layakari: 'Layakari',
+    queued: 'Queued',
+    layaNames: {
+      barabar: 'Thah',
+      aad: 'Aad',
+      dugun: 'Dugun',
+      tigun: 'Tigun',
+      chaugun: 'Chaugun',
+    },
+  },
+  kn: {
+    live: 'ಲೈವ್',
+    laggi: 'ಲಗ್ಗಿ',
+    laggiOn: 'ಲಗ್ಗಿ ಚಾಲೂ',
+    mukhda: 'ಮುಖ್ರಾ → ಸಮ್',
+    autoTihai: 'ಆಟೋ-ತಿಹಾಯಿ',
+    layakari: 'ಲಯಕಾರಿ',
+    queued: 'ಸಾಲಿನಲ್ಲಿದೆ',
+    layaNames: {
+      barabar: 'ಠಾಹ್',
+      aad: 'ಆಡ್',
+      dugun: 'ದುಗುನ್',
+      tigun: 'ತಿಗುನ್',
+      chaugun: 'ಚೌಗುನ್',
+    },
+  },
+  hi: {
+    live: 'लाइव',
+    laggi: 'लग्गी',
+    laggiOn: 'लग्गी चालू',
+    mukhda: 'मुखड़ा → सम',
+    autoTihai: 'ऑटो-तिहाई',
+    layakari: 'लयकारी',
+    queued: 'कतार में',
+    layaNames: {
+      barabar: 'ठाह',
+      aad: 'आड़',
+      dugun: 'दुगुन',
+      tigun: 'तिगुन',
+      chaugun: 'चौगुन',
+    },
+  },
+};
+
 interface LiveAccompanistStripProps {
   selectedTaal: TaalDefinition;
   playbackState: PlaybackState;
+  script?: ScriptCode;
   laggiActive: boolean;
   activeLayakariId: Phase2LayakariId;
   onToggleLaggi: () => void;
@@ -23,6 +88,7 @@ interface LiveAccompanistStripProps {
 export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
   selectedTaal,
   playbackState,
+  script = 'en',
   laggiActive,
   activeLayakariId,
   onToggleLaggi,
@@ -31,6 +97,9 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
   onCancelFill,
   onSelectLayakari,
 }) => {
+  const lbl = LABELS[script];
+  const scriptClass =
+    script === 'kn' ? 'script-kn' : script === 'hi' ? 'script-hi' : 'script-en';
   const laggiSpec = getLaggiPatternForTaal(selectedTaal.id, selectedTaal.matras);
   const isPlayingTheka =
     playbackState.isPlaying && playbackState.mode === 'theka';
@@ -47,18 +116,18 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
       {/* Left: Live Accompanist Triggers */}
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] mr-1"
+          className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] mr-1 ${scriptClass}`}
           style={{ color: 'var(--text-muted)' }}
         >
           <Zap className="w-3 h-3" />
-          Live
+          {lbl.live}
         </span>
 
         {laggiSpec && (
           <button
             type="button"
             onClick={onToggleLaggi}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap ${scriptClass}`}
             style={{
               backgroundColor: laggiActive
                 ? 'var(--accent-sam)'
@@ -71,7 +140,7 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
             title={laggiSpec.description}
           >
             <Sparkles className="w-3 h-3" />
-            <span>{laggiActive ? 'Laggi ON' : 'Laggi'}</span>
+            <span>{laggiActive ? lbl.laggiOn : lbl.laggi}</span>
           </button>
         )}
 
@@ -79,44 +148,34 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
           type="button"
           onClick={onTriggerMukhda}
           disabled={!isPlayingTheka}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-90"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-90 ${scriptClass}`}
           style={{
             backgroundColor: 'var(--bg-surface)',
             color: 'var(--text-primary)',
             border: '1px solid var(--border-subtle)',
           }}
-          title={
-            isPlayingTheka
-              ? 'Trigger an authentic Mukhda pickup landing dead-on Sam (Beat 1)'
-              : 'Start Taal playback first'
-          }
         >
-          <span>Mukhda → Sam</span>
+          <span>{lbl.mukhda}</span>
         </button>
 
         <button
           type="button"
           onClick={onTriggerAutoTihai}
           disabled={!isPlayingTheka}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-90"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-90 ${scriptClass}`}
           style={{
             backgroundColor: 'var(--bg-surface)',
             color: 'var(--accent-sam)',
             border: '1px solid var(--accent-sam)',
           }}
-          title={
-            isPlayingTheka
-              ? 'Compute and play a mathematically exact Damdar Auto-Tihai resolving on Sam (Beat 1)'
-              : 'Start Taal playback first'
-          }
         >
           <Flag className="w-3 h-3" />
-          <span>Auto-Tihai</span>
+          <span>{lbl.autoTihai}</span>
         </button>
 
         {pendingFill?.active && (
           <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap ${scriptClass}`}
             style={{
               backgroundColor: 'var(--accent-tali-soft)',
               color: 'var(--accent-tali)',
@@ -126,7 +185,7 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
             <span>
               {pendingFill.phase === 'playing'
                 ? `${pendingFill.label} · ${pendingFill.beatsRemaining}m`
-                : `Queued · ${pendingFill.beatsUntilStart}m`}
+                : `${lbl.queued} · ${pendingFill.beatsUntilStart}m`}
             </span>
             <button
               type="button"
@@ -146,14 +205,14 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
         style={{ backgroundColor: 'var(--border-subtle)' }}
       />
 
-      {/* Right: Layakari Trainer — ALWAYS single horizontal row on desktop (fixes 4× Chaugun wrap!) */}
+      {/* Right: Layakari Trainer */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <span
-          className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] mr-1 shrink-0"
+          className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] mr-1 shrink-0 ${scriptClass}`}
           style={{ color: 'var(--text-muted)' }}
         >
           <Gauge className="w-3 h-3" />
-          Layakari
+          {lbl.layakari}
         </span>
 
         {LAYAKARI_TRAINER_OPTIONS.map((opt) => {
@@ -163,7 +222,7 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
               key={opt.id}
               type="button"
               onClick={() => onSelectLayakari(opt.id)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap shrink-0"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold transition-all whitespace-nowrap shrink-0 ${scriptClass}`}
               style={{
                 backgroundColor: active
                   ? 'var(--bg-surface)'
@@ -173,10 +232,10 @@ export const LiveAccompanistStrip: React.FC<LiveAccompanistStripProps> = ({
                   active ? 'var(--accent-bayan)' : 'var(--border-subtle)'
                 }`,
               }}
-              title={`${opt.name} (${opt.ratioLabel}) — ${opt.spec.shortDesc.en}`}
+              title={`${opt.name} (${opt.ratioLabel}) — ${opt.spec.shortDesc[script]}`}
             >
               <span className="font-mono-beat">{opt.badge}</span>
-              <span className="opacity-85 text-[11px]">{opt.name}</span>
+              <span className="opacity-85 text-[11px]">{lbl.layaNames[opt.id]}</span>
             </button>
           );
         })}

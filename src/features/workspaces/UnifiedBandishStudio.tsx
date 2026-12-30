@@ -991,14 +991,14 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setBolFamilyFilter('all')}
-                className="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all ${scriptClass}`}
                 style={{
                   backgroundColor:
                     bolFamilyFilter === 'all' ? 'var(--accent-bayan)' : 'var(--bg-elevated)',
                   color: bolFamilyFilter === 'all' ? '#fff' : 'var(--text-secondary)',
                 }}
               >
-                All Families
+                {script === 'kn' ? 'ಎಲ್ಲಾ ಕುಟುಂಬಗಳು' : script === 'hi' ? 'सभी परिवार' : 'All Families'}
               </button>
               {(Object.keys(BOL_FAMILIES) as BolFamilyId[]).map((fid) => {
                 const info = BOL_FAMILIES[fid];
@@ -1008,13 +1008,13 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                     key={fid}
                     type="button"
                     onClick={() => setBolFamilyFilter(active ? 'all' : fid)}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all ${scriptClass}`}
                     style={{
                       backgroundColor: active ? 'var(--accent-bayan)' : 'var(--bg-elevated)',
                       color: active ? '#fff' : 'var(--text-secondary)',
                     }}
                   >
-                    {info.shortLabel}
+                    {info.shortLabels[script]}
                   </button>
                 );
               })}
@@ -1677,20 +1677,20 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                           activeComposition.gharana}
                       </span>
                       <span
-                        className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                        className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${scriptClass}`}
                         style={{
                           backgroundColor: 'var(--accent-bayan-soft)',
                           color: 'var(--accent-bayan)',
                         }}
                         title={`Bol Family: ${activeBolFamily.label}`}
                       >
-                        {activeBolFamily.shortLabel}
+                        {activeBolFamily.shortLabels[script]}
                       </span>
                       <select
                         value={adaptTargetTaalId}
                         onChange={(e) => setAdaptTargetTaalId(e.target.value)}
                         aria-label="Play this composition in another taal"
-                        className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold outline-none cursor-pointer"
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold outline-none cursor-pointer ${scriptClass}`}
                         style={{
                           backgroundColor: adaptTargetTaal
                             ? 'var(--accent-sam-soft)'
@@ -1705,7 +1705,13 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                           }`,
                         }}
                       >
-                        <option value="">Play in Taal: Original</option>
+                        <option value="">
+                          {script === 'kn'
+                            ? 'ತಾಳದಲ್ಲಿ ನುಡಿಸಿ: ಮೂಲ'
+                            : script === 'hi'
+                              ? 'ताल में बजाएँ: मूल'
+                              : 'Play in Taal: Original'}
+                        </option>
                         {adaptTaalOptions
                           .filter((opt) => opt.id !== activeComposition.taalId)
                           .map((opt) => (
@@ -1748,7 +1754,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                             }}
                             title={m.description}
                           >
-                            {m.shortLabel}
+                            {m.shortLabels[script]}
                           </button>
                         ))}
                       </div>
@@ -1768,7 +1774,13 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                         style={{ backgroundColor: 'var(--accent-sam)' }}
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Play Adapted</span>
+                        <span>
+                          {script === 'kn'
+                            ? 'ನುಡಿಸಿ'
+                            : script === 'hi'
+                              ? 'बजाएँ'
+                              : 'Play Adapted'}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1788,7 +1800,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                           void compositionRepo.save(copy);
                           setAdaptTargetTaalId('');
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${scriptClass}`}
                         style={{
                           backgroundColor: 'var(--accent-bayan-soft)',
                           color: 'var(--accent-bayan)',
@@ -1797,19 +1809,25 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                         title="Save this adapted version as a new editable composition in your library"
                       >
                         <Copy className="w-3 h-3" />
-                        <span>Save Copy</span>
+                        <span>
+                          {script === 'kn'
+                            ? 'ಪ್ರತಿ ಉಳಿಸಿ'
+                            : script === 'hi'
+                              ? 'प्रति सहेजें'
+                              : 'Save Copy'}
+                        </span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setAdaptTargetTaalId('')}
-                        className="px-2 py-1 rounded-full text-[11px] font-semibold"
+                        className={`px-2 py-1 rounded-full text-[11px] font-semibold ${scriptClass}`}
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--text-secondary)',
                           border: '1px solid var(--border-subtle)',
                         }}
                       >
-                        Reset
+                        {script === 'kn' ? 'ಮರುಹೊಂದಿಸಿ' : script === 'hi' ? 'रीसेट' : 'Reset'}
                       </button>
                     </div>
                   </div>

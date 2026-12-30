@@ -990,6 +990,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
           <LiveAccompanistStrip
             selectedTaal={selectedTaal}
             playbackState={playbackState}
+            script={script}
             laggiActive={laggiActive}
             activeLayakariId={
               (['barabar', 'aad', 'dugun', 'tigun', 'chaugun'] as const).includes(
@@ -1909,7 +1910,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setRagaPrahar(opt.id)}
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${scriptClass} ${
                         active ? 'studio-pill-active' : 'hover:opacity-80'
                       }`}
                       style={{
@@ -1919,7 +1920,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                         }`,
                       }}
                     >
-                      {opt.label}
+                      {opt.labels[script]}
                     </button>
                   );
                 })}
