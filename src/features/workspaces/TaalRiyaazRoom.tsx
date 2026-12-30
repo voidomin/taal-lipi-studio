@@ -469,7 +469,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             <button
               type="button"
               onClick={onOpenBandishStudio}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs ${scriptClass}`}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-90 ${scriptClass}`}
               style={{ backgroundColor: 'var(--accent-sam)' }}
             >
               <span>{t.openBandishStudioCta}</span>
@@ -1028,22 +1028,16 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             }}
           />
 
-          {/* Segmented Explorer Tabs */}
+          {/* Segmented Explorer Tabs (Calm underline pill switcher) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className="inline-flex flex-wrap rounded-xl p-1 gap-1"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
+            <div className="inline-flex flex-wrap rounded-full p-1 gap-0.5 studio-pill-track">
               <button
                 type="button"
                 onClick={() => setRightPaneTab('prakars')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'prakars' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'prakars' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'prakars'
                       ? 'var(--accent-sam)'
@@ -1060,10 +1054,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('endings')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'endings' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'endings' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'endings'
                       ? 'var(--accent-sam)'
@@ -1079,13 +1073,13 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('layakari')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'layakari' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'layakari' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'layakari'
-                      ? 'var(--accent-tali)'
+                      ? 'var(--accent-bayan)'
                       : 'var(--text-secondary)',
                 }}
               >
@@ -1096,10 +1090,10 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
               <button
                 type="button"
                 onClick={() => setRightPaneTab('lehra')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold whitespace-nowrap transition-all ${scriptClass}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${scriptClass} ${
+                  rightPaneTab === 'lehra' ? 'studio-pill-active' : 'hover:opacity-80'
+                }`}
                 style={{
-                  backgroundColor:
-                    rightPaneTab === 'lehra' ? 'var(--bg-surface)' : 'transparent',
                   color:
                     rightPaneTab === 'lehra' || playbackState.lehraTimbre !== 'off'
                       ? 'var(--accent-sam)'

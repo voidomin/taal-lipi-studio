@@ -226,10 +226,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   return (
     <footer
       ref={footerRef}
-      className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-md no-print"
+      className="fixed bottom-0 inset-x-0 z-30 studio-bar no-print"
       style={{
-        backgroundColor: 'color-mix(in srgb, var(--bg-surface) 96%, transparent)',
-        borderTop: '1px solid var(--border-strong)',
+        borderTop: '1px solid var(--border-subtle)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',

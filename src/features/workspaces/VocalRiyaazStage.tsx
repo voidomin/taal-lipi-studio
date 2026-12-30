@@ -311,15 +311,9 @@ export const VocalRiyaazStage: React.FC<VocalRiyaazStageProps> = ({
         : '#b91c1c';
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-5 pb-28 max-w-[1160px] mx-auto">
       {/* Compact Vocalist Welcome & Taal Selector Strip */}
-      <section
-        className="rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
+      <section className="studio-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
