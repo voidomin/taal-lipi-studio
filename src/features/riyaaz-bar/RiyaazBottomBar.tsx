@@ -49,6 +49,10 @@ import {
   TANPURA_TUNING_OPTIONS,
 } from '../shared/audioOptionConfigs';
 import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
+import {
+  LEHRA_INSTRUMENT_COLORS,
+  LehraInstrumentIcon,
+} from '../shared/LehraInstrumentIcon';
 import { useDismissiblePopover } from '../shared/useDismissiblePopover';
 
 interface RiyaazBottomBarProps {
@@ -362,31 +366,44 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
 
               {/* TAB 2: PITCH & TONE (Lehra, Raga, Sa, Fine-Tune, Dual Tanpura, Swarmandal) */}
               <div className={soundTab === 'tone' ? 'space-y-3' : 'hidden'}>
-              {/* Lehra Instrument, Raga, Sa Pitch & Padhant Voice */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label
-                    className={`block text-[10px] font-bold mb-1 ${scriptClass}`}
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {t.lehraChannel}
-                  </label>
-                  <select
-                    value={state.lehraTimbre}
-                    onChange={(e) => onSetLehra(e.target.value as LehraTimbre)}
-                    className={`w-full rounded-lg px-2 py-1.5 text-xs font-bold outline-none ${scriptClass}`}
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {timbreOptions.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+              {/* Lehra Instrument (Visual SVG Pills) */}
+              <div>
+                <label
+                  className={`block text-[10px] font-bold mb-1.5 ${scriptClass}`}
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {t.lehraChannel}
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {timbreOptions.map((opt) => {
+                    const active = state.lehraTimbre === opt.id;
+                    const visual = LEHRA_INSTRUMENT_COLORS[opt.id];
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSetLehra(opt.id)}
+                        className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold transition-all ${scriptClass}`}
+                        style={{
+                          backgroundColor: active
+                            ? visual.accent
+                            : 'var(--bg-elevated)',
+                          color: active ? '#fff' : visual.accent,
+                          border: `1.5px solid ${
+                            active ? visual.accent : 'var(--border-subtle)'
+                          }`,
+                        }}
+                      >
+                        <LehraInstrumentIcon instrument={opt.id} className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
+
+              {/* Raga, Sa Pitch & Padhant Voice */}
+              <div className="grid grid-cols-2 gap-2">
 
                 <div>
                   <label

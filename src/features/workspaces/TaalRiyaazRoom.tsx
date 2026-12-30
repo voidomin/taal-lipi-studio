@@ -36,6 +36,10 @@ import {
 import { ScriptCode } from '../../core/scripts/bolDictionary';
 import { parseBulkBolLine, renderBol } from '../../core/scripts/transliterate';
 import { getLehraTimbreOptions } from '../shared/audioOptionConfigs';
+import {
+  LEHRA_INSTRUMENT_COLORS,
+  LehraInstrumentIcon,
+} from '../shared/LehraInstrumentIcon';
 import { LayerIsolationStrip } from '../shared/LayerIsolationStrip';
 import { LiveAccompanistStrip } from '../shared/LiveAccompanistStrip';
 import {
@@ -1863,24 +1867,31 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {getLehraTimbreOptions(t).map((inst) => {
                   const active = playbackState.lehraTimbre === inst.id;
+                  const visual = LEHRA_INSTRUMENT_COLORS[inst.id];
                   return (
                     <button
                       key={inst.id}
                       type="button"
                       onClick={() => onSetLehraTimbre(inst.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${scriptClass}`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${scriptClass}`}
                       style={{
                         backgroundColor: active
-                          ? 'var(--accent-sam)'
+                          ? visual.accent
                           : 'var(--bg-surface)',
-                        color: active ? '#fff' : 'var(--text-primary)',
-                        border: '1px solid var(--border-subtle)',
+                        color: active ? '#fff' : visual.accent,
+                        border: `1.5px solid ${
+                          active ? visual.accent : 'var(--border-subtle)'
+                        }`,
+                        boxShadow: active
+                          ? `0 2px 10px ${visual.softBg}`
+                          : 'none',
                       }}
                     >
-                      {inst.label}
+                      <LehraInstrumentIcon instrument={inst.id} className="w-3.5 h-3.5 shrink-0" />
+                      <span>{inst.label}</span>
                     </button>
                   );
                 })}

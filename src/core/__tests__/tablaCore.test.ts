@@ -246,7 +246,7 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
       }
     }
 
-    expect(LEHRA_RAGA_LIST).toHaveLength(20);
+    expect(LEHRA_RAGA_LIST).toHaveLength(26);
     expect(renderSwaraInScript("S'", 'kn')).toBe("ಸ'");
     expect(renderSwaraInScript("S'", 'hi')).toBe('सां');
     expect(renderSwaraInScript("S'", 'en')).toBe("Sa'");
