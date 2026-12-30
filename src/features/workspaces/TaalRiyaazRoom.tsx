@@ -27,7 +27,9 @@ import { LoopRange, PlaybackState, RiyaazLayerPreset } from '../../audio/riyaazE
 import { formatNumberInScript, UI_STRINGS } from '../../core/i18n/i18n';
 import {
   EDITABLE_SWARA_TOKENS,
-  LEHRA_RAGA_LIST,
+  filterLehraRagasByPrahar,
+  RAGA_PRAHAR_OPTIONS,
+  RagaPrahar,
   renderSwaraInScript,
   resetCustomNagmaSwaras,
   resolveLehraForTaal,
@@ -176,6 +178,7 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
   const [selectedPrakarId, setSelectedPrakarId] = useState<string>('');
   const [selectedLayakariId, setSelectedLayakariId] = useState<LayakariId>('barabar');
   const [laggiActive, setLaggiActive] = useState<boolean>(false);
+  const [ragaPrahar, setRagaPrahar] = useState<RagaPrahar>('all');
   const [showSwaraStrip, setShowSwaraStrip] = useState<boolean>(true);
   const [editingNagmaBeat, setEditingNagmaBeat] = useState<number | null>(null);
   const [nagmaEditVersion, setNagmaEditVersion] = useState<number>(0);
@@ -1897,8 +1900,33 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 })}
               </div>
 
+              {/* Raga Prahar (Time-of-Day) Filter Strip */}
+              <div className="flex flex-wrap items-center gap-1">
+                {RAGA_PRAHAR_OPTIONS.map((opt) => {
+                  const active = ragaPrahar === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setRagaPrahar(opt.id)}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
+                        active ? 'studio-pill-active' : 'hover:opacity-80'
+                      }`}
+                      style={{
+                        color: active ? 'var(--accent-tali)' : 'var(--text-secondary)',
+                        border: `1px solid ${
+                          active ? 'var(--accent-tali)' : 'var(--border-subtle)'
+                        }`,
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex flex-wrap items-center gap-1.5">
-                {LEHRA_RAGA_LIST.map((r) => {
+                {filterLehraRagasByPrahar(ragaPrahar).map((r) => {
                   const active = playbackState.lehraRaga === r.id;
                   return (
                     <button

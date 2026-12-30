@@ -13,6 +13,7 @@ import { formatNumberInScript, UI_STRINGS } from '../i18n/i18n';
 import {
   adaptNagmaCellsForTempo,
   buildRagaAlankarSequence,
+  filterLehraRagasByPrahar,
   getRagaArohaTokens,
   getSwaraJustRatio,
   LEHRA_RAGA_LIST,
@@ -247,6 +248,11 @@ describe('15 Built-in Taals, Custom Taals, Guru Notebook Repertoire & Smart Pras
     }
 
     expect(LEHRA_RAGA_LIST).toHaveLength(26);
+    expect(filterLehraRagasByPrahar('all')).toHaveLength(26);
+    expect(filterLehraRagasByPrahar('morning').some((r) => r.id === 'bairagi')).toBe(true);
+    expect(filterLehraRagasByPrahar('evening').some((r) => r.id === 'yaman_kalyan')).toBe(true);
+    expect(filterLehraRagasByPrahar('night').some((r) => r.id === 'malkauns')).toBe(true);
+    expect(filterLehraRagasByPrahar('pentatonic').some((r) => r.id === 'hamsadhwani')).toBe(true);
     expect(renderSwaraInScript("S'", 'kn')).toBe("ಸ'");
     expect(renderSwaraInScript("S'", 'hi')).toBe('सां');
     expect(renderSwaraInScript("S'", 'en')).toBe("Sa'");

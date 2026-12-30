@@ -272,6 +272,50 @@ export const LEHRA_RAGA_LIST: LehraRagaMeta[] = [
   },
 ];
 
+export type RagaPrahar = 'all' | 'morning' | 'evening' | 'night' | 'pentatonic';
+
+export const RAGA_PRAHAR_OPTIONS: Array<{ id: RagaPrahar; label: string }> = [
+  { id: 'all', label: 'All (26)' },
+  { id: 'morning', label: 'Morning' },
+  { id: 'evening', label: 'Evening' },
+  { id: 'night', label: 'Night' },
+  { id: 'pentatonic', label: 'Pentatonic' },
+];
+
+const RAGA_PRAHAR_TAGS: Record<LehraRagaId, Exclude<RagaPrahar, 'all'>[]> = {
+  bhairavi: ['morning'],
+  ahir_bhairav: ['morning'],
+  nat_bhairav: ['morning'],
+  bairagi: ['morning', 'pentatonic'],
+  yaman: ['evening'],
+  yaman_kalyan: ['evening'],
+  marwa: ['evening'],
+  madhuvanti: ['evening'],
+  bhupali: ['evening', 'pentatonic'],
+  hamsadhwani: ['evening', 'pentatonic'],
+  puriya_dhanashree: ['evening'],
+  shivranjani: ['evening', 'pentatonic'],
+  chandrakauns: ['night', 'pentatonic'],
+  malkauns: ['night', 'pentatonic'],
+  bageshri: ['night'],
+  darbari: ['night'],
+  bihag: ['night'],
+  sohini: ['night'],
+  jog: ['night'],
+  charukeshi: ['evening'],
+  kirwani: ['night'],
+  khamaj: ['night'],
+  desh: ['night'],
+  pilu: ['evening'],
+  gavati: ['evening'],
+  kafi: ['evening'],
+};
+
+export function filterLehraRagasByPrahar(prahar: RagaPrahar): LehraRagaMeta[] {
+  if (prahar === 'all') return LEHRA_RAGA_LIST;
+  return LEHRA_RAGA_LIST.filter((r) => RAGA_PRAHAR_TAGS[r.id]?.includes(prahar));
+}
+
 export const AUTHENTIC_LEHRA_NAGMAS: LehraNagmaPreset[] = [
   // 16-MATRA NAGMAS (All 20 Ragas!)
   {
