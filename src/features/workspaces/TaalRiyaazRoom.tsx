@@ -965,6 +965,20 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
             );
           })()}
 
+          {/* Compact Above-the-Fold Live Vibhag Matra Grid (right beside sticky Taal Chakra!) */}
+          <TaalMatraGrid
+            taal={selectedTaal}
+            cells={displayedTaalCells}
+            script={script}
+            editable={false}
+            showVisualControls={true}
+            isSectionPlaying={isPlayingThisTaal}
+            activePlaybackMatra={playbackState.currentMatra}
+            activePlaybackSubBeat={playbackState.currentSubBeat}
+            loopRange={playbackState.loopRange}
+            onChangeLoopRange={onSetLoopRange}
+          />
+
           {/* Phase 2 Live Accompanist & Layakari Trainer Strip */}
           <LiveAccompanistStrip
             selectedTaal={selectedTaal}
@@ -2114,20 +2128,6 @@ export const TaalRiyaazRoom: React.FC<TaalRiyaazRoomProps> = ({
                 </button>
               </div>
             ))}
-
-          {/* Live Vibhag Matra Grid */}
-          <TaalMatraGrid
-            taal={selectedTaal}
-            cells={displayedTaalCells}
-            script={script}
-            editable={false}
-            showVisualControls={true}
-            isSectionPlaying={isPlayingThisTaal}
-            activePlaybackMatra={playbackState.currentMatra}
-            activePlaybackSubBeat={playbackState.currentSubBeat}
-            loopRange={playbackState.loopRange}
-            onChangeLoopRange={onSetLoopRange}
-          />
         </div>
       </div>
     </div>

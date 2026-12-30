@@ -168,6 +168,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
   const tapTimesRef = useRef<number[]>([]);
   const footerRef = useRef<HTMLElement | null>(null);
   const [openPanel, setOpenPanel] = useState<'studio_sound' | 'trainer' | null>(null);
+  const [soundTab, setSoundTab] = useState<'mix' | 'tone' | 'room'>('mix');
   const [autoMatchingTabla, setAutoMatchingTabla] = useState<boolean>(false);
   const [packStatus, setPackStatus] = useState<OfflinePackStatus | null>(null);
   const [cachingPack, setCachingPack] = useState(false);
@@ -260,30 +261,62 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
           {openPanel === 'studio_sound' ? (
             <div className="space-y-3.5">
               <div
-                className="sticky -top-4 z-10 -mx-4 px-4 pt-3 pb-2 flex items-center justify-between border-b"
+                className="sticky -top-4 z-10 -mx-4 px-4 pt-3 pb-2.5 space-y-2.5 border-b"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
                 }}
               >
-                <span className={`text-xs font-bold ${scriptClass}`}>
-                  {t.mixerTitle}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setOpenPanel(null)}
-                  aria-label={t.closeBtn}
-                  title={t.closeBtn}
-                  className="p-1.5 rounded-lg hover:opacity-80"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs font-bold ${scriptClass}`}>
+                    {t.mixerTitle}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpenPanel(null)}
+                    aria-label={t.closeBtn}
+                    title={t.closeBtn}
+                    className="p-1.5 rounded-lg hover:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Scalable 3-Tab Studio Sound Switcher */}
+                <div className="grid grid-cols-3 rounded-full p-0.5 gap-0.5 studio-pill-track">
+                  {(
+                    [
+                      { id: 'mix', label: 'Mix & Layers' },
+                      { id: 'tone', label: 'Pitch & Tone' },
+                      { id: 'room', label: 'Room & More' },
+                    ] as const
+                  ).map((tab) => {
+                    const active = soundTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSoundTab(tab.id)}
+                        className={`py-1 px-2 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap ${
+                          active ? 'studio-pill-active' : 'hover:opacity-80'
+                        }`}
+                        style={{
+                          color: active ? 'var(--accent-sam)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
+              {/* TAB 1: MIX & LAYERS (Presets + 5-Layer Toggles) */}
+              <div className={soundTab === 'mix' ? 'space-y-3' : 'hidden'}>
               {/* 1-Click Riyaaz Mode Presets */}
               <div className="grid grid-cols-2 gap-1.5">
                 {(
@@ -323,6 +356,10 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 onTogglePadhant={onTogglePadhant}
               />
 
+              </div>
+
+              {/* TAB 2: PITCH & TONE (Lehra, Raga, Sa, Fine-Tune, Dual Tanpura, Swarmandal) */}
+              <div className={soundTab === 'tone' ? 'space-y-3' : 'hidden'}>
               {/* Lehra Instrument, Raga, Sa Pitch & Padhant Voice */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -631,10 +668,11 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                   </button>
                 </div>
               </div>
+              </div>
 
-              {/* 6-Channel Matched Volume Faders */}
+              {/* 6-Channel Matched Volume Faders (Shown in Mix & Layers tab) */}
               <div
-                className="space-y-1.5 pt-2"
+                className={soundTab === 'mix' ? 'space-y-1.5 pt-2' : 'hidden'}
                 style={{ borderTop: '1px solid var(--border-subtle)' }}
               >
                 {(
@@ -723,7 +761,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                 ))}
               </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              {/* TAB 3: ROOM & MORE (Audio Profile, Acoustic Space, Binaural, Humanize, Haptic, Offline Pack) */}
+              <div className={soundTab === 'room' ? 'space-y-3' : 'hidden'}>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {onSetAudioProfile && (
                       <div
@@ -1047,6 +1087,7 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
                   {t.customStrokesLink}
                 </button>
               )}
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
