@@ -251,7 +251,9 @@ export const RiyaazBottomBar: React.FC<RiyaazBottomBarProps> = ({
       {/* Responsive Slide-Up Sheet (Mobile/Tablet) / Floating Popover (Desktop) */}
       {openPanel && (
         <div
-          className="fixed inset-x-0 bottom-[56px] lg:inset-x-auto lg:bottom-16 lg:right-4 z-40 lg:w-[440px] max-h-[78vh] overflow-y-auto rounded-t-2xl lg:rounded-2xl p-4"
+          className={`fixed inset-x-0 bottom-[56px] lg:inset-x-auto lg:bottom-16 lg:right-4 z-40 lg:w-[440px] ${
+            openPanel === 'studio_sound' ? 'h-[470px] lg:h-[510px]' : ''
+          } max-h-[78vh] overflow-y-auto rounded-t-2xl lg:rounded-2xl p-4`}
           style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border-strong)',
