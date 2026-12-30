@@ -63,6 +63,9 @@ import {
 } from '../../core/taals/taals';
 import {
   adaptCellsToTaal,
+  adaptCompositionToTaal,
+  BOL_FAMILIES,
+  BolFamilyId,
   classifyBolFamily,
   TAAL_ADAPT_MODES,
   TaalAdaptMode,
@@ -183,6 +186,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const [speedFilter, setSpeedFilter] = useState<SpeedFilter>('all');
   const [lineageFilter, setLineageFilter] = useState<LineageFilter>('all');
+  const [bolFamilyFilter, setBolFamilyFilter] = useState<'all' | BolFamilyId>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [newFormMenuOpen, setNewFormMenuOpen] = useState<boolean>(false);
   const [syllabusDrawerOpen, setSyllabusDrawerOpen] = useState<boolean>(false);
@@ -555,6 +559,16 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
         return false;
       }
 
+      if (bolFamilyFilter !== 'all') {
+        const leadSec =
+          c.sections.find(
+            (s) => s.role === 'kayda' || s.role === 'body' || s.role === 'mukhra'
+          ) ?? c.sections[0];
+        if (!leadSec || classifyBolFamily(leadSec.cells, c.type).id !== bolFamilyFilter) {
+          return false;
+        }
+      }
+
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const pMatch = resolveCanonicalPreset(c);
@@ -579,6 +593,7 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
     levelFilter,
     speedFilter,
     lineageFilter,
+    bolFamilyFilter,
     searchQuery,
   ]);
 
@@ -969,6 +984,40 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
               >
                 {t.allTaalsFilter}
               </button>
+            </div>
+
+            {/* Bol Family Filter Chips (Group similar kaydas across taals) */}
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setBolFamilyFilter('all')}
+                className="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                style={{
+                  backgroundColor:
+                    bolFamilyFilter === 'all' ? 'var(--accent-bayan)' : 'var(--bg-elevated)',
+                  color: bolFamilyFilter === 'all' ? '#fff' : 'var(--text-secondary)',
+                }}
+              >
+                All Families
+              </button>
+              {(Object.keys(BOL_FAMILIES) as BolFamilyId[]).map((fid) => {
+                const info = BOL_FAMILIES[fid];
+                const active = bolFamilyFilter === fid;
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => setBolFamilyFilter(active ? 'all' : fid)}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-bayan)' : 'var(--bg-elevated)',
+                      color: active ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {info.shortLabel}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Form Filter Pills */}
@@ -1720,6 +1769,35 @@ export const UnifiedBandishStudio: React.FC<UnifiedBandishStudioProps> = ({
                       >
                         <Play className="w-3 h-3 fill-current" />
                         <span>Play Adapted</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const adapted = adaptCompositionToTaal(
+                            activeComposition,
+                            adaptTargetTaal,
+                            adaptMode
+                          );
+                          const copy: TablaComposition = {
+                            ...adapted,
+                            id: `adapted-${Date.now()}`,
+                            title: `${activeComposition.title} (${adaptTargetTaal.name})`,
+                            createdAt: Date.now(),
+                            updatedAt: Date.now(),
+                          };
+                          void compositionRepo.save(copy);
+                          setAdaptTargetTaalId('');
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-bayan-soft)',
+                          color: 'var(--accent-bayan)',
+                          border: '1px solid var(--accent-bayan)',
+                        }}
+                        title="Save this adapted version as a new editable composition in your library"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>Save Copy</span>
                       </button>
                       <button
                         type="button"
