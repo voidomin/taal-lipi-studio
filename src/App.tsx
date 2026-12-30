@@ -1506,6 +1506,9 @@ export const App: React.FC = () => {
                 activeComposition.id
               );
             }}
+            onPlayInTaal={(cells, targetTaalObj, label) => {
+              riyaazEngine.playTaalNow(targetTaalObj, cells, label);
+            }}
             onPlayFullSolo={() =>
               riyaazEngine.playFullSoloSequence(activeCompTaal, activeComposition)
             }
